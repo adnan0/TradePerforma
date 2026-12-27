@@ -1,0 +1,108 @@
+# The 15 candidate events from SRS Section 10.3. All start inactive.
+# An event can be active only when it has at least one source reference for its dates.
+- name: "Dot-com bubble and technology-stock downturn"
+  category: Market bubble
+  start: 2000-03-10
+  end: 2002-10-09
+  description: "Technology equity volatility, valuation repricing, prolonged drawdowns."
+  active: false
+  sources: []
+- name: "September 11 attacks (9/11)"
+  category: Geopolitical
+  start: 2001-09-17
+  end: 2001-09-21
+  description: "Geopolitical shock, market closure/reopening effects, volatility and liquidity changes."
+  active: false
+  sources: []
+- name: "Global Financial Crisis"
+  category: Financial crisis
+  start: 2007-10-09
+  end: 2009-03-09
+  description: "Severe drawdowns, financial-sector stress, liquidity and volatility regime changes."
+  active: false
+  sources: []
+- name: "Flash Crash"
+  category: Market structure
+  start: 2010-05-06
+  end: 2010-05-06
+  description: "Intraday market structure and algorithmic execution risk. Daily bars cannot show the intraday move, so keep inactive."
+  active: false
+  sources: []
+- name: "European sovereign debt crisis"
+  category: Sovereign debt
+  start: 2010-04-23
+  end: 2012-07-26
+  description: "Global risk sentiment and stress in US equities."
+  active: false
+  sources: []
+- name: "US sovereign credit-rating downgrade"
+  category: Sovereign debt
+  start: 2011-08-05
+  end: 2011-10-03
+  description: "Market uncertainty and volatility around sovereign risk."
+  active: false
+  sources: []
+- name: "Chinese equity-market turbulence"
+  category: Global markets
+  start: 2015-06-12
+  end: 2016-02-11
+  description: "Global risk transmission and volatility in US equities."
+  active: false
+  sources: []
+- name: "Brexit referendum"
+  category: Political
+  start: 2016-06-23
+  end: 2016-06-27
+  description: "Political uncertainty and US equity reaction."
+  active: false
+  sources: []
+- name: "US–China trade tensions"
+  category: Trade policy
+  start: 2018-03-22
+  end: 2019-12-13
+  description: "Tariff-related news shocks and sector/market volatility."
+  active: false
+  sources: []
+- name: "COVID-19 market crash"
+  category: Pandemic
+  start: 2020-02-19
+  end: 2020-03-23
+  description: "Extreme volatility, drawdowns, liquidity stress and regime shifts."
+  active: true          # Dates checked in the source below; the offline sample covers MSFT only
+  sources:
+    - "https://www.deccanherald.com/business/say-goodbye-to-the-shortest-bear-market-in-sp-500-history-874985.html"
+- name: "Meme-stock / GameStop episode"
+  category: Market structure
+  start: 2021-01-13
+  end: 2021-02-04
+  description: "Short squeezes, unusual retail activity, volatility and market structure."
+  active: false
+  sources: []
+- name: "Russia–Ukraine war and energy shock"
+  category: Geopolitical
+  start: 2022-02-24
+  end: 2022-03-08
+  description: "Geopolitical risk and equity-sector effects."
+  active: false
+  sources: []
+- name: "Inflation and rapid interest-rate increases"
+  category: Monetary policy
+  start: 2022-03-16
+  end: 2023-07-26
+  description: "Rate-sensitive equity repricing and volatility."
+  active: false
+  sources: []
+- name: "US regional banking turmoil"
+  category: Banking
+  start: 2023-03-08
+  end: 2023-05-01
+  description: "Banking-sector stress and financial stability concerns."
+  active: false
+  sources: []
+- name: "Middle East conflict and Red Sea disruptions"
+  category: Geopolitical
+  start: 2023-10-09
+  end: 2024-01-12
+  description: "Geopolitical risk and potential equity-sector impacts."
+  active: false
+  sources: []

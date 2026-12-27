@@ -1,0 +1,32 @@
+{
+  "profile": "ROUND_TRIP",
+  "source_timezone": "UTC",
+  "records": [
+    {
+      "symbol": "MSFT",
+      "direction": "LONG",
+      "quantity": 25,
+      "entry_price": "392.86",
+      "exit_price": "389.78",
+      "entry_at": "2025-03-07T15:15:00+00:00",
+      "exit_at": "2025-03-07T16:10:00+00:00",
+      "fees": "1.20",
+      "strategy_id": "DISC",
+      "broker": "DemoBroker A",
+      "execution_type": "MANUAL"
+    },
+    {
+      "symbol": "MSFT",
+      "direction": "SHORT",
+      "quantity": 30,
+      "entry_price": "387.0",
+      "exit_price": "391.09",
+      "entry_at": "2025-03-07T17:05:00+00:00",
+      "exit_at": "2025-03-07T18:05:00+00:00",
+      "fees": "1.20",
+      "strategy_id": "DISC",
+      "broker": "DemoBroker A",
+      "execution_type": "MANUAL"
+    }
+  ]
+}

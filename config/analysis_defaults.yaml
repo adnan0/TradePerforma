@@ -1,0 +1,43 @@
+# SRS Section 8.7. Saved in full with every analysis run.
+session:
+  calendar: XNYS
+  timezone: America/New_York
+  opening_minutes: 60
+  closing_minutes: 60
+regime:
+  sma_fast: 20
+  sma_slow: 50
+  rsi_period: 14
+  lookback: 120
+  min_bars: 60
+  split_gap: 0.40
+volatility:
+  window: 20
+  high_multiple: 1.5
+slippage:
+  max_reference_age_minutes: 5
+  score_cap_bps: 25
+timing:
+  window_minutes: 30
+  min_bars: 10
+  range_tolerance_bps: 10
+sample:
+  low_warning: 30
+  min_group: 10
+rules:
+  min_risk_reward: 1.5
+  max_loss_per_trade: null
+  max_position_value: null
+  allowed_sessions: null
+findings:
+  repeat_count: 3
+  repeat_days: 5
+  premature_exit_minutes: 30
+  false_signal_hold_minutes: 10
+  false_signal_share: 0.30
+  anomaly_z: 3.5
+  min_trades: 30
+  drift_window: 30
+  drift_change: 0.50
+events:
+  context_sessions: 60

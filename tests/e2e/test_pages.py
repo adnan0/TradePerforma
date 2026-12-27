@@ -1,0 +1,114 @@
+"""Open the real pages with Streamlit's test runner. The database is the test database."""
+import pytest
+from streamlit.testing.v1 import AppTest
+
+from trade_performer.infrastructure.config import settings as settings_module
+from trade_performer.infrastructure.config.settings import ROOT
+from trade_performer.infrastructure.persistence import repository as repo
+from trade_performer.ui import common
+
+pytestmark = pytest.mark.db
+SAMPLES = ROOT / "data" / "samples"
+PAGES = {p.stem[3:]: str(p) for p in (ROOT / "views").glob("*.py")}
+
+
+@pytest.fixture
+def app(db, monkeypatch, tmp_path):
+    monkeypatch.setenv("DATABASE_URL", db.engine.url.render_as_string(hide_password=False))
+    monkeypatch.setenv("FAISS_INDEX_PATH", str(tmp_path))
+    monkeypatch.setenv("MARKET_SAMPLE_DIR", str(SAMPLES / "market"))
+    monkeypatch.setenv("APP_ROLE", "user")
+    settings_module.get_settings.cache_clear()
+    common.get_app.clear()
+    app = common.get_app()
+    assert [x.provider for x in app.router.sources] == ["Offline sample"]
+    yield app
+    settings_module.get_settings.cache_clear()
+    common.get_app.clear()
+
+
+@pytest.fixture
+def session_id(app):
+    with app.db.session() as s:
+        return repo.create_session(s, repo.ensure_user(s, common.LOCAL_USER, "USER").user_id, "Demo").session_id
+
+
+def open_page(name, **state):
+    at = AppTest.from_file(PAGES[name], default_timeout=30)
+    for k, v in state.items():
+        at.session_state[k] = v
+    return at.run()
+
+
+def texts(at):
+    return " ".join(str(x.value) for kind in ("info", "warning", "error", "caption", "markdown") for x in getattr(at, kind))
+
+
+def test_home_creates_a_session(app):
+    at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30).run()
+    assert not at.exception
+    at.text_input[0].input("My review")
+    at.button[0].click().run()
+    assert not at.exception and at.sidebar.selectbox[0].options == ["My review"]
+
+
+def test_session_is_deleted_only_after_confirmation(app, session_id):
+    at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30).run()
+    button = next(b for b in at.button if b.label == "Delete the session")
+    assert button.disabled
+    next(c for c in at.checkbox if c.label.startswith("Yes, delete")).check().run()
+    next(b for b in at.button if b.label == "Delete the session").click().run()
+    assert not at.exception and not at.sidebar.selectbox
+    with app.db.session() as s:
+        assert repo.list_sessions(s, repo.ensure_user(s, common.LOCAL_USER, "USER").user_id) == []
+
+
+def test_empty_pages_explain_what_to_do(app, session_id):
+    for name in PAGES:
+        at = open_page(name)
+        assert not at.exception, name
+    assert "Import trades first" in texts(open_page("Analysis"))
+    assert "turned off" in texts(open_page("Historical_Events"))
+
+
+def test_import_analyse_and_ask(app, session_id):
+    content = (SAMPLES / "demo_executions.csv").read_bytes()
+    rows = str(len(content.splitlines()) - 1)
+    at = open_page("Data_Import")
+    at.file_uploader[0].upload("demo_executions.csv", content, "text/csv").run()
+    assert not at.exception
+    next(x for x in at.selectbox if x.label.startswith("Timezone")).select("America/New_York").run()
+    next(b for b in at.button if b.label == "Check the file").click().run()
+    assert at.metric[0].value == rows and at.metric[1].value == "0"
+    next(b for b in at.button if b.label == "Import").click().run()
+    assert not at.exception and f"Imported {rows} rows" in at.success[0].value
+
+    at = open_page("Analysis")
+    next(b for b in at.button if b.label == "Run analysis").click().run()
+    assert not at.exception
+    tiles = {m.label: m.value for m in at.metric}
+    assert tiles["Win rate"].endswith("%") and tiles["Slippage"].endswith("bps") and "N/A" not in tiles.values()
+    assert "synthetic" in texts(at)
+
+    at = open_page("Assistant")
+    assert not at.exception and "LLM_PROVIDER" in texts(at) and not at.chat_input
+
+
+def test_metrics_without_market_data_show_na_not_zero(app, session_id):
+    app.router.sources.clear()
+    from trade_performer.domain.enums import SourceFormat
+    from trade_performer.domain.policies.validation import RowRules
+    from trade_performer.infrastructure.ingestion.tabular import suggest_mapping
+    content = (ROOT / "tests" / "fixtures" / "gf01_executions.csv").read_bytes()
+    m = suggest_mapping(app.import_trades.read(content, SourceFormat.CSV))
+    p = app.import_trades.preview(session_id, "gf.csv", content, SourceFormat.CSV, m.mapping, RowRules(m.profile, "America/New_York"))
+    app.import_trades.commit(session_id, p)
+    run_id = app.run_analysis.execute(session_id).run_id
+    at = open_page("Analysis", run_id=run_id)
+    tiles = {x.label: x.value for x in at.metric}
+    assert not at.exception and tiles["Slippage"] == tiles["Efficiency score"] == "N/A" and tiles["Total result"] == "$111.00"
+
+
+def test_streamlit_does_not_build_its_own_menu():
+    """Streamlit lists every file of a folder called `pages`, which would ignore the switch for Historical Events."""
+    assert not (ROOT / "pages").exists() and len(PAGES) == 5

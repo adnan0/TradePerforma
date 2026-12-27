@@ -1,0 +1,7 @@
+symbol,provider,provider_symbol,note
+BRK.B,Databento,BRK.B,Nasdaq notation in EQUS.SUMMARY EQUS.MINI and XNAS.ITCH (databento.com/docs/conventions/symbology)
+BRK.A,Databento,BRK.A,Same
+BF.B,Databento,BF.B,Same
+BRK.B,Alpaca,BRK.B,Recommended by Alpaca staff (forum.alpaca.markets/t/7303)
+BRK.A,Alpaca,BRK.A,Same
+BRK.B,Twelve Data,BRK.B,Not confirmed in the documentation. Check with a live request

@@ -1,0 +1,136 @@
+"""Migrations, sessions, transactions, and repeatable runs (T-FND-02, T-SES-01, T-ING-05, T-AN-04, T-AN-05, T-AN-07)."""
+import os
+import subprocess
+import sys
+
+import pytest
+from helpers import FIXTURES
+from sqlalchemy import create_engine, func, inspect, select, text
+from test_import_and_run import SAMPLES, load, value
+
+from trade_performer.application.errors import WrongSession
+from trade_performer.application.use_cases.import_fix import ImportFix
+from trade_performer.application.use_cases.read_run import load_run
+from trade_performer.application.use_cases.run_analysis import RunAnalysis
+from trade_performer.infrastructure.config.settings import ROOT
+from trade_performer.infrastructure.market_data.router import MarketDataRouter
+from trade_performer.infrastructure.persistence import repository as repo
+from trade_performer.infrastructure.persistence import tables as t
+from trade_performer.infrastructure.persistence.database import Database
+
+pytestmark = pytest.mark.db
+
+
+def test_migrations_go_up_and_down_on_an_empty_database(db):
+    url = db.engine.url.set(database="trade_performer_test_migrations")
+    admin = create_engine(db.engine.url, isolation_level="AUTOCOMMIT")
+    with admin.connect() as c:
+        c.execute(text("DROP DATABASE IF EXISTS trade_performer_test_migrations"))
+        c.execute(text("CREATE DATABASE trade_performer_test_migrations"))
+    engine = create_engine(url)
+    try:
+        def tables_after(*command):
+            subprocess.run([sys.executable, "-m", "alembic", *command], cwd=ROOT, check=True, capture_output=True,
+                           env={**os.environ, "ALEMBIC_DATABASE_URL": url.render_as_string(hide_password=False)})
+            return set(inspect(engine).get_table_names()) - {"alembic_version"}
+        assert tables_after("upgrade", "head") == set(t.Base.metadata.tables)
+        assert tables_after("downgrade", "base") == set()
+    finally:
+        engine.dispose()
+        with admin.connect() as c:
+            c.execute(text("DROP DATABASE trade_performer_test_migrations"))
+        admin.dispose()
+
+
+def test_results_survive_a_restart_and_a_new_run_changes_nothing(db, clock, session_id, router, defaults):
+    load(db, clock, session_id, SAMPLES / "demo_executions.csv")
+    first = RunAnalysis(db, router, clock, defaults).execute(session_id)
+
+    def stored(database):
+        v = load_run(database, session_id, first.run_id)
+        return sorted((m.metric_name, m.group_by or "", m.group_value or "", m.value) for m in v.metrics if m.value is not None), len(v.trades), len(v.findings)
+    before = stored(db)
+    RunAnalysis(db, router, clock, defaults).execute(session_id, overrides={"regime": {"sma_slow": 60}})
+    again = Database(db.engine.url.render_as_string(hide_password=False))           # A new connection, as after a restart
+    assert stored(again) == before
+    again.engine.dispose()
+
+
+def test_failed_import_leaves_only_a_failed_entry(db, clock, session_id, monkeypatch):
+    def broken(*args, **kw):
+        raise RuntimeError("disk full")
+    monkeypatch.setattr(repo, "add_executions", broken)
+    with pytest.raises(RuntimeError):
+        load(db, clock, session_id, FIXTURES / "gf01_executions.csv")
+    with pytest.raises(RuntimeError):
+        ImportFix(db, clock, 25).execute(session_id, "demo.fix", (ROOT / "data/samples/demo_orders.fix").read_bytes())
+    with db.session() as s:
+        assert [s.scalar(select(func.count()).select_from(x)) for x in (t.ImportRecord, t.ExecutionRow, t.RawFixMessage, t.FixOrderLifecycle)] == [0] * 4
+        assert [(i.status, i.accepted_count) for i in repo.list_imports(s, session_id)] == [("FAILED", 0)] * 2
+    monkeypatch.undo()
+    assert load(db, clock, session_id, FIXTURES / "gf01_executions.csv")             # Not treated as a repeat of the failed one
+
+
+def test_deleting_a_session_removes_its_data_and_nothing_else(db, clock, session_id, defaults):
+    load(db, clock, session_id, FIXTURES / "gf01_executions.csv")
+    with db.session() as s:
+        owner = s.get(t.AnalysisSession, session_id).user_id
+        other = repo.create_session(s, owner, "other").session_id
+        stranger = repo.ensure_user(s, "stranger", "USER").user_id
+    kept = load(db, clock, other, FIXTURES / "gf01_executions.csv")
+    for one in (session_id, other):
+        with db.session() as s:
+            ids = [i.import_id for i in repo.list_imports(s, one)]
+        RunAnalysis(db, MarketDataRouter([], clock), clock, defaults).execute(one, ids)
+    with pytest.raises(WrongSession), db.session() as s:
+        repo.delete_session(s, stranger, session_id)
+    tables = (t.DataImport, t.ImportRecord, t.ExecutionRow, t.AnalysisRun, t.TradeRow, t.TradeExecution, t.ExecutionMetric)
+
+    def counts():
+        with db.session() as s:
+            return [s.scalar(select(func.count()).select_from(x)) for x in tables]
+    before = counts()
+    with db.session() as s:
+        repo.delete_session(s, owner, session_id)
+    assert kept and counts() == [n // 2 for n in before] and min(before) >= 2
+    with db.session() as s:
+        assert [x.session_id for x in repo.list_sessions(s, owner)] == [other]
+
+
+def test_peak_split_and_small_groups(db, clock, session_id, router, defaults):
+    load(db, clock, session_id, SAMPLES / "demo_executions.csv")
+    r = RunAnalysis(db, router, clock, defaults).execute(session_id)
+    split = {x.group_value: x for x in r.metrics if x.metric_name == "trade_count" and x.group_by == "peak_hour"}
+    assert set(split) == {"PEAK", "OFF_PEAK"} and sum(x.value for x in split.values()) == 100
+    sessions = {x.group_value: x.value for x in r.metrics if x.metric_name == "trade_count" and x.group_by == "session"}
+    assert split["PEAK"].value == sessions.get("REGULAR_OPENING", 0) + sessions.get("REGULAR_CLOSING", 0)
+    both = {x.group_value: x.value for x in r.metrics if x.metric_name == "trade_count" and x.group_by == "strategy_regime"}
+    assert sum(both.values()) == 100 and len(both) > 3 and all(k.split(" / ")[0] in ("ORB-1", "MR-2", "DISC") for k in both)
+    small = [x for x in r.metrics if x.group_by and x.metric_name == "win_rate" and x.sample_size < defaults.sample.low_warning]
+    assert small and all("LOW_SAMPLE" in x.warnings for x in small)
+    assert value(r, "trade_count") == 100
+
+
+def test_only_the_needed_bars_are_loaded_and_older_orders_still_find_theirs(db, clock, session_id, router, defaults, tmp_path):
+    rows = ["symbol,side,quantity,price,executed_at,order_time,order_id",
+            "AAPL,BUY,10,242,2025-01-07 15:00:00,2025-01-07 14:59:00,1", "AAPL,SELL,10,242,2025-01-07 15:30:00,2025-01-07 15:29:00,2",
+            "AAPL,BUY,10,242,2025-01-08 15:00:00,2025-01-07 10:00:00,3", "AAPL,SELL,10,242,2025-01-08 15:30:00,2025-01-08 15:29:00,4"]
+    path = tmp_path / "older_order.csv"
+    path.write_text("\n".join(rows) + "\n")
+    load(db, clock, session_id, path)
+    use_case = RunAnalysis(db, router, clock, defaults)
+    first, second = use_case.execute(session_id), use_case.execute(session_id)          # From the file, then from the database
+    minute = [[len(p.bars) for p in r.provenance if p.interval.value == "1m"] for r in (first, second)]
+    assert all(n > 300 for n in minute[0]) and sum(minute[1]) < sum(minute[0])
+    for r in (first, second):
+        slippage = next(x for x in r.metrics if x.metric_name == "arrival_slippage_bps" and x.group_by is None)
+        assert slippage.sample_size == 2
+    assert [x.value for x in first.metrics] == [x.value for x in second.metrics]
+
+
+def test_database_login_is_not_an_administrator(db):
+    from sqlalchemy import text
+    with db.engine.connect() as c:
+        role = c.execute(text("SELECT rolsuper, rolcreaterole, rolbypassrls FROM pg_roles WHERE rolname = current_user")).one()
+        other = c.execute(text("SELECT has_database_privilege(current_user, d.datname, 'CONNECT') FROM pg_database d WHERE d.datname = 'trade_performer'")).scalar()
+    assert not any(role) and not other

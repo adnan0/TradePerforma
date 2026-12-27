@@ -1,0 +1,120 @@
+# Research library. `permission` decides whether a paper is searched: OPEN_LICENSE yes, NOT_CLEARED no.
+# `evidence` says where the licence was seen. Checked on 2026-12-27.
+- file: cucuringu_2025_intraday_volume.pdf
+  title: Forecasting Intraday Volume in Equity Markets with Machine Learning
+  authors: Cucuringu, M., Li, K., & Zhang, C.
+  publication: arXiv:2505.08180
+  date: 2025-05-13
+  source: https://arxiv.org/abs/2505.08180
+  permission: OPEN_LICENSE
+  licence: CC BY 4.0
+  evidence: Licence link on the arXiv page
+- file: luwang_2025_order_transitions.pdf
+  title: "Intraday order transition dynamics in high, medium, and low market cap stocks: A Markov chain approach"
+  authors: Luwang, S. R., Rai, A., Nurujjaman, M., & Petroni, F.
+  publication: arXiv:2502.07625
+  date: 2025-02-11
+  source: https://arxiv.org/abs/2502.07625
+  permission: OPEN_LICENSE
+  licence: CC BY 4.0
+  evidence: Licence link on the arXiv page
+- file: markov_2019_bayesian_tca.pdf
+  title: Bayesian Trading Cost Analysis and Ranking of Broker Algorithms
+  authors: Markov, V.
+  publication: arXiv:1904.01566
+  date: 2019-04-02
+  source: https://arxiv.org/abs/1904.01566
+  permission: OPEN_LICENSE
+  licence: CC BY 4.0
+  evidence: Licence link on the arXiv page
+- file: graf_2026_closing_auctions.pdf
+  title: Learning Optimal Liquidation with Closing Auctions
+  authors: Graf, J., & Mastrolia, T.
+  publication: arXiv:2601.17247
+  date: 2026-01-24
+  source: https://arxiv.org/abs/2601.17247
+  permission: OPEN_LICENSE
+  licence: CC BY 4.0
+  evidence: Licence link on the arXiv page
+- file: mazzucchelli_2026_disposition_effect.pdf
+  title: Do Short Exposure and Systematic Risk Exposure Drive Asymmetries in the Disposition Effect?
+  authors: Mazzucchelli, L., Zanotti, M., Ballestra, L. V., & Guizzardi, A.
+  publication: arXiv:2605.00016
+  date: 2026-04-18
+  source: https://arxiv.org/abs/2605.00016
+  permission: OPEN_LICENSE
+  licence: CC BY 4.0
+  evidence: Licence link on the arXiv page
+- file: hu_2027_volatility_risk.pdf
+  title: Do different measures of stock market volatility risk have the same price?
+  authors: Hu, G.
+  publication: Journal of Financial Markets 82, 101087
+  date: 2027-02-01          # Issue date; the paper is already online
+  source: https://doi.org/10.1016/j.finmar.2026.101087
+  permission: OPEN_LICENSE
+  licence: CC BY 4.0
+  evidence: Statement on page 1
+- file: jifmim_2023_geopolitical_tax.pdf
+  title: Geopolitical risk, financial constraints, and tax avoidance
+  authors: Haque, T., Pham, T. P., & Yang, J.
+  publication: Journal of International Financial Markets, Institutions & Money 88, 101858
+  date: 2023-10-09
+  source: https://doi.org/10.1016/j.intfin.2023.101858
+  permission: OPEN_LICENSE
+  licence: CC BY 4.0
+  evidence: Statement on page 1
+- file: jifmim_2023_dual_financial_system.pdf
+  title: "Determinants of financial stability and risk transmission in dual financial system: Evidence from the COVID pandemic"
+  authors: Elsayed, A. H., Ahmed, H., & Helmi, M. H.
+  publication: Journal of International Financial Markets, Institutions & Money 85, 101784
+  date: 2023-05-18
+  source: https://doi.org/10.1016/j.intfin.2023.101784
+  permission: OPEN_LICENSE
+  licence: CC BY-NC-ND 4.0
+  evidence: Statement on page 1. Share only unchanged and for non-commercial use.
+- file: anselmi_2025_esg_disagreement.pdf
+  title: "ESG ratings: Disagreement across providers and effects on stock returns"
+  authors: Anselmi, G., & Petrella, G.
+  publication: Journal of International Financial Markets, Institutions & Money 100, 102133
+  date: 2025-03-03
+  source: https://doi.org/10.1016/j.intfin.2025.102133
+  permission: OPEN_LICENSE
+  licence: CC BY-NC-ND 4.0
+  evidence: Statement on page 1. Share only unchanged and for non-commercial use.
+- file: maurici_2026_bank_fintech.pdf
+  title: "Bank–fintech acquisitions: Evidence on lending, deposit growth, and risk-taking"
+  authors: Maurici, F., Perdichizzi, S., Pisicoli, B., & Vocalelli, G.
+  publication: Journal of International Financial Markets, Institutions & Money 111, 102359
+  date: 2026-06-06
+  source: https://doi.org/10.1016/j.intfin.2026.102359
+  permission: OPEN_LICENSE
+  licence: CC BY-NC-ND 4.0
+  evidence: Statement on page 1. Share only unchanged and for non-commercial use.
+# Not cleared: the PDFs stay in the "Knowledge documents" folder and are not copied into the project.
+- file: ../../../Knowledge documents/The Impact of Market Mechanisms on Prices, Trading Activity, and Execution Costs.pdf
+  title: "Nasdaq Trading Halts: The Impact of Market Mechanisms on Prices, Trading Activity, and Execution Costs"
+  authors: Christie, W. G., Corwin, S. A., & Harris, J. H.
+  publication: The Journal of Finance 57(3)
+  date: 2002-06-01
+  source: https://doi.org/10.1111/1540-6261.00466
+  permission: NOT_CLEARED
+  licence: No open licence found
+  evidence: Published by Wiley under its own terms (Crossref record)
+- file: ../../../Knowledge documents/An investigation surrounding the COVID-19 pandemic.pdf
+  title: Do retail traders destabilize financial markets? An investigation surrounding the COVID-19 pandemic
+  authors: Baig, A. S., Blau, B. M., Butt, H. A., & Yasin, A.
+  publication: Journal of Banking and Finance 147, 106744
+  date: 2023-02-01
+  source: https://doi.org/10.1016/j.jbankfin.2022.106744
+  permission: NOT_CLEARED
+  licence: All rights reserved
+  evidence: Statement on page 1
+- file: ../../../Knowledge documents/Volume-driven time-of-day effects in intraday volatility models.pdf
+  title: Volume-driven time-of-day effects in intraday volatility models
+  authors: Martins, I. F. B., Virbickaitė, A., Nguyen, H., & Lopes, H. F.
+  publication: Örebro University School of Business Working Paper 14/2025
+  date: 2025-01-01
+  source: https://doi.org/10.2139/ssrn.5795584
+  permission: NOT_CLEARED
+  licence: Not stated in the paper
+  evidence: Free to read, but no reuse licence was found

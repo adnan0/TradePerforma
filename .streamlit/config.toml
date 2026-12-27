@@ -1,0 +1,13 @@
+[server]
+address = "localhost"
+maxUploadSize = 25
+
+[browser]
+gatherUsageStats = false
+
+# Separate sections, so that the app follows the light or dark setting of the computer
+[theme.light]
+primaryColor = "#257de0"
+
+[theme.dark]
+primaryColor = "#257de0"

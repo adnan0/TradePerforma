@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+.venv/
+.local/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+data/uploads/*
+data/faiss/*
+!data/**/.gitkeep
+*keys*.txt

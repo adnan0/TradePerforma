@@ -1,0 +1,21 @@
+# Questions for checking retrieval. `expect` is part of the title of a paper that answers the question. "none" means the library has no answer.
+- {q: "How does trading volume change over the day and near the close?", expect: "Forecasting Intraday Volume"}
+- {q: "Which machine learning models predict intraday volume best?", expect: "Forecasting Intraday Volume"}
+- {q: "Does better volume forecasting improve VWAP execution?", expect: "Forecasting Intraday Volume"}
+- {q: "How do order transitions differ between opening and closing hours?", expect: "Intraday order transition"}
+- {q: "What does a Markov chain show about limit order cancellations?", expect: "Intraday order transition"}
+- {q: "How can broker algorithms be ranked by trading cost?", expect: "Bayesian Trading Cost"}
+- {q: "Why use a Bayesian model for transaction cost analysis?", expect: "Bayesian Trading Cost"}
+- {q: "How should a large position be liquidated when there is a closing auction?", expect: "Closing Auctions"}
+- {q: "Do investors sell winners too early and hold losers too long?", expect: "Disposition Effect"}
+- {q: "How does short selling change the disposition effect?", expect: "Disposition Effect"}
+- {q: "Is option implied volatility priced in stock returns?", expect: "volatility risk"}
+- {q: "Do ESG rating providers agree with each other?", expect: "ESG ratings"}
+- {q: "Does geopolitical risk affect corporate tax avoidance?", expect: "Geopolitical risk"}
+- {q: "How did the COVID pandemic affect Islamic and conventional money markets?", expect: "dual financial system"}
+- {q: "What happens to deposits after a bank buys a fintech company?", expect: "fintech acquisitions"}
+- {q: "What is the best recipe for chicken biryani?", expect: "none"}
+- {q: "How do I repair a bicycle brake?", expect: "none"}
+- {q: "Who won the football world cup in 1998?", expect: "none"}
+- {q: "How are coffee futures contracts settled at delivery?", expect: "none"}
+- {q: "What are the symptoms of vitamin D deficiency?", expect: "none"}
