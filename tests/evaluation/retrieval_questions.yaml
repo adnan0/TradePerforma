@@ -14,6 +14,22 @@
 - {q: "Does geopolitical risk affect corporate tax avoidance?", expect: "Geopolitical risk"}
 - {q: "How did the COVID pandemic affect Islamic and conventional money markets?", expect: "dual financial system"}
 - {q: "What happens to deposits after a bank buys a fintech company?", expect: "fintech acquisitions"}
+- {q: "Why do expected returns explain more of equity price movements since 1945?", expect: "Equity duration"}
+- {q: "Can order book depth predict price jumps?", expect: "Fragmented liquidity"}
+- {q: "What do activist short sellers do when tensions between the US and China are high?", expect: "Trading on tension"}
+- {q: "Is equity market integration driven by countries or by industries?", expect: "Global equity integration"}
+- {q: "How do investors change their trading when inflation is high?", expect: "Inflation and Trading"}
+- {q: "Which traders bring information into prediction market prices?", expect: "prediction markets"}
+- {q: "Why does the queue position of a limit order matter?", expect: "Queuing and inventories"}
+- {q: "How do global shocks change international portfolio holdings?", expect: "Shock spillovers"}
+- {q: "Do informed short sellers supply or demand liquidity?", expect: "Stealthy shorts"}
+- {q: "Do Reddit posts make retail investors buy stocks?", expect: "Robinhood, Reddit"}
+- {q: "Do traders with private information move prices permanently?", expect: "informed investors"}
+- {q: "How are currency risk premia connected to trade imbalances?", expect: "trade imbalance network"}
+- {q: "What happened to liquidity when the minimum tick was raised to five cents?", expect: "tick size"}
+- {q: "What happens to trading costs and volatility after a Nasdaq trading halt?", expect: "Nasdaq Trading Halts"}
+- {q: "Do retail traders make stock markets less stable?", expect: "Do retail traders destabilize"}
+- {q: "How can trading volume explain time-of-day patterns in volatility?", expect: "Volume-driven time-of-day"}
 - {q: "What is the best recipe for chicken biryani?", expect: "none"}
 - {q: "How do I repair a bicycle brake?", expect: "none"}
 - {q: "Who won the football world cup in 1998?", expect: "none"}

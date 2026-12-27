@@ -1,5 +1,6 @@
-# Research library. `permission` decides whether a paper is searched: OPEN_LICENSE yes, NOT_CLEARED no.
-# `evidence` says where the licence was seen. Checked on 2026-12-27.
+# Research library. `permission` decides whether a paper is searched: OPEN_LICENSE and
+# PERSONAL_STUDY yes, NOT_CLEARED no.
+# `evidence` says where the licence was seen. Checked on 2026-12-27 and 2026-12-28.
 - file: cucuringu_2025_intraday_volume.pdf
   title: Forecasting Intraday Volume in Equity Markets with Machine Learning
   authors: Cucuringu, M., Li, K., & Zhang, C.
@@ -90,31 +91,149 @@
   permission: OPEN_LICENSE
   licence: CC BY-NC-ND 4.0
   evidence: Statement on page 1. Share only unchanged and for non-commercial use.
-# Not cleared: the PDFs stay in the "Knowledge documents" folder and are not copied into the project.
-- file: ../../../Knowledge documents/The Impact of Market Mechanisms on Prices, Trading Activity, and Execution Costs.pdf
+- file: golez_2025_equity_duration.pdf
+  title: Equity duration and predictability
+  authors: Golez, B., & Koudijs, P.
+  publication: Journal of Financial Economics 172, 104114
+  date: 2025-10-01
+  source: https://doi.org/10.1016/j.jfineco.2025.104114
+  permission: OPEN_LICENSE
+  licence: CC BY 4.0
+  evidence: Statement on page 1 and Crossref record.
+- file: khan_2027_fragmented_liquidity.pdf
+  title: Fragmented liquidity and predictable jump intensity
+  authors: Khan, S. A., & Riordan, R.
+  publication: Journal of Financial Markets 82, 101095
+  date: 2027-02-01
+  source: https://doi.org/10.1016/j.finmar.2026.101095
+  permission: OPEN_LICENSE
+  licence: CC BY 4.0
+  evidence: Statement on page 1 and Crossref record.
+- file: hines_2027_trading_on_tension.pdf
+  title: "Trading on tension: Geopolitical motives and market distortions"
+  authors: Hines, B., Liu, C., Qiu, Y., & Westerholm, J.
+  publication: Journal of Financial Markets 82, 101085
+  date: 2027-02-01
+  source: https://doi.org/10.1016/j.finmar.2026.101085
+  permission: OPEN_LICENSE
+  licence: CC BY 4.0
+  evidence: Statement on page 1 and Crossref record.
+- file: qin_2026_equity_integration.pdf
+  title: "Global equity integration reconsidered: country- and industry-level components"
+  authors: Qin, W., Cho, S., & Hyde, S.
+  publication: Journal of International Financial Markets, Institutions & Money 112, 102390
+  date: 2026-10-01
+  source: https://doi.org/10.1016/j.intfin.2026.102390
+  permission: OPEN_LICENSE
+  licence: CC BY 4.0
+  evidence: Statement on page 1 and Crossref record.
+- file: schnorpfeil_2025_inflation_trading.pdf
+  title: Inflation and Trading
+  authors: Schnorpfeil, P., Weber, M., & Hackethal, A.
+  publication: Journal of Financial Economics 173, 104166
+  date: 2025-11-01
+  source: https://doi.org/10.1016/j.jfineco.2025.104166
+  permission: OPEN_LICENSE
+  licence: CC BY 4.0
+  evidence: Statement on page 1 and Crossref record.
+- file: bossaerts_2024_prediction_markets.pdf
+  title: "Price formation in field prediction markets: The wisdom in the crowd"
+  authors: Bossaerts, F., Yadav, N., Bossaerts, P., Nash, C., Todd, T., Rudolf, T., Hutchins, R., Ponsonby, A.-L., & Mattingly, K.
+  publication: Journal of Financial Markets 68, 100881
+  date: 2024-03-01
+  source: https://doi.org/10.1016/j.finmar.2023.100881
+  permission: OPEN_LICENSE
+  licence: CC BY-NC-ND 4.0
+  evidence: Statement on page 1 and Crossref record. Share only unchanged and for non-commercial use.
+- file: garriott_2025_queuing_inventories.pdf
+  title: Queuing and inventories in limit order markets
+  authors: Garriott, C., van Kervel, V., & Zoican, M.
+  publication: Journal of Financial Markets 75, 100982
+  date: 2025-09-01
+  source: https://doi.org/10.1016/j.finmar.2025.100982
+  permission: OPEN_LICENSE
+  licence: CC BY-NC-ND 4.0
+  evidence: Statement on page 1 and Crossref record. Share only unchanged and for non-commercial use.
+- file: zhang_2026_shock_spillovers.pdf
+  title: Shock spillovers and international financial (dis)integration
+  authors: Zhang, N.
+  publication: Journal of International Financial Markets, Institutions & Money 113, 102404
+  date: 2026-12-01
+  source: https://doi.org/10.1016/j.intfin.2026.102404
+  permission: OPEN_LICENSE
+  licence: CC BY 4.0
+  evidence: Statement on page 1 and Crossref record.
+- file: goyal_2025_stealthy_shorts.pdf
+  title: "Stealthy shorts: Informed liquidity supply"
+  authors: Goyal, A., Reed, A. V., Smajlbegovic, E., & Soebhag, A.
+  publication: Journal of Financial Economics 172, 104155
+  date: 2025-10-01
+  source: https://doi.org/10.1016/j.jfineco.2025.104155
+  permission: OPEN_LICENSE
+  licence: CC BY 4.0
+  evidence: Statement on page 1 and Crossref record.
+- file: munster_2024_retail_media.pdf
+  title: "Robinhood, Reddit, and the news: The impact of traditional and social media on retail investor trading"
+  authors: Münster, M., Reichenbach, F., & Walther, M.
+  publication: Journal of Financial Markets 71, 100929
+  date: 2024-11-01
+  source: https://doi.org/10.1016/j.finmar.2024.100929
+  permission: OPEN_LICENSE
+  licence: CC BY 4.0
+  evidence: Statement on page 1 and Crossref record.
+- file: garriott_2026_informed_investors.pdf
+  title: The price impacts of informed investors
+  authors: Garriott, C., & Riordan, R.
+  publication: Journal of Financial Markets 81, 101058
+  date: 2026-11-01
+  source: https://doi.org/10.1016/j.finmar.2026.101058
+  permission: OPEN_LICENSE
+  licence: CC BY 4.0
+  evidence: Statement on page 1 and Crossref record.
+- file: hou_2025_trade_imbalance.pdf
+  title: The trade imbalance network and currency returns
+  authors: Hou, A. J., Sarno, L., & Ye, X.
+  publication: Journal of Financial Economics 172, 104112
+  date: 2025-10-01
+  source: https://doi.org/10.1016/j.jfineco.2025.104112
+  permission: OPEN_LICENSE
+  licence: CC BY 4.0
+  evidence: Statement on page 1 and Crossref record.
+- file: barardehi_2026_tick_size.pdf
+  title: When does the tick size help or harm market quality? Evidence from the Tick Size Pilot
+  authors: Barardehi, Y. H., Dixon, P., Liu, Q., & Lohr, A.
+  publication: Journal of Financial Markets 78, 101024
+  date: 2026-03-01
+  source: https://doi.org/10.1016/j.finmar.2025.101024
+  permission: OPEN_LICENSE
+  licence: CC BY 4.0
+  evidence: Statement on page 1 and Crossref record.
+# Personal study: read and searched for this project only. The PDFs are in data/research/private, which Git ignores,
+# because no licence to pass the files on was found. A fresh copy of the project does not have them.
+- file: private/christie_2002_nasdaq_halts.pdf
   title: "Nasdaq Trading Halts: The Impact of Market Mechanisms on Prices, Trading Activity, and Execution Costs"
   authors: Christie, W. G., Corwin, S. A., & Harris, J. H.
   publication: The Journal of Finance 57(3)
   date: 2002-06-01
   source: https://doi.org/10.1111/1540-6261.00466
-  permission: NOT_CLEARED
+  permission: PERSONAL_STUDY
   licence: No open licence found
   evidence: Published by Wiley under its own terms (Crossref record)
-- file: ../../../Knowledge documents/An investigation surrounding the COVID-19 pandemic.pdf
+- file: private/baig_2023_retail_traders.pdf
   title: Do retail traders destabilize financial markets? An investigation surrounding the COVID-19 pandemic
   authors: Baig, A. S., Blau, B. M., Butt, H. A., & Yasin, A.
   publication: Journal of Banking and Finance 147, 106744
   date: 2023-02-01
   source: https://doi.org/10.1016/j.jbankfin.2022.106744
-  permission: NOT_CLEARED
+  permission: PERSONAL_STUDY
   licence: All rights reserved
   evidence: Statement on page 1
-- file: ../../../Knowledge documents/Volume-driven time-of-day effects in intraday volatility models.pdf
+- file: private/martins_2025_time_of_day.pdf
   title: Volume-driven time-of-day effects in intraday volatility models
   authors: Martins, I. F. B., Virbickaitė, A., Nguyen, H., & Lopes, H. F.
   publication: Örebro University School of Business Working Paper 14/2025
   date: 2025-01-01
   source: https://doi.org/10.2139/ssrn.5795584
-  permission: NOT_CLEARED
+  permission: PERSONAL_STUDY
   licence: Not stated in the paper
   evidence: Free to read, but no reuse licence was found

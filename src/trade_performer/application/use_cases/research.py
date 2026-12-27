@@ -20,7 +20,7 @@ from trade_performer.infrastructure.vector_store.faiss_index import FaissIndex
 from ..errors import AppError, MaintainerOnly
 
 # Only these may be indexed. Anything else is registered so that the gap is visible, but its text is not used.
-CLEARED = {"OPEN_LICENSE", "OWN_WORK", "PERMISSION_GRANTED"}
+CLEARED = {"OPEN_LICENSE", "OWN_WORK", "PERMISSION_GRANTED", "PERSONAL_STUDY"}      # May be searched. PERSONAL_STUDY: the file itself must not be passed on
 STRATEGY_TYPES = ("TRADING_RULE", "RISK_GUIDELINE", "STRATEGY_SPEC")
 RESEARCH_TYPES = ("JOURNAL", "RESEARCH_PAPER")
 TOP_K = 6

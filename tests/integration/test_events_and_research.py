@@ -79,7 +79,7 @@ def test_uncleared_document_is_never_searched(research):
     assert research.ingest(info("NOT_CLEARED"), VOLUME).status == "NOT_CLEARED"
     with pytest.raises(AppError):
         research.rebuild_index()
-    assert research.ingest(info("PERMISSION_GRANTED"), VOLUME).status == "READY"
+    assert research.ingest(info("PERSONAL_STUDY"), VOLUME).status == "READY"
 
 
 def test_withdrawn_permission_stops_the_search_at_once(research):

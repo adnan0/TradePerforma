@@ -58,7 +58,7 @@ To test the language model, run the demo analysis in the app and then `scripts/e
 
 ## Research papers
 
-`data/research/catalogue.yaml` lists the papers with their licences. A maintainer can also add or remove papers on the Research Library page. To add one here, put the PDF in `data/research`, add an entry, and run `ingest_research.py` again. Only papers with a confirmed permission are searched. The model is not trained on the papers: the app finds the relevant passages and gives them to the model together with the question, so every statement can be traced to a page.
+`data/research/catalogue.yaml` lists the papers with their licences. A maintainer can also add or remove papers on the Research Library page. To add one here, put the PDF in `data/research`, add an entry, and run `ingest_research.py` again. Papers marked `NOT_CLEARED` are not searched. Papers marked `PERSONAL_STUDY` are searched, but their PDFs are in `data/research/private`, which Git ignores, because no licence to share the files was found. Leave that folder out when you publish the project; `ingest_research.py` then reports these papers as missing and indexes the rest. The model is not trained on the papers: the app finds the relevant passages and gives them to the model together with the question, so every statement can be traced to a page.
 
 ## Tests
 

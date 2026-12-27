@@ -1,14 +1,48 @@
+# Secrets: never share these
 .env
 .env.*
 !.env.example
-.venv/
+*keys*.txt
+*.pem
+*.key
+.streamlit/secrets.toml
+
+# Local database, downloaded models, evaluation answers, passwords
 .local/
+*.log
+*.dump
+
+# Your own broker exports and FIX logs: put them in data/external
+data/uploads/*
+data/external/*
+
+# Papers for personal study only: searched on this computer, not shared
+data/research/private/
+
+# Search index: rebuilt by scripts/ingest_research.py
+data/faiss/*
+
+# Keeps the empty folders. Must stay below the data rules.
+!data/**/.gitkeep
+
+# Python
+.venv/
+venv/
 __pycache__/
 *.py[cod]
 *.egg-info/
+build/
+dist/
 .pytest_cache/
 .ruff_cache/
-data/uploads/*
-data/faiss/*
-!data/**/.gitkeep
-*keys*.txt
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+
+# Editors, Office lock files, and operating system files
+.vscode/
+.idea/
+~$*
+.DS_Store
+Thumbs.db
+desktop.ini

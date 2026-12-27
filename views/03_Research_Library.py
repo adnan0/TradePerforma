@@ -6,7 +6,7 @@ from trade_performer.ui.common import get_app, session_picker, show_errors
 app = get_app()
 session_picker(app)
 st.title("Research Library")
-st.write("The assistant searches only documents whose permission is confirmed.")
+st.write("The assistant searches only documents that you have marked as allowed to use.")
 STATUS = {"READY": "Searchable", "NOT_CLEARED": "Not searched: permission not confirmed", "FAILED": "Could not be read", "REGISTERED": "Not read yet"}
 documents = app.research.documents()
 if documents:
@@ -38,7 +38,7 @@ if app.settings.is_maintainer:
         title, authors = a.text_input("Title"), b.text_input("Authors")
         publication, source = a.text_input("Published in"), b.text_input("Link or source")
         published, kind = a.date_input("Date", value=None), b.selectbox("Type", RESEARCH_TYPES[::-1] + STRATEGY_TYPES)
-        permission = st.selectbox("Permission", ["NOT_CLEARED", *sorted(CLEARED)], help="Only confirmed documents are searched")
+        permission = st.selectbox("Permission", ["NOT_CLEARED", *sorted(CLEARED)], help="NOT_CLEARED documents are not searched. PERSONAL_STUDY means that you may read the document but not pass the file on.")
         if st.form_submit_button("Add", type="primary"):
             if not (file and title.strip() and authors.strip() and source.strip()):
                 st.warning("Add the PDF, title, authors, and source.")
