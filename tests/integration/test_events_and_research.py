@@ -68,6 +68,7 @@ def test_index_and_cite_the_right_page(research):
     assert research.rebuild_index() == 2                               # The reference list is not indexed
     best = research.search("spreads after the opening bell")[0]
     assert best.page_start == best.page_end == 2 and best.citation == "Doe, J. (2024). Volume paper. Test Journal, p. 2"
+    assert best.reference == "Volume paper · Doe, 2024 · p. 2"
 
 
 def test_ingest_is_repeatable_and_filters_work(research):
@@ -257,3 +258,10 @@ def test_one_symbol_keeps_the_period_and_explains_what_is_missing(db, events, ro
     assert box.run("trade_efficiency_calculator", {"symbol": "MSFT"}, session_id, saved).error_code == "NO_DATA"           # The run's own filter still applies
     kept = box.run("trade_efficiency_calculator", {"symbol": "AAPL"}, session_id, saved)
     assert kept.ok and kept.data["period"]["end"] <= "2025-02-01"
+
+
+def test_a_weaker_match_is_found_only_on_request(research):
+    research.ingest(info(), VOLUME)
+    research.rebuild_index()
+    research.min_similarity = 1.1           # Nothing can reach this, so the assistant gets nothing
+    assert research.search("volume") == [] and research.search("volume", min_similarity=0.0)

@@ -1,4 +1,7 @@
 """Open the real pages with Streamlit's test runner. The database is the test database."""
+import ast
+import re
+
 import pytest
 from streamlit.testing.v1 import AppTest
 
@@ -54,10 +57,10 @@ def test_home_creates_a_session(app):
 
 def test_session_is_deleted_only_after_confirmation(app, session_id):
     at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30).run()
-    button = next(b for b in at.button if b.label == "Delete the session")
+    button = next(b for b in at.button if b.label == "Delete session")
     assert button.disabled
     next(c for c in at.checkbox if c.label.startswith("Yes, delete")).check().run()
-    next(b for b in at.button if b.label == "Delete the session").click().run()
+    next(b for b in at.button if b.label == "Delete session").click().run()
     assert not at.exception and not at.sidebar.selectbox
     with app.db.session() as s:
         assert repo.list_sessions(s, repo.ensure_user(s, common.LOCAL_USER, "USER").user_id) == []
@@ -69,6 +72,9 @@ def test_empty_pages_explain_what_to_do(app, session_id):
         assert not at.exception, name
     assert "Import trades first" in texts(open_page("Analysis"))
     assert "turned off" in texts(open_page("Historical_Events"))
+    app.flags.set(True, True)
+    at = open_page("Historical_Events")
+    assert not at.exception and "No event is active yet" in texts(at)
 
 
 def test_import_analyse_and_ask(app, session_id):
@@ -78,17 +84,17 @@ def test_import_analyse_and_ask(app, session_id):
     at.file_uploader[0].upload("demo_executions.csv", content, "text/csv").run()
     assert not at.exception
     next(x for x in at.selectbox if x.label.startswith("Timezone")).select("America/New_York").run()
-    next(b for b in at.button if b.label == "Check the file").click().run()
+    next(b for b in at.button if b.label == "Validate file").click().run()
     assert at.metric[0].value == rows and at.metric[1].value == "0"
-    next(b for b in at.button if b.label == "Import").click().run()
+    next(b for b in at.button if b.label == "Import trades").click().run()
     assert not at.exception and f"Imported {rows} rows" in at.success[0].value
 
     at = open_page("Analysis")
     next(b for b in at.button if b.label == "Run analysis").click().run()
     assert not at.exception
     tiles = {m.label: m.value for m in at.metric}
-    assert tiles["Win rate"].endswith("%") and tiles["Slippage"].endswith("bps") and "N/A" not in tiles.values()
-    assert "synthetic" in texts(at)
+    assert tiles["Win rate"].endswith("%") and tiles["Arrival slippage"].endswith("bps") and "N/A" not in tiles.values()
+    assert "Demo data" in texts(at)
 
     at = open_page("Assistant")
     assert not at.exception and "LLM_PROVIDER" in texts(at) and not at.chat_input
@@ -101,9 +107,9 @@ def test_the_assistant_page_shows_its_cost_and_stops_at_the_limit(app, session_i
     common.get_app.clear()
     api.usage, api.plan_stop = {"input_tokens": 5000, "output_tokens": 500}, "max_tokens"          # 0.03 for each request
     at = open_page("Assistant")
-    assert not at.exception and "0.00 of 0.05 today" in at.sidebar.caption[0].value
+    assert not at.exception and r"today: \$0.00 of \$0.05" in at.sidebar.caption[0].value
     at.chat_input[0].set_value("What is my win rate?").run()
-    assert not at.exception and "0.06 of 0.05 today" in at.sidebar.caption[0].value and len(api.requests) == 2
+    assert not at.exception and r"today: \$0.06 of \$0.05" in at.sidebar.caption[0].value and len(api.requests) == 2
     at.chat_input[0].set_value("And now?").run()
     assert "daily limit of 0.05" in at.error[0].value and len(api.requests) == 2
 
@@ -120,9 +126,21 @@ def test_metrics_without_market_data_show_na_not_zero(app, session_id):
     run_id = app.run_analysis.execute(session_id).run_id
     at = open_page("Analysis", run_id=run_id)
     tiles = {x.label: x.value for x in at.metric}
-    assert not at.exception and tiles["Slippage"] == tiles["Efficiency score"] == "N/A" and tiles["Total result"] == "$111.00"
+    assert not at.exception and tiles["Arrival slippage"] == tiles["Efficiency score"] == "N/A" and tiles["Net P&L"] == "$111.00"
 
 
 def test_streamlit_does_not_build_its_own_menu():
     """Streamlit lists every file of a folder called `pages`, which would ignore the switch for Historical Events."""
-    assert not (ROOT / "pages").exists() and len(PAGES) == 5
+    assert not (ROOT / "pages").exists() and len(PAGES) == 6
+
+
+def test_screens_use_the_words_of_the_industry():
+    """Every text with a space in it that can reach the screen. Docstrings and the training code, which only scripts use, are left out."""
+    academic = re.compile(r"\b(research|papers?|stud(y|ies)|literature|course project)\b", re.IGNORECASE)
+    source, found = ROOT / "src" / "trade_performer", []
+    for path in [ROOT / "app.py", *(ROOT / "views").glob("*.py"), *(p for p in source.rglob("*.py") if p.name != "search_training.py")]:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        notes = {id(x.value) for x in ast.walk(tree) if isinstance(x, ast.Expr)}
+        found += [f"{path.name}:{x.lineno}: {x.value}" for x in ast.walk(tree)
+                  if isinstance(x, ast.Constant) and isinstance(x.value, str) and " " in x.value and id(x) not in notes and academic.search(x.value)]
+    assert not found, found

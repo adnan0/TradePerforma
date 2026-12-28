@@ -25,13 +25,15 @@ The app and the tests use separate database logins. Neither is an administrator,
 
 ## Try it with the demo files
 
-1. **Home**: create a session.
-2. **Data Import**: choose `data/samples/demo_executions.csv`, set the timezone to America/New_York, check the file, and import it. `demo_with_errors.csv` shows how bad rows are reported, and `demo_orders.fix` goes in the FIX tab.
-3. **Analysis**: run the analysis and look through the tabs.
-4. **Research Library**: search the papers.
+1. **Overview**: create a session.
+2. **Import**: choose `data/samples/demo_executions.csv`, set the timezone to America/New_York, validate the file, and import it. `demo_with_errors.csv` shows how bad rows are reported, and `demo_orders.fix` goes in the FIX tab.
+3. **Performance**: run an analysis and look through the tabs.
+4. **Knowledge base**: search the published evidence that the assistant uses.
 5. **Assistant**: ask a question. This needs a language model (see below).
 
-Your data stays until you delete the session on the Home page.
+Your data stays until you delete the session on the Overview page.
+
+The interface is written for trading professionals, so it calls the papers "published market evidence". `tests/e2e/test_pages.py` checks the wording. Look and colours are set in `.streamlit/config.toml`. When something fails unexpectedly, the page shows a short message and the details are in the terminal.
 
 The demo trades are synthetic. The prices around them come from a public sample. See [data/samples/SOURCES.md](data/samples/SOURCES.md).
 
@@ -46,7 +48,7 @@ The demo trades are synthetic. The prices around them come from a public sample.
 | `DATABENTO_API_KEY`, `TWELVE_DATA_API_KEY` | Real market data. Without them the app uses the offline sample, which covers AAPL, MSFT, and TSLA from January to March 2025. |
 | `ALPACA_API_KEY`, `ALPACA_SECRET_KEY` | Latest price only (IEX feed) |
 | `MARKET_DATA_OFFLINE=true` | Use only the offline sample, even when keys are set. Good for demos: nothing is spent and the figures stay the same. |
-| `APP_ROLE=maintainer` | Lets you add papers and switch on Historical Events (both on the Research Library page) |
+| `APP_ROLE=maintainer` | Lets you add papers and switch on Historical Events (both on the Knowledge base page) |
 | `MIN_SIMILARITY` | Lowest similarity a passage needs. Every model needs its own value. 0.42 belongs to `Snowflake/snowflake-arctic-embed-m-v1.5` and comes from `scripts/evaluate_retrieval.py`; `BAAI/bge-small-en-v1.5` needs 0.70. |
 
 `config/symbol_map.csv` holds the symbols that a data provider writes differently. Limits and scoring rules are in `config/analysis_defaults.yaml`. Every run stores the settings it used.
@@ -76,7 +78,7 @@ The token limits are in `src/trade_performer/infrastructure/llm/chat.py`, the ch
 
 ## Research papers
 
-`data/research/catalogue.yaml` lists the papers with their licences. A maintainer can also add or remove papers on the Research Library page. To add one here, put the PDF in `data/research`, add an entry, and run `ingest_research.py` again. Papers marked `NOT_CLEARED` are not searched. Papers marked `PERSONAL_STUDY` are searched, but their PDFs are in `data/research/private`, which Git ignores, because no licence to share the files was found. Leave that folder out when you publish the project; `ingest_research.py` then reports these papers as missing and indexes the rest. The model is not trained on the papers: the app finds the relevant passages and gives them to the model together with the question, so every statement can be traced to a page.
+`data/research/catalogue.yaml` lists the papers with their licences. A maintainer can also add or remove papers on the Knowledge base page. To add one here, put the PDF in `data/research`, add an entry, and run `ingest_research.py` again. Papers marked `NOT_CLEARED` are not searched. Papers marked `PERSONAL_STUDY` are searched, but their PDFs are in `data/research/private`, which Git ignores, because no licence to share the files was found. Leave that folder out when you publish the project; `ingest_research.py` then reports these papers as missing and indexes the rest. The model is not trained on the papers: the app finds the relevant passages and gives them to the model together with the question, so every statement can be traced to a page.
 
 ## Tests
 
@@ -122,6 +124,8 @@ The language model that writes the answers is not trained. Only the model that f
 2. **Train in Google Colab:** open `notebooks/fine_tune_search_model.ipynb` there, choose a T4 GPU, run all cells, and upload the zip file when asked.
 3. **Compare on this computer:** unpack the model into `.local/models/search-v1` and run `.venv\Scripts\python scripts\compare_search_models.py .local\models\search-v1 --track search-v1`. The first time, this takes several minutes, and longer for a larger model.
 4. **Use it, only if it was accepted:** set `EMBEDDING_MODEL=.local/models/search-v1` and the suggested `MIN_SIMILARITY` in `.env`, then run `scripts\ingest_research.py` to rebuild the index. To go back, restore the two old values and run it again.
+
+To see whether another open model is worth a training, switch on section 9 of the notebook. It compares `Qwen3-Embedding-0.6B`, `bge-m3`, and `arctic-embed-m-v2.0` with the best trained model on the validation papers. The app needs changes before it can use one of them.
 
 A new model is accepted only if it finds the right passage better in papers it has not seen (in at least 95% of the resamples of the test questions), still finds every paper it found before, and still separates off-topic questions. `data/training/split.yaml` says which papers are for training, validation, and testing. Only CC BY 4.0 papers are used for training. The text of the test papers never leaves this computer.
 

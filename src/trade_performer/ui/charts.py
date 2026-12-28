@@ -5,16 +5,16 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-LIGHT = {"series": "#257de0", "loss": "#ec4647", "text": "#666666", "strong": "#191919", "grid": "#e6e6e6", "surface": "#ffffff"}
-DARK = {"series": "#338ced", "loss": "#eb6263", "text": "#9c9c9c", "strong": "#efefef", "grid": "#333333", "surface": "#171614"}
+LIGHT = {"series": "#257de0", "loss": "#ec4647", "loss_text": "#c42b2c", "text": "#666666", "strong": "#191919", "grid": "#e6e6e6", "surface": "#ffffff"}
+DARK = {"series": "#338ced", "loss": "#eb6263", "loss_text": "#f28b8c", "text": "#9c9c9c", "strong": "#efefef", "grid": "#333333", "surface": "#12161c"}
 
 
-def _colors() -> dict[str, str]:
+def chart_colors() -> dict[str, str]:
     return DARK if st.context.theme.type == "dark" else LIGHT
 
 
 def _finish(chart: alt.Chart | alt.LayerChart, height: int) -> alt.LayerChart:
-    c = _colors()
+    c = chart_colors()
     return (chart.properties(height=height).configure_view(strokeWidth=0)
             .configure_axis(gridColor=c["grid"], domainColor=c["grid"], tickColor=c["grid"], labelColor=c["text"], titleColor=c["text"],
                             labelFontSize=12, titleFontSize=12, titleFontWeight="normal", gridWidth=1))
@@ -22,8 +22,8 @@ def _finish(chart: alt.Chart | alt.LayerChart, height: int) -> alt.LayerChart:
 
 def running_total(data: pd.DataFrame, column: str, title: str, height: int = 220) -> alt.LayerChart:
     """A line (running result) or a line over a light wash (drawdown), one point for each closed trade, with a hover rule."""
-    c = _colors()
-    x = alt.X("trade:Q", title="Closed trades, in exit order", axis=alt.Axis(grid=False, tickMinStep=1, format="d"),
+    c = chart_colors()
+    x = alt.X("trade:Q", title="Closed trades in exit order", axis=alt.Axis(grid=False, tickMinStep=1, format="d"),
               scale=alt.Scale(domain=[0, int(data["trade"].max())], nice=False))
     y = alt.Y(f"{column}:Q", title=title, axis=alt.Axis(format="$,.0f", tickCount=5))
     near = alt.selection_point(nearest=True, on="pointerover", encodings=["x"], empty=False, clear="pointerout")
@@ -33,8 +33,8 @@ def running_total(data: pd.DataFrame, column: str, title: str, height: int = 220
     if column == "drawdown":
         layers.insert(0, base.mark_area(color=c["series"], opacity=0.1))
     tooltip = [alt.Tooltip("trade:Q", title="Trade"), alt.Tooltip("symbol:N", title="Symbol"), alt.Tooltip("exit:N", title="Exit (New York)"),
-               alt.Tooltip("pnl:Q", title="Result", format="$,.2f"), alt.Tooltip("total:Q", title="Running total", format="$,.2f"),
-               alt.Tooltip("drawdown:Q", title="Below peak", format="$,.2f")]
+               alt.Tooltip("pnl:Q", title="P&L", format="$,.2f"), alt.Tooltip("total:Q", title="Cumulative P&L", format="$,.2f"),
+               alt.Tooltip("drawdown:Q", title="Drawdown", format="$,.2f")]
     rule = alt.Chart(data).mark_rule(color=c["text"], strokeWidth=1).encode(
         x=x, opacity=alt.condition(near, alt.value(0.6), alt.value(0)), tooltip=tooltip).add_params(near)
     dot = base.mark_point(filled=True, size=80, color=c["series"], stroke=c["surface"], strokeWidth=2).encode(
@@ -44,7 +44,7 @@ def running_total(data: pd.DataFrame, column: str, title: str, height: int = 220
 
 def group_bars(data: pd.DataFrame, title: str) -> alt.LayerChart:
     """Result by group. Colour shows gain or loss, and the label and the direction of the bar say the same."""
-    c = _colors()
+    c = chart_colors()
     data = data.sort_values("value", ascending=False)
     y = alt.Y("group:N", title=None, sort=list(data["group"]), axis=alt.Axis(ticks=False, domain=False, labelLimit=220))
     low, high = min(0, data["value"].min()), max(0, data["value"].max())

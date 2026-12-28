@@ -39,7 +39,7 @@ class FeatureFlags:
 
     def set(self, value: bool, is_maintainer: bool) -> None:
         if not is_maintainer:
-            raise MaintainerOnly("Only a maintainer can change this setting.")
+            raise MaintainerOnly("Only an administrator can change this setting.")
         self.is_enabled()
         with self._db.session() as s:
             row = s.get(t.FeatureSetting, FLAG)

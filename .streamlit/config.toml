@@ -2,12 +2,47 @@
 address = "localhost"
 maxUploadSize = 25
 
+[client]
+toolbarMode = "minimal"         # No developer menu
+showErrorDetails = "none"       # Code details go to the log, not to the screen
+
 [browser]
 gatherUsageStats = false
 
+[theme]
+font = "'Segoe UI Variable Text', 'Segoe UI', Inter, system-ui, sans-serif"
+baseFontSize = 15
+headingFontSizes = ["1.7rem", "1.25rem", "1.05rem", "1rem", "0.95rem", "0.9rem"]
+headingFontWeights = [600, 600, 600, 600, 600, 600]
+metricValueFontSize = "1.5rem"
+metricValueFontWeight = 600
+baseRadius = "6px"
+paddingTop = "1rem"
+paddingBottom = "2rem"
+showWidgetBorder = true
+showSidebarBorder = true
+
 # Separate sections, so that the app follows the light or dark setting of the computer
 [theme.light]
-primaryColor = "#257de0"
+primaryColor = "#1f66c2"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f5f7fa"
+textColor = "#151b23"
+borderColor = "#dfe4ea"
+dataframeHeaderBackgroundColor = "#f5f7fa"
+
+[theme.light.sidebar]
+backgroundColor = "#f5f7fa"
+secondaryBackgroundColor = "#ffffff"
 
 [theme.dark]
 primaryColor = "#257de0"
+backgroundColor = "#12161c"
+secondaryBackgroundColor = "#1a2029"
+textColor = "#e6eaf0"
+borderColor = "#2c343f"
+dataframeHeaderBackgroundColor = "#1a2029"
+
+[theme.dark.sidebar]
+backgroundColor = "#0d1116"
+secondaryBackgroundColor = "#1a2029"

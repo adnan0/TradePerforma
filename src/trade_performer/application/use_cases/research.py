@@ -53,9 +53,18 @@ class Evidence:
     source_uri: str
 
     @property
+    def _pages(self) -> str:
+        return f"p. {self.page_start}" if self.page_start == self.page_end else f"pp. {self.page_start}–{self.page_end}"
+
+    @property
     def citation(self) -> str:
-        pages = f"p. {self.page_start}" if self.page_start == self.page_end else f"pp. {self.page_start}–{self.page_end}"
-        return f"{self.authors} ({self.year or 'n.d.'}). {self.title}. {self.publication}, {pages}"
+        """The full reference, which is stored with the answer."""
+        return f"{self.authors} ({self.year or 'n.d.'}). {self.title}. {self.publication}, {self._pages}"
+
+    @property
+    def reference(self) -> str:
+        """The short form for the screen: title, first author, year, and page."""
+        return f"{self.title} · {self.authors.split(',')[0]}{' et al.' if '&' in self.authors else ''}{f', {self.year}' if self.year else ''} · {self._pages}"
 
 
 class Research:
@@ -65,7 +74,7 @@ class Research:
 
     def _require_maintainer(self) -> None:
         if not self._maintainer:
-            raise MaintainerOnly("Only a maintainer can change the research library.")
+            raise MaintainerOnly("Only an administrator can change the knowledge base.")
 
     def ingest(self, info: DocumentInfo, content: bytes) -> t.ResearchDocument:
         """Safe to repeat. A file that is already registered gets the new details, and loses its place in the search if its permission is withdrawn."""
@@ -131,7 +140,7 @@ class Research:
         with self._db.session() as s:
             row = s.get(t.ResearchDocument, document_id)
             if row is None:
-                raise AppError("This document is no longer in the library.", "NOT_FOUND")
+                raise AppError("This document is no longer in the knowledge base.", "NOT_FOUND")
             c = t.ResearchChunk
             vectors = list(s.scalars(select(c.vector_id).where(c.document_id == document_id, c.vector_id.is_not(None))))
             s.execute(delete(t.ResearchDocument).where(t.ResearchDocument.document_id == document_id))
@@ -144,7 +153,8 @@ class Research:
             return list(s.scalars(select(t.ResearchDocument).order_by(t.ResearchDocument.title)))
 
     def search(self, query: str, doc_types: Sequence[str] = RESEARCH_TYPES, *, published_from: date | None = None,
-               published_to: date | None = None, publication: str | None = None, top_k: int = TOP_K) -> list[Evidence]:
+               published_to: date | None = None, publication: str | None = None, top_k: int = TOP_K, min_similarity: float | None = None) -> list[Evidence]:
+        lowest = self.min_similarity if min_similarity is None else min_similarity
         c, d = t.ResearchChunk, t.ResearchDocument
         q = select(c.vector_id).join(d).where(c.vector_id.is_not(None), d.status == "READY", d.doc_type.in_(doc_types))
         if published_from:
@@ -154,7 +164,7 @@ class Research:
         if publication:
             q = q.where(d.publication.icontains(publication, autoescape=True))
         with self._db.session() as s:
-            hits = {i: x for i, x in self.index.search(self._embedder.query(query), list(s.scalars(q)), top_k) if x >= self.min_similarity}
+            hits = {i: x for i, x in self.index.search(self._embedder.query(query), list(s.scalars(q)), top_k) if x >= lowest}
             rows = s.execute(select(c, d).join(d).where(c.vector_id.in_(hits))).all()
         found = [Evidence(x.chunk_id, y.document_id, x.text, hits[x.vector_id], y.title, y.authors, y.publication,
                           y.publication_date.year if y.publication_date else None, x.section, x.page_start, x.page_end, y.source_uri) for x, y in rows]

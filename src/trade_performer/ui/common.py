@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from datetime import datetime
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
 import streamlit as st
+from streamlit.errors import StreamlitAPIException
 
 from trade_performer.application.errors import AppError, DataUnavailable
 from trade_performer.application.use_cases.read_run import trade_runs
@@ -16,6 +17,15 @@ from trade_performer.infrastructure.config.settings import get_settings
 from trade_performer.infrastructure.persistence import repository as repo
 
 LOCAL_USER = "Local user"
+DISCLAIMER = "TRADE PERFORMER analyses completed trades in US equities. It does not place orders, predict prices, or give investment advice."
+# Names on screen for stored values. Names that users choose, such as strategies and brokers, are shown as they are.
+VALUE_TEXT = {
+    "PRE": "Pre-market", "REGULAR_OPENING": "Opening", "REGULAR_MIDDAY": "Midday", "REGULAR_CLOSING": "Closing", "POST": "After hours", "OVERNIGHT": "Overnight",
+    "PEAK": "Peak hours", "OFF_PEAK": "Off-peak hours", "BULLISH": "Bullish", "BEARISH": "Bearish", "NEUTRAL": "Neutral", "UNAVAILABLE": "Not available",
+    "ALGO": "Algorithmic", "MANUAL": "Manual", "UNKNOWN": "Not recorded", "LONG": "Long", "SHORT": "Short", "INFO": "Info", "WARNING": "Review",
+    "COUNTER_REGIME": "Against the market trend", "LOW_RISK_REWARD": "Low risk/reward", "RULE_VIOLATION": "Rule violation", "ANOMALOUS_RESULT": "Unusual result",
+    "REPEATED_COUNTER_TREND": "Repeated counter-trend trades", "PREMATURE_EXIT": "Early exit", "FALSE_SIGNAL_PATTERN": "False signal pattern", "POSSIBLE_DRIFT": "Possible strategy drift",
+}
 WARNING_TEXT = {
     "LOW_SAMPLE": "few trades, so this may change with more data",
     "MISSING_FEES": "gross of fees because some fees are unknown",
@@ -28,6 +38,41 @@ WARNING_TEXT = {
 @st.cache_resource(show_spinner="Starting…")
 def get_app() -> App:
     return build(get_settings())
+
+
+def show_logo() -> None:
+    """The mark works on both backgrounds. The name takes the text colour of the theme."""
+    ink = "#e6eaf0" if st.context.theme.type == "dark" else "#151b23"
+    mark = ('<rect width="28" height="28" rx="6" fill="#1f66c2"/><path d="M6 19.5l5-5.5 4 3.5 7-9" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" '
+            'stroke-linejoin="round"/><circle cx="22" cy="8.5" r="2.2" fill="#fff"/>')
+    st.logo(f'<svg xmlns="http://www.w3.org/2000/svg" width="212" height="28" viewBox="0 0 212 28">{mark}<text x="38" y="19.5" font-family="Segoe UI, Inter, sans-serif" '
+            f'font-size="15.5" font-weight="700" letter-spacing=".6" fill="{ink}">TRADE PERFORMER</text></svg>',
+            icon_image=f'<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28">{mark}</svg>', size="large")
+
+
+def page_header(title: str, text: str) -> None:
+    st.title(title, anchor=False)
+    st.caption(text)
+
+
+def page_link(page: str, label: str, icon: str) -> None:
+    """A link to another page. It is left out when that page is not in the menu, for example when a page is opened by itself in a test."""
+    with suppress(StreamlitAPIException):
+        st.page_link(page, label=label, icon=icon)
+
+
+def source_link(source: str) -> str:
+    return f"[Open source]({source})" if source.startswith("https://") else source
+
+
+def value_text(value: str | None) -> str:
+    """A stored value in words. `ORB-1 / BULLISH` keeps its first part."""
+    first, mark, last = (value or "").rpartition(" / ")
+    return first + mark + VALUE_TEXT.get(last, last)
+
+
+def sentence(code: str) -> str:
+    return code.replace("_", " ").capitalize()
 
 
 @contextmanager
@@ -63,7 +108,7 @@ def session_picker(app: App) -> UUID | None:
     current = st.session_state.get("session_id")
     ids = list(sessions)
     chosen = st.sidebar.selectbox("Session", ids, index=ids.index(current) if current in sessions else 0,
-                                  format_func=lambda i: sessions[i].name + (" (practice)" if sessions[i].is_practice else ""))
+                                  format_func=lambda i: sessions[i].name + (" (simulated)" if sessions[i].is_practice else ""))
     if chosen != current:
         st.session_state.session_id = chosen
         for key in ("run_id", "conversation_id", "preview"):
@@ -74,7 +119,8 @@ def session_picker(app: App) -> UUID | None:
 def require_session(app: App) -> UUID:
     session_id = session_picker(app)
     if session_id is None:
-        st.info("Create a session on the Home page first.")
+        st.info("Create a session first. A session keeps one set of trades and its results together.")
+        page_link("app.py", "Go to Overview", ":material/arrow_forward:")
         st.stop()
     return session_id
 
@@ -104,13 +150,13 @@ def format_value(m, signed: bool = False) -> str:
     return {"%": f"{m.value:.1f}%", "count": f"{m.value:.0f}", "ratio": f"{m.value:.2f}", "bps": f"{m.value:.2f} bps"}.get(m.unit, f"{m.value:.1f}")
 
 
-# What each figure means, in the words of SRS Section 8.4
+# What each figure means (SRS Section 8.4)
 MEANING = {
-    "total_pnl": "Sum of the results of all closed trades.",
-    "win_rate": "Trades with a gain ÷ all closed trades.",
-    "expectancy_per_trade": "Average result of one trade: win rate × average win − loss rate × average loss.",
+    "total_pnl": "Sum of the P&L of all closed trades.",
+    "win_rate": "Profitable trades ÷ all closed trades.",
+    "expectancy_per_trade": "Average P&L of one trade: win rate × average win − loss rate × average loss.",
     "payoff_ratio": "Average win ÷ average loss. Above 1 means wins are larger than losses.",
-    "max_drawdown": "Largest fall of the running total below its earlier peak.",
+    "max_drawdown": "Largest fall of the cumulative P&L below its earlier peak.",
     "efficiency_score": "Average of entry timing, exit timing, and slippage scores, from 0 to 100. 100 is best.",
     "arrival_slippage_bps": "Average fill price compared with the market price just before the order. 1 bp is 0.01%. A positive number is a cost.",
     "entry_timing_score": "Where the entry price lies between the best (100) and worst (0) price within 30 minutes before and after the fill.",
@@ -128,3 +174,14 @@ def explain(m) -> str:
         return "Not available. " + ("; ".join(notes) if m.trade_id else "The data needed for it is missing.")
     base = f"{m.sample_size} trades" if m.unit != "count" else ""
     return ". ".join(x for x in (base, "; ".join(notes)) if x).capitalize()
+
+
+def metric_card(column, label: str, view, name: str, series: list[float] | None = None) -> None:
+    """One figure with its number of trades. The help text says what it means and what limits it."""
+    m = view.metric(name)
+    with column.container(border=True, height="stretch", gap=None):
+        st.metric(label, format_value(m), help=f"{MEANING[name]} {explain(m)}.", chart_data=series, chart_type="area")
+        if m is None or m.value is None:
+            st.caption("Data not available")
+        elif m.sample_size and m.unit != "count":
+            st.caption(f"{m.sample_size} trades")

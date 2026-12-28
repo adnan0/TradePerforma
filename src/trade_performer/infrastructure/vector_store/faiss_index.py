@@ -55,9 +55,9 @@ class FaissIndex:
     def _open(self):
         manifest = self.manifest()
         if manifest is None:
-            raise IndexProblem("The research index has not been built yet.")
+            raise IndexProblem("The knowledge base has not been indexed yet.")
         if any(manifest.get(k) != v for k, v in self._settings.items()):
-            raise IndexProblem("The research index was built with different settings. Rebuild it.", "INDEX_OUTDATED")
+            raise IndexProblem("The knowledge base was indexed with different settings. Rebuild the index.", "INDEX_OUTDATED")
         stamp = self._files[0].stat().st_mtime_ns
         if self._loaded != stamp:
             self._index = faiss.deserialize_index(np.frombuffer(self._files[0].read_bytes(), dtype="uint8"))

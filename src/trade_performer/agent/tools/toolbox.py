@@ -243,8 +243,8 @@ class Toolbox:
     def _search(self, query: str, doc_types, **filters):
         found = self._research.search(query, doc_types, **filters)
         if not found:
-            raise AppError("The approved library has no passage that answers this.", "NO_EVIDENCE")
-        citations = [{"id": None, "chunk_id": str(e.chunk_id), "citation": e.citation, "source": e.source_uri, "similarity": round(e.similarity, 3)}
+            raise AppError("The knowledge base has nothing on this topic.", "NO_EVIDENCE")
+        citations = [{"id": None, "chunk_id": str(e.chunk_id), "citation": e.citation, "reference": e.reference, "source": e.source_uri, "similarity": round(e.similarity, 3)}
                      for e in found]
         return [{"source_id": None, "title": e.title, "year": e.year, "section": e.section, "text": e.text} for e in found], citations
 

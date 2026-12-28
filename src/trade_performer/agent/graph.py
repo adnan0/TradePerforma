@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 from trade_performer.application.errors import LlmUnavailable
 
 from . import grounding
-from .state import AgentState, ToolResult
+from .state import AgentState, ToolResult, tool_text
 
 log = logging.getLogger(__name__)
 MAX_CALLS, MAX_PER_TOOL, MAX_SECONDS, MAX_HISTORY = 6, 2, 60.0, 10
@@ -26,9 +26,9 @@ MAX_ROUNDS = 3                  # Requests to the model to choose tools. It can 
 HISTORY_CHARS, MESSAGE_CHARS, RESULT_CHARS, PREVIEW_CHARS = 6000, 2000, 32000, 300
 RETRY_WAIT = 1.0
 PROMPTS = {p.stem: p.read_text(encoding="utf-8") for p in (Path(__file__).parent / "prompts").glob("*.md")}
-UNSUPPORTED = ("I can't help with that. I can explain results from your imported US equity trades, search the approved research papers, and look up "
+UNSUPPORTED = ("I can't help with that. I can explain results from your imported US equity trades, say what published market evidence shows about execution, and look up "
                "market prices. I don't predict prices, give buy or sell advice, or place orders. You could ask, for example: "
-               "\"How did I do in peak hours?\" or \"What do papers say about trading at the open?\"")
+               "\"How did I do in peak hours?\" or \"How does the tick size affect trading costs?\"")
 
 
 class Classification(BaseModel):
@@ -42,7 +42,7 @@ def results_table(results: list[ToolResult], notice: str) -> str:
     lines = [notice, ""]
     for r in results:
         if not r.ok:
-            lines.append(f"- {r.tool}: {r.error}")
+            lines.append(f"- {tool_text(r.tool)}: {r.error}")
         elif isinstance(r.data, dict) and "metrics" in r.data:
             lines += ["| Metric | Group | Value | Trades |", "|---|---|---|---|"]
             for m in r.data["metrics"] + r.data.get("results_by_regime", []):
@@ -50,7 +50,7 @@ def results_table(results: list[ToolResult], notice: str) -> str:
                 lines.append(f"| {m['metric_name'].replace('_', ' ')} | {next(iter(m.get('group', {}).values()), 'all')} | {value} | {m['sample_size']} |")
             lines.append("")
         elif r.citations:
-            lines += [f"- [{c['id']}] {c['citation']}" for c in r.citations]
+            lines += [f"- [{c['id']}] {c.get('reference', c['citation'])}" for c in r.citations]
         elif isinstance(r.data, dict):
             lines += [f"- {k.replace('_', ' ')}: {v}" for k, v in r.data.items() if not isinstance(v, (dict, list))]
     return "\n".join(lines)
