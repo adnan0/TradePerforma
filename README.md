@@ -78,7 +78,7 @@ The token limits are in `src/trade_performer/infrastructure/llm/chat.py`, the ch
 
 ## Research papers
 
-`data/research/catalogue.yaml` lists the papers with their licences. A maintainer can also add or remove papers on the Knowledge base page. To add one here, put the PDF in `data/research`, add an entry, and run `ingest_research.py` again. Papers marked `NOT_CLEARED` are not searched. Papers marked `PERSONAL_STUDY` are searched, but their PDFs are in `data/research/private`, which Git ignores, because no licence to share the files was found. Leave that folder out when you publish the project; `ingest_research.py` then reports these papers as missing and indexes the rest. The model is not trained on the papers: the app finds the relevant passages and gives them to the model together with the question, so every statement can be traced to a page.
+`data/research/catalogue.yaml` lists the papers with their licences. A maintainer can also add or remove papers on the Knowledge base page. To add one here, put the PDF in `data/research`, add an entry, and run `ingest_research.py` again. Papers marked `NOT_CLEARED` are not searched. Papers marked `PERSONAL_STUDY` are searched, but their PDFs are in `data/research/private`, which Git ignores, because no licence to share the files was found. Leave that folder out when you publish the project; `ingest_research.py` then reports these papers as missing and indexes the rest. The language model is not trained on the papers: the app finds the relevant passages and gives them to the model together with the question, so every statement can be traced to a page.
 
 ## Tests
 
@@ -90,9 +90,18 @@ The token limits are in `src/trade_performer/infrastructure/llm/chat.py`, the ch
 .venv\Scripts\python scripts\evaluate_assistant.py              # scores the language model on 38 questions; makes paid calls
 ```
 
+GitHub also runs the code-style check and all tests, on Linux with a temporary PostgreSQL 18 database, after every push to `main` and for every pull request (`.github/workflows/tests.yml`). It needs no keys and makes no paid calls. The results are under **Actions** in the repository. To see them before a change reaches `main`, push the change to a branch and open a pull request.
+
 ## Model tracking (MLOps, optional)
 
-[MLflow](https://mlflow.org) records the scores of the search model, so that a fine-tuned model can be compared with the current one. The app runs without it.
+The search model finds the passages that the assistant reads. This section shows how its versions are recorded, and the next one how it is trained. The app runs without any of these tools:
+
+| Tool | What it does here | What it receives |
+|---|---|---|
+| [MLflow](https://mlflow.org) | Records the scores of every search model, and which one is in use | Nothing leaves this computer |
+| Google Colab | Trains a search model on a GPU | The text of the training papers, all with a CC BY 4.0 licence |
+| Hugging Face | Keeps the files of a trained model in a private repository | The model and its test result |
+| GitHub Actions | Runs all tests after every push | The code, no keys |
 
 ```powershell
 .venv\Scripts\python -m pip install -r requirements-mlops.lock              # needed once
@@ -102,34 +111,51 @@ The token limits are in `src/trade_performer/infrastructure/llm/chat.py`, the ch
 
 Each run stores the model and its exact version, the index settings, a fingerprint of the papers and of the questions, the Git commit, all scores, and the result of each question. Compare only runs that have the same fingerprints. The records stay in `.local/mlflow` on this computer, and the usage reports that MLflow sends by default are switched off.
 
-The app first used `BAAI/bge-small-en-v1.5`. `Snowflake/snowflake-arctic-embed-m-v1.5` replaced it on 28 December 2026, because it passed the rule for new models that is described below. Neither was trained further by this project.
+The app first used `BAAI/bge-small-en-v1.5`. `Snowflake/snowflake-arctic-embed-m-v1.5` replaced it on 28 December 2026, because it passed the rule for new models that is described below. `search-v2` is the same model after the training of this project. It did not pass, so the app keeps the untrained one.
 
-| | `bge-small-en-v1.5` | `arctic-embed-m-v1.5` (in use) |
-|---|---|---|
-| 31 general questions: right paper first | 27 | 30 |
-| 31 general questions: right paper in the first six | 30 | 31 |
-| 78 questions on the test papers: right passage first | 28% | 31% |
-| 78 questions on the test papers: right passage in the first six | 60% | 78% |
-| 78 questions on the test papers: mean reciprocal rank | 0.396 | 0.473 |
-| Time to search with one question | 7 ms | 30 ms |
-| Time to build the index, once | 6 minutes | 18 minutes |
+| | `bge-small-en-v1.5` (used first) | `arctic-embed-m-v1.5` (in use) | `search-v2` (trained, not accepted) |
+|---|---|---|---|
+| 31 general questions: right paper first | 27 | 30 | 30 |
+| 31 general questions: right paper in the first six | 30 | 31 | 31 |
+| 78 questions on the test papers: right passage first | 28% | 31% | 40% |
+| 78 questions on the test papers: right passage in the first six | 60% | 78% | 74% |
+| 78 questions on the test papers: mean reciprocal rank | 0.396 | 0.473 | 0.519 |
+| Time for one search | 19 ms | 43 ms | not measured |
+| Time to build the index, once | 6 minutes | 18 minutes | not measured |
 
-The mean reciprocal rank was higher in 96% of the resamples (the rule needs 95%). Its 95% interval for the change is -0.006 to +0.161, so the size of the gain is uncertain.
+The mean reciprocal rank is the average of 1 ÷ the place of the first right passage, so 1 would be perfect. Each model was compared with the one before it:
+
+- `arctic-embed-m-v1.5` was better in 96% of the resamples of the questions (the rule needs 95%). The 95% interval for the change is -0.006 to +0.161, so the size of the gain is uncertain.
+- `search-v2` was better in only 88%, with an interval of -0.030 to +0.123. It puts the right passage first more often, but finds it less often among the first six, which are the ones the assistant reads.
+
+### Which model is in use
+
+MLflow also has a register with the name `search-model`. It shows the model in use (`champion`), a model that was compared with it (`challenger`), and where the files of each are:
+
+```powershell
+.venv\Scripts\python scripts\register_model.py arctic-embed-m-v1.5 champion https://huggingface.co/Snowflake/snowflake-arctic-embed-m-v1.5
+.venv\Scripts\python scripts\register_model.py search-v2 challenger https://huggingface.co/YOUR-NAME/trade-performer-search/tree/search-v2
+```
+
+The first name is a run that you recorded with `--track`. A model that was not accepted cannot become the champion. The register is only a record: the app uses the model that is set in `EMBEDDING_MODEL`. To see it, start the dashboard and open http://127.0.0.1:5000/#/models/search-model.
 
 ## Fine-tune the search model (MLOps, optional)
 
 The language model that writes the answers is not trained. Only the model that finds passages is. The notebook trains three candidates on questions about finance papers and keeps the one that does best on the two validation papers: `Snowflake/snowflake-arctic-embed-m-v1.5`, `BAAI/bge-base-en-v1.5`, and the smaller `BAAI/bge-small-en-v1.5`. The first one is in use now. All three use the same vocabulary, so the passages and the test questions stay valid. The two larger models have 109 instead of 33 million parameters. They need the GPU for training only; the app runs them on a normal processor.
 
 1. **Prepare the data:** `.venv\Scripts\python scripts\prepare_training_data.py` writes `.local/training/training_data.zip`.
-2. **Train in Google Colab:** open `notebooks/fine_tune_search_model.ipynb` there, choose a T4 GPU, run all cells, and upload the zip file when asked.
+2. **Train in Google Colab:** open `notebooks/fine_tune_search_model.ipynb` there, choose a T4 GPU, run all cells, and upload the zip file when asked. Give each attempt a new `MODEL_NAME`: `search-v2` is taken, and `search-v1` is only the example used below.
 3. **Compare on this computer:** unpack the model into `.local/models/search-v1` and run `.venv\Scripts\python scripts\compare_search_models.py .local\models\search-v1 --track search-v1`. The first time, this takes several minutes, and longer for a larger model.
 4. **Use it, only if it was accepted:** set `EMBEDDING_MODEL=.local/models/search-v1` and the suggested `MIN_SIMILARITY` in `.env`, then run `scripts\ingest_research.py` to rebuild the index. To go back, restore the two old values and run it again.
+5. **Keep the model and its result, accepted or not:** open `notebooks/upload_search_model.ipynb` in Colab and follow its steps. It stores both in a private repository on Hugging Face. Then enter the model in the register (see above). The only key you need is a Hugging Face token. Save it in Colab under **Secrets** as `HF_TOKEN`, never in the notebook or in this project, and delete it after the upload.
+
+**First training, 28 December 2026.** The notebook trained on 2,780 questions about 14 papers, written by the open model `Qwen/Qwen3-4B`. `arctic-embed-m-v1.5` was the best of the three candidates: its mean reciprocal rank on the two validation papers rose from 0.609 to 0.693. On the 10 test papers the gain was too uncertain to accept the model, as the table above shows. More training papers are the most likely way to a better one, but this has not been tested. Every further attempt on the same 78 questions makes a lucky pass more likely, so make at most one, or write new questions first.
 
 To see whether another open model is worth a training, switch on section 9 of the notebook. It compares `Qwen3-Embedding-0.6B`, `bge-m3`, and `arctic-embed-m-v2.0` with the best trained model on the validation papers. The app needs changes before it can use one of them.
 
-A new model is accepted only if it finds the right passage better in papers it has not seen (in at least 95% of the resamples of the test questions), still finds every paper it found before, and still separates off-topic questions. `data/training/split.yaml` says which papers are for training, validation, and testing. Only CC BY 4.0 papers are used for training. The text of the test papers never leaves this computer.
+A new model is accepted only if it finds the right passage better in papers it has not seen (in at least 95% of the resamples of the test questions), still finds every paper it found before, and still separates off-topic questions. `data/training/split.yaml` says which papers are for training, validation, and testing. Only CC BY 4.0 papers are used for training. The text of the test papers is not uploaded for training.
 
-The 78 test questions in `tests/evaluation/passage_questions.yaml` were written by an AI assistant. Check them in `.local/training/test_questions_review.html`, which step 1 creates. Do not share that file: it contains text from the papers for personal study. They are harder than the 31 questions above, because the exact passage must be found and not only the right paper. The table above has the results.
+The 78 test questions in `tests/evaluation/passage_questions.yaml` were written by an AI assistant. Check them in `.local/training/test_questions_review.html`, which step 1 creates. Do not share that file: it contains text from the papers for personal study. They are harder than the 31 questions above, because the exact passage must be found and not only the right paper. The table in the section before has the results.
 
 ## Where things are
 
@@ -140,7 +166,9 @@ The 78 test questions in `tests/evaluation/passage_questions.yaml` were written 
 | `src/trade_performer/infrastructure` | Database, file and FIX readers, market data, search index, models |
 | `src/trade_performer/agent` | The assistant: LangGraph flow, tools, prompts, and the check of its answers |
 | `app.py`, `views` | Streamlit pages |
-| `notebooks` | Fine-tuning of the search model in Google Colab |
+| `notebooks` | Fine-tuning of the search model in Google Colab, and storing it on Hugging Face |
+| `scripts` | Set-up, demo data, papers, evaluation, and the register of search models |
+| `.github/workflows` | The tests that GitHub runs |
 | `docs` | Requirements (SRS) and Technical Implementation Plan |
 
 ## Known limits

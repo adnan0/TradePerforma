@@ -9,6 +9,7 @@ from statistics import mean, stdev
 from uuid import UUID, uuid4
 
 from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert
 
 from trade_performer.domain.config import EventsConfig
 from trade_performer.domain.enums import RunType
@@ -26,24 +27,22 @@ USER_METRICS = ("trade_count", "win_rate", "expectancy_per_trade", "total_pnl", 
 
 
 class FeatureFlags:
+    """The value from the settings file counts until an administrator changes the switch. Only a change is stored."""
+
     def __init__(self, db: Database, initial: bool):
         self._db, self._initial = db, initial
 
     def is_enabled(self) -> bool:
         with self._db.session() as s:
             row = s.get(t.FeatureSetting, FLAG)
-            if row is None:
-                row = t.FeatureSetting(setting_key=FLAG, boolean_value=self._initial, updated_at=datetime.now(UTC), updated_by="initial setting")
-                s.add(row)
-            return row.boolean_value
+            return self._initial if row is None else row.boolean_value
 
     def set(self, value: bool, is_maintainer: bool) -> None:
         if not is_maintainer:
             raise MaintainerOnly("Only an administrator can change this setting.")
-        self.is_enabled()
+        new = {"boolean_value": value, "updated_at": datetime.now(UTC), "updated_by": "maintainer"}
         with self._db.session() as s:
-            row = s.get(t.FeatureSetting, FLAG)
-            row.boolean_value, row.updated_at, row.updated_by = value, datetime.now(UTC), "maintainer"
+            s.execute(insert(t.FeatureSetting).values(setting_key=FLAG, **new).on_conflict_do_update(index_elements=["setting_key"], set_=new))
             repo.audit(s, "maintainer", "SET_FLAG", FLAG, "ON" if value else "OFF")
 
 

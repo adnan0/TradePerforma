@@ -23,7 +23,7 @@ validation:
   - luwang_2025_order_transitions.pdf
   - golez_2025_equity_duration.pdf
 
-# Never leave this computer. Two CC BY papers close to the purpose of the app, and all papers whose licence does not allow training.
+# Not uploaded for training. Two CC BY papers close to the purpose of the app, and all papers whose licence does not allow training.
 test:
   - markov_2019_bayesian_tca.pdf
   - barardehi_2026_tick_size.pdf

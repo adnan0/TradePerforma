@@ -1,7 +1,9 @@
-"""Migrations, sessions, transactions, and repeatable runs (T-FND-02, T-SES-01, T-ING-05, T-AN-04, T-AN-05, T-AN-07)."""
+"""Migrations, sessions, transactions, and repeatable runs (T-FND-02, T-SES-01, T-SES-02, T-ING-05, T-AN-04, T-AN-05, T-AN-07)."""
 import os
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
 
 import pytest
 from helpers import FIXTURES
@@ -9,6 +11,7 @@ from sqlalchemy import create_engine, func, inspect, select, text
 from test_import_and_run import SAMPLES, load, value
 
 from trade_performer.application.errors import WrongSession
+from trade_performer.application.use_cases.compare_event import FLAG, FeatureFlags
 from trade_performer.application.use_cases.import_fix import ImportFix
 from trade_performer.application.use_cases.read_run import load_run
 from trade_performer.application.use_cases.run_analysis import RunAnalysis
@@ -19,6 +22,29 @@ from trade_performer.infrastructure.persistence import tables as t
 from trade_performer.infrastructure.persistence.database import Database
 
 pytestmark = pytest.mark.db
+
+
+def test_a_new_database_can_be_opened_in_two_windows_at_once(db):
+    def user_of_the_other_window():
+        with db.session() as s:
+            return repo.ensure_user(s, "someone", "USER").user_id
+    with ThreadPoolExecutor(1) as other_window:
+        with db.session() as s:
+            user = repo.ensure_user(s, "someone", "USER").user_id
+            other = other_window.submit(user_of_the_other_window)
+            with pytest.raises(TimeoutError):           # It waits, because the user is just being created
+                other.result(timeout=0.5)
+        assert other.result(timeout=10) == user
+
+        assert FeatureFlags(db, True).is_enabled() and not FeatureFlags(db, False).is_enabled()     # Reading stores nothing
+        with db.session() as s:
+            s.add(t.FeatureSetting(setting_key=FLAG, boolean_value=False, updated_at=datetime.now(UTC), updated_by="maintainer"))
+            s.flush()
+            change = other_window.submit(FeatureFlags(db, False).set, True, True)
+            with pytest.raises(TimeoutError):
+                change.result(timeout=0.5)
+        change.result(timeout=10)
+    assert FeatureFlags(db, False).is_enabled()
 
 
 def test_migrations_go_up_and_down_on_an_empty_database(db):

@@ -9,7 +9,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from psycopg.types.json import Jsonb
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session
 
@@ -40,7 +40,11 @@ def jsonable(value: Any) -> Any:
 
 # ---- sessions
 def ensure_user(s: Session, name: str, role: str) -> t.User:
-    user = s.scalar(select(t.User).where(t.User.display_name == name))
+    find = select(t.User).where(t.User.display_name == name)
+    user = s.scalar(find)
+    if user is None:            # Another window may be creating this user right now: wait for it, then look again
+        s.execute(text("LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE"))
+        user = s.scalar(find)
     if user is None:
         user = t.User(display_name=name, role=role)
         s.add(user)
