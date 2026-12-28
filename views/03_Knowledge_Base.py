@@ -31,22 +31,18 @@ if query.strip():
                 st.text(e.text)
                 st.caption(f"{e.reference} · {source_link(e.source_uri)} · Relevance {e.similarity:.2f}")
 
-st.subheader(f"Sources ({len(documents)})", anchor=False)
-if documents:
-    # Only those who manage the documents need the full reference.
-    shown = ["Title", "Category", "Date", "Link"] + (["Status", "Author", "Publisher", "Notes"] if app.settings.is_maintainer else [])
-    if not app.settings.is_maintainer and any(d.status != "READY" for d in documents):
-        shown.append("Status")
-    st.dataframe([{"Title": d.title, "Category": kind_text(d.doc_type), "Date": d.publication_date, "Link": d.source_uri, "Status": STATUS.get(d.status, d.status),
-                   "Author": d.authors, "Publisher": d.publication, "Notes": "; ".join(d.warnings)} for d in documents], hide_index=True, column_order=shown,
-                 column_config={"Title": st.column_config.TextColumn(width=640), "Category": st.column_config.TextColumn(width=120),
-                                "Date": st.column_config.DateColumn(format="YYYY-MM", width=80), "Link": st.column_config.LinkColumn(display_text="Open source", width=100)})
-else:
+if not documents:
     st.info("The knowledge base is empty. An administrator can add documents.")
 if not manifest:
     st.warning("The knowledge base has not been indexed yet, so the assistant cannot search it.")
 
 if app.settings.is_maintainer:
+    if documents:           # Only those who manage the documents see the list
+        st.subheader(f"Sources ({len(documents)})", anchor=False)
+        st.dataframe([{"Title": d.title, "Category": kind_text(d.doc_type), "Date": d.publication_date, "Link": d.source_uri, "Status": STATUS.get(d.status, d.status),
+                       "Author": d.authors, "Publisher": d.publication, "Notes": "; ".join(d.warnings)} for d in documents], hide_index=True,
+                     column_config={"Title": st.column_config.TextColumn(width=640), "Category": st.column_config.TextColumn(width=120),
+                                    "Date": st.column_config.DateColumn(format="YYYY-MM", width=80), "Link": st.column_config.LinkColumn(display_text="Open source", width=100)})
     st.subheader("Administration", anchor=False)
     if manifest:
         st.caption(f"Index: {manifest['chunk_count']:,} passages, model {manifest['embedding_model']}")

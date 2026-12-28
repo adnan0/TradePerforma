@@ -8,6 +8,7 @@ from streamlit.testing.v1 import AppTest
 from trade_performer.infrastructure.config import settings as settings_module
 from trade_performer.infrastructure.config.settings import ROOT
 from trade_performer.infrastructure.persistence import repository as repo
+from trade_performer.infrastructure.persistence import tables as t
 from trade_performer.ui import common
 
 pytestmark = pytest.mark.db
@@ -127,6 +128,17 @@ def test_metrics_without_market_data_show_na_not_zero(app, session_id):
     at = open_page("Analysis", run_id=run_id)
     tiles = {x.label: x.value for x in at.metric}
     assert not at.exception and tiles["Arrival slippage"] == tiles["Efficiency score"] == "N/A" and tiles["Net P&L"] == "$111.00"
+
+
+def test_only_administrators_see_the_list_of_sources(app):
+    with app.db.session() as s:
+        s.add(t.ResearchDocument(file_hash="a", title="Volume at the close", doc_type="JOURNAL", authors="A. Author", publication="Journal", source_uri="https://example.org",
+                                 permission_status="OPEN_LICENSE", status="READY", warnings=[]))
+    at = open_page("Knowledge_Base")
+    assert not at.exception and at.text_input[0].label == "Search the knowledge base" and not at.dataframe and not at.subheader
+    app.settings.app_role = "maintainer"
+    at = open_page("Knowledge_Base")
+    assert not at.exception and at.subheader[0].value == "Sources (1)" and list(at.dataframe[0].value["Title"]) == ["Volume at the close"]
 
 
 def test_streamlit_does_not_build_its_own_menu():

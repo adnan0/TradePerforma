@@ -48,7 +48,7 @@ The demo trades are synthetic. The prices around them come from a public sample.
 | `DATABENTO_API_KEY`, `TWELVE_DATA_API_KEY` | Real market data. Without them the app uses the offline sample, which covers AAPL, MSFT, and TSLA from January to March 2025. |
 | `ALPACA_API_KEY`, `ALPACA_SECRET_KEY` | Latest price only (IEX feed) |
 | `MARKET_DATA_OFFLINE=true` | Use only the offline sample, even when keys are set. Good for demos: nothing is spent and the figures stay the same. |
-| `APP_ROLE=maintainer` | Lets you add papers and switch on Historical Events (both on the Knowledge base page) |
+| `APP_ROLE=maintainer` | Shows the list of papers on the Knowledge base page, which other users do not see. There you can also add and remove papers and switch on Historical Events. Restart the app after a change. |
 | `MIN_SIMILARITY` | Lowest similarity a passage needs. Every model needs its own value. 0.42 belongs to `Snowflake/snowflake-arctic-embed-m-v1.5` and comes from `scripts/evaluate_retrieval.py`; `BAAI/bge-small-en-v1.5` needs 0.70. |
 
 `config/symbol_map.csv` holds the symbols that a data provider writes differently. Limits and scoring rules are in `config/analysis_defaults.yaml`. Every run stores the settings it used.
