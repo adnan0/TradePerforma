@@ -1,0 +1,93 @@
+# Test questions for comparing search models. All papers here are in the `test` list of data/training/split.yaml, so no model has learned from them.
+# The passages were drawn at random and the questions were written by an AI assistant (Claude) from their text. A person should check them:
+# scripts/prepare_training_data.py writes .local/training/test_questions_review.html with each question beside its passage.
+# `passages` are the numbers of the passages that answer the question. `fingerprint` changes when the papers are split differently; the numbers are then wrong.
+fingerprint: fff86be5159890bd
+questions:
+  - {paper: markov_2019_bayesian_tca.pdf, passages: [2], q: "Why is it hard to compare the execution algorithms of different brokers when there are few orders?"}
+  - {paper: markov_2019_bayesian_tca.pdf, passages: [3], q: "How does a participation rate algorithm differ from one that targets the arrival price?"}
+  - {paper: markov_2019_bayesian_tca.pdf, passages: [4], q: "Why is implementation shortfall a noisy measure of execution quality?"}
+  - {paper: markov_2019_bayesian_tca.pdf, passages: [5], q: "How can someone make their VWAP results look better than they really are?"}
+  - {paper: markov_2019_bayesian_tca.pdf, passages: [6], q: "What does the price move after my last fill say about my execution?"}
+  - {paper: markov_2019_bayesian_tca.pdf, passages: [6], q: "Should I use more than one benchmark to judge an execution algorithm?"}
+  - {paper: markov_2019_bayesian_tca.pdf, passages: [16], q: "How are unsuitable algorithms filtered out before a performance score is calculated?"}
+  - {paper: markov_2019_bayesian_tca.pdf, passages: [22], q: "Which parts of a hierarchical cost model are shared by all algorithms and which are separate for each one?"}
+
+  - {paper: barardehi_2026_tick_size.pdf, passages: [2], q: "When is a stock called tick-constrained?"}
+  - {paper: barardehi_2026_tick_size.pdf, passages: [7], q: "Can a wider minimum price step make it cheaper to trade large sizes?"}
+  - {paper: barardehi_2026_tick_size.pdf, passages: [9], q: "What gets worse for traders when the minimum price increment keeps the spread too wide?"}
+  - {paper: barardehi_2026_tick_size.pdf, passages: [10], q: "Why can very small price steps make it more expensive to provide liquidity?"}
+  - {paper: barardehi_2026_tick_size.pdf, passages: [15], q: "What happened to pilot stocks that closed below one dollar?"}
+  - {paper: barardehi_2026_tick_size.pdf, passages: [16], q: "How can you measure how often quotes are undercut?"}
+  - {paper: barardehi_2026_tick_size.pdf, passages: [33], q: "How much more size was shown at the best bid and offer after the tick went from one to five cents?"}
+  - {paper: barardehi_2026_tick_size.pdf, passages: [34], q: "Does a larger tick change the order book far away from the midpoint?"}
+  - {paper: barardehi_2026_tick_size.pdf, passages: [35], q: "Why do earlier studies disagree on whether a bigger tick adds depth?"}
+
+  - {paper: jifmim_2023_dual_financial_system.pdf, passages: [3], q: "Why does it matter for diversification that markets move together in a crisis?"}
+  - {paper: jifmim_2023_dual_financial_system.pdf, passages: [6], q: "Why might Islamic financial products react differently to a shock that starts in the real economy?"}
+  - {paper: jifmim_2023_dual_financial_system.pdf, passages: [9], q: "Is there evidence that volatility spreads between the stock markets of different countries?"}
+  - {paper: jifmim_2023_dual_financial_system.pdf, passages: [10], q: "Which contracts does Islamic finance use because interest is not allowed?"}
+  - {paper: jifmim_2023_dual_financial_system.pdf, passages: [13], q: "Do Shariah-compliant stock indices behave like ordinary ones?"}
+  - {paper: jifmim_2023_dual_financial_system.pdf, passages: [20], q: "How do you work out whether a market sends or receives more volatility shocks?"}
+  - {paper: jifmim_2023_dual_financial_system.pdf, passages: [27], q: "How strongly are sukuk and conventional bonds correlated?"}
+  - {paper: jifmim_2023_dual_financial_system.pdf, passages: [35], q: "During which events did total volatility spillovers rise the most?"}
+
+  - {paper: anselmi_2025_esg_disagreement.pdf, passages: [1, 38], q: "How do European and American regulators differ in their approach to ESG reporting?"}
+  - {paper: anselmi_2025_esg_disagreement.pdf, passages: [6, 7], q: "Is there a link between disagreement over ESG scores and stock returns?"}
+  - {paper: anselmi_2025_esg_disagreement.pdf, passages: [7], q: "How is market-wide disagreement about ESG ratings measured?"}
+  - {paper: anselmi_2025_esg_disagreement.pdf, passages: [9], q: "What do rating agencies look at for the social and governance parts of a score?"}
+  - {paper: anselmi_2025_esg_disagreement.pdf, passages: [10], q: "Can I compare a company's ESG score with its score from some years ago?"}
+  - {paper: anselmi_2025_esg_disagreement.pdf, passages: [13], q: "Do large and small financial firms improve their ESG ratings in different ways?"}
+  - {paper: anselmi_2025_esg_disagreement.pdf, passages: [17], q: "Does being more open about information raise a company's ESG rating?"}
+  - {paper: anselmi_2025_esg_disagreement.pdf, passages: [28], q: "Do European companies score higher on ESG than American ones?"}
+  - {paper: anselmi_2025_esg_disagreement.pdf, passages: [38], q: "Which of the three pillars has the most weight in the overall ESG score?"}
+
+  - {paper: maurici_2026_bank_fintech.pdf, passages: [3], q: "What do banks do with extra deposits they did not expect?"}
+  - {paper: maurici_2026_bank_fintech.pdf, passages: [6], q: "What kind of bank is more likely to buy a fintech?"}
+  - {paper: maurici_2026_bank_fintech.pdf, passages: [10], q: "Can digital banking make customers withdraw their money faster in a crisis?"}
+  - {paper: maurici_2026_bank_fintech.pdf, passages: [11], q: "Why would a bank attract more savers by taking over a digital start-up?"}
+  - {paper: maurici_2026_bank_fintech.pdf, passages: [54], q: "Does buying a traditional financial company have the same effect as buying a fintech?"}
+  - {paper: maurici_2026_bank_fintech.pdf, passages: [59], q: "How can banks that made a takeover be compared fairly with banks that did not?"}
+  - {paper: maurici_2026_bank_fintech.pdf, passages: [75], q: "Do the benefits stop after a bank has bought several fintechs?"}
+  - {paper: maurici_2026_bank_fintech.pdf, passages: [76], q: "When is a difference-in-differences estimate biased because treatment starts at different times?"}
+
+  - {paper: bossaerts_2024_prediction_markets.pdf, passages: [2], q: "What do laboratory experiments show about informed traders and price quality?"}
+  - {paper: bossaerts_2024_prediction_markets.pdf, passages: [6], q: "What is a proper scoring rule?"}
+  - {paper: bossaerts_2024_prediction_markets.pdf, passages: [7], q: "How does an automated market maker turn the number of securities sold into a price?"}
+  - {paper: bossaerts_2024_prediction_markets.pdf, passages: [9], q: "Why can't we know the correct price in a real market even after the outcome is settled?"}
+  - {paper: bossaerts_2024_prediction_markets.pdf, passages: [10], q: "How can you find traders who react to price without knowing what they believe?"}
+  - {paper: bossaerts_2024_prediction_markets.pdf, passages: [20], q: "Is a trader who is good at forecasting one topic also good at others?"}
+  - {paper: bossaerts_2024_prediction_markets.pdf, passages: [33], q: "Do markets with more price-sensitive participants forecast better?"}
+  - {paper: bossaerts_2024_prediction_markets.pdf, passages: [38], q: "Is a large crowd enough to get accurate market prices?"}
+
+  - {paper: garriott_2025_queuing_inventories.pdf, passages: [12], q: "Why does a limit order at the back of the line earn less?"}
+  - {paper: garriott_2025_queuing_inventories.pdf, passages: [20], q: "Can an incoming trade leave market makers with a worse spread of inventory risk?"}
+  - {paper: garriott_2025_queuing_inventories.pdf, passages: [20, 21], q: "How much does a market maker with a long position offer when it is first, second or third in the queue?"}
+  - {paper: garriott_2025_queuing_inventories.pdf, passages: [39], q: "What share of the price impact of institutional orders is only temporary?"}
+  - {paper: garriott_2025_queuing_inventories.pdf, passages: [62], q: "How would market makers supply shares in an auction that has no queue?"}
+  - {paper: garriott_2025_queuing_inventories.pdf, passages: [64], q: "Do dealers share risk better in a dealer market than in a limit order book?"}
+
+  - {paper: private/christie_2002_nasdaq_halts.pdf, passages: [5], q: "What kind of company news makes Nasdaq stop trading in a stock?"}
+  - {paper: private/christie_2002_nasdaq_halts.pdf, passages: [6], q: "What are the steps for reopening a stock after a halt?"}
+  - {paper: private/christie_2002_nasdaq_halts.pdf, passages: [8], q: "At what time of day do most trading halts happen?"}
+  - {paper: private/christie_2002_nasdaq_halts.pdf, passages: [9], q: "How many halted stocks trade again on the same day?"}
+  - {paper: private/christie_2002_nasdaq_halts.pdf, passages: [10], q: "How big and how actively traded are the companies that get halted?"}
+  - {paper: private/christie_2002_nasdaq_halts.pdf, passages: [11], q: "How can a day with a halt be compared with normal days for the same stock?"}
+  - {paper: private/christie_2002_nasdaq_halts.pdf, passages: [14], q: "Why do dealers quote wide spreads right after bad or good news?"}
+  - {paper: private/christie_2002_nasdaq_halts.pdf, passages: [24], q: "How much wider is the spread when a halted stock reopens?"}
+
+  - {paper: private/baig_2023_retail_traders.pdf, passages: [12], q: "Did retail trading and volatility rise together when the pandemic began?"}
+  - {paper: private/baig_2023_retail_traders.pdf, passages: [17], q: "Are small investors drawn to volatile stocks, or do they cause the volatility?"}
+  - {paper: private/baig_2023_retail_traders.pdf, passages: [21], q: "How can you estimate the effect of a jump in retail trading on volatility over the following days?"}
+  - {paper: private/baig_2023_retail_traders.pdf, passages: [33], q: "How many days does it take for the volatility reaction to fall by half?"}
+  - {paper: private/baig_2023_retail_traders.pdf, passages: [35], q: "Was the effect of small investors on volatility stronger during COVID than before?"}
+  - {paper: private/baig_2023_retail_traders.pdf, passages: [40, 41], q: "Did retail investors also add to volatility in the 2008 financial crisis?"}
+  - {paper: private/baig_2023_retail_traders.pdf, passages: [41], q: "Why is it harder to identify retail trades in data from before 2010?"}
+  - {paper: private/baig_2023_retail_traders.pdf, passages: [53], q: "How high did the VIX go in March 2020?"}
+
+  - {paper: private/martins_2025_time_of_day.pdf, passages: [1], q: "Does adding past trading volume improve intraday volatility forecasts?"}
+  - {paper: private/martins_2025_time_of_day.pdf, passages: [2], q: "Why is a fixed time-of-day pattern not enough to describe intraday volatility?"}
+  - {paper: private/martins_2025_time_of_day.pdf, passages: [7], q: "Which futures contracts are most used for intraday trading of US stock indices?"}
+  - {paper: private/martins_2025_time_of_day.pdf, passages: [9], q: "Why does volatility jump when futures markets reopen on Sunday?"}
+  - {paper: private/martins_2025_time_of_day.pdf, passages: [11], q: "What shows how quickly a volatility shock fades?"}
+  - {paper: private/martins_2025_time_of_day.pdf, passages: [15], q: "How much of the movement in intraday volatility is explained by volume?"}

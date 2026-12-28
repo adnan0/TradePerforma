@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 from collections import defaultdict
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from uuid import UUID, uuid4
@@ -76,6 +76,12 @@ class AnalysisFilter:
                 and (not self.execution_types or x.execution_type.value in self.execution_types)
                 and (not self.directions or x.direction.value in self.directions))
 
+    @classmethod
+    def from_dict(cls, stored: dict) -> AnalysisFilter:
+        """From the parameters of a saved run."""
+        days = {k: date.fromisoformat(str(stored[k])) for k in ("start", "end") if stored.get(k)}
+        return cls(**{k: tuple(v) for k, v in stored.items() if k not in ("start", "end")}, **days)
+
     def as_dict(self) -> dict:
         return {k: v for k in self.__slots__ if (v := getattr(self, k))}
 
@@ -142,6 +148,22 @@ class RunAnalysis:
                       "market_data": [str(k) for k in used if k]}
         self._save(result, session_id, list(import_ids), parameters, started, per_trade)
         return result
+
+    def one_symbol(self, session_id: UUID, run_id: UUID, symbol: str, group_by: str | None = None, start: date | None = None,
+                   end: date | None = None) -> tuple[list[Trade], list[MetricResult]]:
+        """The closed trades of a saved run in one symbol and their results, from the same fills, filters, settings, and formulas.
+        Nothing is saved, and no market data is needed, so there is no slippage, timing, or market trend."""
+        with self._db.session() as s:
+            run = repo.get_run(s, run_id, session_id)
+            stored, executions = run.parameters, repo.load_executions(s, session_id, list(run.import_ids))
+        config, saved = self.defaults.override(stored["config"]), AnalysisFilter.from_dict(stored["filters"])
+        clock, wanted = SessionClock(config.session), replace(saved, start=start or saved.start, end=end or saved.end)
+        trades = [x for x in build_trades(clock.stamp(e) for e in executions).trades
+                  if x.symbol == symbol and x.status is TradeStatus.CLOSED and wanted.accepts(x)]
+        basis = PnlBasis(stored["basis"])
+        if group_by:
+            return trades, m.grouped_metrics(trades, basis, config.sample, group_by, GROUPS[group_by])
+        return trades, m.outcome_metrics(trades, basis, config.sample)
 
     # ---- inputs
     @staticmethod

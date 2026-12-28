@@ -94,6 +94,20 @@ def test_import_analyse_and_ask(app, session_id):
     assert not at.exception and "LLM_PROVIDER" in texts(at) and not at.chat_input
 
 
+def test_the_assistant_page_shows_its_cost_and_stops_at_the_limit(app, session_id, api, monkeypatch):
+    for key, value in {"LLM_PROVIDER": "anthropic", "LLM_MODEL": "claude-opus-5-6", "LLM_API_KEY": "not-a-real-key", "LLM_BASE_URL": api.url, "LLM_DAILY_BUDGET": "0.05"}.items():
+        monkeypatch.setenv(key, value)
+    settings_module.get_settings.cache_clear()
+    common.get_app.clear()
+    api.usage, api.plan_stop = {"input_tokens": 5000, "output_tokens": 500}, "max_tokens"          # 0.03 for each request
+    at = open_page("Assistant")
+    assert not at.exception and "0.00 of 0.05 today" in at.sidebar.caption[0].value
+    at.chat_input[0].set_value("What is my win rate?").run()
+    assert not at.exception and "0.06 of 0.05 today" in at.sidebar.caption[0].value and len(api.requests) == 2
+    at.chat_input[0].set_value("And now?").run()
+    assert "daily limit of 0.05" in at.error[0].value and len(api.requests) == 2
+
+
 def test_metrics_without_market_data_show_na_not_zero(app, session_id):
     app.router.sources.clear()
     from trade_performer.domain.enums import SourceFormat

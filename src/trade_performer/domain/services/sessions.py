@@ -78,6 +78,19 @@ class SessionClock:
         day, session = self.classify(execution.executed_at)
         return execution.with_(trade_date=day, market_session=session)
 
+    def peak_hours(self, year: int) -> dict[str, str]:
+        """The peak hours in words, for explanations. UTC is given as well, because FIX messages use it and it moves with summer time."""
+        opening, closing = self.config.opening_minutes, self.config.closing_minutes
+
+        def windows(month: int, tz) -> str:
+            opened, closed = self.hours(self.next_session(date(year, month, 14)))
+            parts = (opened, opened + timedelta(minutes=opening)), (closed - timedelta(minutes=closing), closed)
+            return " and ".join(f"{a.astimezone(tz):%H:%M} to {b.astimezone(tz):%H:%M}" for a, b in parts)
+        return {"meaning": f"PEAK: the trade was entered in the first {opening} minutes after the regular open (REGULAR_OPENING) or in the last {closing} minutes "
+                           "before the regular close (REGULAR_CLOSING). OFF_PEAK: entered at any other time, also before or after regular hours.",
+                "on_a_normal_day": f"{windows(1, self.tz)}, time zone {self.config.timezone}",
+                "in_utc": f"{windows(1, UTC)} in winter; {windows(7, UTC)} in summer. Times inside FIX messages are in UTC."}
+
     def session_limits(self, instant: datetime) -> tuple[datetime, datetime]:
         """Start (included) and end (not included) of the session around an instant, treating regular hours as one session."""
         day, session = self.classify(instant)

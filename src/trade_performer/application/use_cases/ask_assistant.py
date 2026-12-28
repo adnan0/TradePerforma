@@ -28,8 +28,8 @@ class AssistantAnswer:
 
 
 class AskAssistant:
-    def __init__(self, db: Database, make_assistant: Callable[[], Assistant]):
-        self._db, self._make = db, make_assistant
+    def __init__(self, db: Database, make_assistant: Callable[[], Assistant], check_budget: Callable[[], None] = lambda: None):
+        self._db, self._make, self._check_budget = db, make_assistant, check_budget
         self._assistant: Assistant | None = None
 
     def execute(self, session_id: UUID, run_id: UUID | None, question: str, conversation_id: UUID | None = None) -> AssistantAnswer:
@@ -38,6 +38,7 @@ class AskAssistant:
             raise AppError("Ask a question of up to 2,000 characters.", "INVALID_VALUE")
         if self._assistant is None:
             self._assistant = self._make()
+        self._check_budget()
         with self._db.session() as s:
             if run_id is not None:
                 repo.get_run(s, run_id, session_id)

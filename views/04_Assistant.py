@@ -17,6 +17,18 @@ if st.session_state.get("conversation_run") != run_id:              # Answers ab
     st.session_state.pop("conversation_id", None)
 if st.sidebar.button("New conversation"):
     st.session_state.pop("conversation_id", None)
+cost = st.sidebar.empty()
+
+
+def show_cost() -> None:
+    if app.budget.tracked:
+        today, total = app.budget.used()
+        cost.caption(f"Assistant cost in US dollars: {today:.2f} of {app.budget.per_day:.2f} today (UTC), {total:.2f} of {app.budget.in_total:.2f} in total")
+    else:
+        cost.caption("The price of this language model is not known, so its cost is not limited.")
+
+
+show_cost()
 GROUNDING = {"PASSED": ":material/verified: Numbers and sources checked", "FAILED": ":material/warning: Showing results directly because the answer failed the check"}
 
 
@@ -50,3 +62,6 @@ if question:
         st.session_state.conversation_id = answer.conversation_id
         st.markdown(answer.text.replace("$", r"\$"))
         details(answer.citations, answer.tools, answer.grounding_status)
+        for w in answer.warnings:
+            st.caption(w)
+    show_cost()

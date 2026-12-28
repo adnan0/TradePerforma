@@ -1,0 +1,44 @@
+{
+  "passages_sha256": "a9fcbea3aef0cb271d631a638f772b54f07991b01d97b264629fd74229c25fb5",
+  "chunk_tokens": 500,
+  "overlap_tokens": 75,
+  "passages": {
+    "train": 630,
+    "validation": 69
+  },
+  "papers": {
+    "train": [
+      "cucuringu_2025_intraday_volume.pdf",
+      "garriott_2026_informed_investors.pdf",
+      "goyal_2025_stealthy_shorts.pdf",
+      "graf_2026_closing_auctions.pdf",
+      "hines_2027_trading_on_tension.pdf",
+      "hou_2025_trade_imbalance.pdf",
+      "hu_2027_volatility_risk.pdf",
+      "jifmim_2023_geopolitical_tax.pdf",
+      "khan_2027_fragmented_liquidity.pdf",
+      "mazzucchelli_2026_disposition_effect.pdf",
+      "munster_2024_retail_media.pdf",
+      "qin_2026_equity_integration.pdf",
+      "schnorpfeil_2025_inflation_trading.pdf",
+      "zhang_2026_shock_spillovers.pdf"
+    ],
+    "validation": [
+      "golez_2025_equity_duration.pdf",
+      "luwang_2025_order_transitions.pdf"
+    ],
+    "test": [
+      "anselmi_2025_esg_disagreement.pdf",
+      "barardehi_2026_tick_size.pdf",
+      "bossaerts_2024_prediction_markets.pdf",
+      "garriott_2025_queuing_inventories.pdf",
+      "jifmim_2023_dual_financial_system.pdf",
+      "markov_2019_bayesian_tca.pdf",
+      "maurici_2026_bank_fintech.pdf",
+      "private/baig_2023_retail_traders.pdf",
+      "private/christie_2002_nasdaq_halts.pdf",
+      "private/martins_2025_time_of_day.pdf"
+    ]
+  },
+  "test_fingerprint": "fff86be5159890bd"
+}

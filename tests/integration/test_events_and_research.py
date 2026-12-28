@@ -13,10 +13,11 @@ from trade_performer.agent.tools.toolbox import Toolbox
 from trade_performer.application.errors import AppError, DataUnavailable, FeatureDisabled, IndexProblem, MaintainerOnly
 from trade_performer.application.use_cases.compare_event import CompareHistoricalEvent, FeatureFlags
 from trade_performer.application.use_cases.research import DocumentInfo, Research
-from trade_performer.application.use_cases.run_analysis import RunAnalysis
+from trade_performer.application.use_cases.run_analysis import AnalysisFilter, RunAnalysis
 from trade_performer.infrastructure.config.settings import ROOT
 from trade_performer.infrastructure.market_data.router import MarketDataRouter
 from trade_performer.infrastructure.market_data.sources import SampleFileSource
+from trade_performer.infrastructure.persistence import repository as repo
 from trade_performer.infrastructure.persistence import tables as t
 
 SAMPLES = ROOT / "data" / "samples"
@@ -214,3 +215,45 @@ def test_tools_use_stored_results(db, events, router, clock, defaults, research,
                              ("market_data_retriever", {"symbol": "AAPL", "request_type": "latest"}, "DATA_UNAVAILABLE"),
                              ("historical_event_comparator", {"event_name": "Crash", "symbol": "MSFT"}, "FEATURE_DISABLED")]:
         assert box.run(name, args, session_id, run_id).error_code == code, name
+
+
+def test_results_for_one_symbol_match_the_stored_ones(db, events, router, clock, defaults, research, session_id, run_id):
+    box = Toolbox(db, RunAnalysis(db, router, clock, defaults), router, research, events)
+
+    def ask(**args):
+        r = box.run("trade_efficiency_calculator", args, session_id, run_id)
+        assert r.ok, r.error
+        return r.data
+
+    def table(data, by=None):
+        return {(x["group"][by] if by else None, x["metric_name"]): (x["value"], x["sample_size"]) for x in data["metrics"]}
+    everything = ask(group_by="symbol")
+    stored, peaks = table(everything, "symbol"), table(ask(group_by="peak_hour"), "peak_hour")
+    count = {"PEAK": 0, "OFF_PEAK": 0}
+    for symbol in ("AAPL", "MSFT", "TSLA"):
+        assert {(symbol, name): v for (_, name), v in table(ask(symbol=symbol)).items()} == {k: v for k, v in stored.items() if k[0] == symbol}
+        split = ask(symbol=symbol, group_by="peak_hour")
+        assert split["symbol"] == symbol and split["basis"] == everything["basis"] and "15:00 to 16:00" in split["peak_hours"]["on_a_normal_day"]
+        for side in count:
+            count[side] += int(table(split, "peak_hour")[side, "trade_count"][0])
+    assert count == {side: int(peaks[side, "trade_count"][0]) for side in count} and count["PEAK"] > 0
+    with db.session() as s:
+        assert len(repo.list_runs(s, session_id)) == 1                                            # Nothing was saved
+        symbols = dict(s.execute(select(t.TradeRow.trade_id, t.TradeRow.symbol).where(t.TradeRow.run_id == run_id)).all())
+        expected = sum(symbols.get(x) == "MSFT" for x in s.scalars(select(t.StrategyAudit.trade_id).where(t.StrategyAudit.run_id == run_id)))
+    assert sum(ask(symbol="MSFT", include_findings=True)["finding_counts"].values()) == expected > 0
+
+
+def test_one_symbol_keeps_the_period_and_explains_what_is_missing(db, events, router, clock, defaults, research, session_id, run_id):
+    box = Toolbox(db, RunAnalysis(db, router, clock, defaults), router, research, events)
+    part = box.run("trade_efficiency_calculator", {"symbol": "MSFT", "start_date": "2025-02-01", "group_by": "peak_hour"}, session_id, run_id)
+    assert part.ok and part.data["period"]["start"] >= "2025-02-01" and "not calculated for one symbol" in part.data["note"]
+    small = {x["group"]["peak_hour"] for x in part.data["metrics"] if x["metric_name"] == "trade_count" and x["sample_size"] < defaults.sample.min_group}
+    assert set(part.data.get("not_comparable", {}).get("groups", [])) == small
+    for args, code in [({"symbol": "NVDA"}, "NO_DATA"), ({"symbol": "MSFT", "group_by": "regime"}, "INVALID_ARGUMENTS"), ({"symbol": "msft; drop"}, "INVALID_ARGUMENTS")]:
+        assert box.run("trade_efficiency_calculator", args, session_id, run_id).error_code == code
+    assert box.run("trade_efficiency_calculator", {"symbol": "MSFT"}, session_id, None).error_code == "NO_RUN"
+    saved = RunAnalysis(db, router, clock, defaults).execute(session_id, filters=AnalysisFilter(symbols=("AAPL",), end=date(2025, 2, 1))).run_id
+    assert box.run("trade_efficiency_calculator", {"symbol": "MSFT"}, session_id, saved).error_code == "NO_DATA"           # The run's own filter still applies
+    kept = box.run("trade_efficiency_calculator", {"symbol": "AAPL"}, session_id, saved)
+    assert kept.ok and kept.data["period"]["end"] <= "2025-02-01"

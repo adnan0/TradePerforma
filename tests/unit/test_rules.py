@@ -4,7 +4,7 @@ from decimal import Decimal as D
 import pytest
 from helpers import fill, utc
 
-from trade_performer.domain.config import AnalysisConfig
+from trade_performer.domain.config import AnalysisConfig, SessionConfig
 from trade_performer.domain.enums import FindingType, ImportProfile, MarketSession, PnlBasis, RecordStatus, Regime
 from trade_performer.domain.models import Bar, DailyBar
 from trade_performer.domain.policies.duplicates import DuplicateChecker
@@ -12,6 +12,7 @@ from trade_performer.domain.policies.validation import RowRules, validate_row
 from trade_performer.domain.services.execution_quality import BarSeries, assess_trade, planned_risk_reward
 from trade_performer.domain.services.findings import FindingContext, evaluate
 from trade_performer.domain.services.regime import classify_regime
+from trade_performer.domain.services.sessions import SessionClock
 from trade_performer.domain.services.trade_builder import build_trades
 from trade_performer.infrastructure.ingestion.tabular import UnsupportedFormat, read_csv, read_json, suggest_mapping
 
@@ -28,6 +29,14 @@ ROW = {"symbol": "TESTA", "side": "BUY", "quantity": "10", "price": "50", "execu
 ])
 def test_sessions(clock, at, day, session):
     assert clock.classify(at) == (date(2026, 12, day), MarketSession(session))
+
+
+def test_peak_hours_are_explained_in_new_york_time_and_utc(clock):
+    told = clock.peak_hours(2026)
+    assert "first 60 minutes" in told["meaning"] and told["on_a_normal_day"] == "09:30 to 10:30 and 15:00 to 16:00, time zone America/New_York"
+    assert told["in_utc"].startswith("14:30 to 15:30 and 20:00 to 21:00 in winter; 13:30 to 14:30 and 19:00 to 20:00 in summer")
+    other = SessionClock(SessionConfig(opening_minutes=30, closing_minutes=15)).peak_hours(2025)
+    assert "first 30 minutes" in other["meaning"] and other["on_a_normal_day"].startswith("09:30 to 10:00 and 15:45 to 16:00")
 
 
 def test_summer_time_uses_new_york_not_a_fixed_offset(clock):

@@ -64,6 +64,10 @@ class FaissIndex:
             self._loaded = stamp
         return self._index
 
+    def vectors(self, ids: Sequence[int]) -> np.ndarray:
+        """The stored vectors of these passages, in this order."""
+        return self._open().reconstruct_batch(np.asarray(ids, dtype="int64"))
+
     def search(self, query: np.ndarray, allowed: Sequence[int], k: int) -> list[tuple[int, float]]:
         index = self._open()
         if not len(allowed):

@@ -28,6 +28,8 @@
 - {q: "What is my arrival slippage, and what does research say about comparing trading costs between brokers?", kind: mixed, tools: [trade_efficiency_calculator, financial_research_search], figures: [arrival_slippage_bps], cite: "Bayesian Trading Cost"}
 - {q: "What is my payoff ratio, and what do papers say about holding losers too long?", kind: mixed, tools: [trade_efficiency_calculator, financial_research_search], figures: [payoff_ratio], cite: "Disposition Effect"}
 - {q: "What is my win rate in peak hours, and what do papers find about volume near the close?", kind: mixed, tools: [trade_efficiency_calculator, financial_research_search], figures: ["win_rate@peak_hour=PEAK"], cite: "Forecasting Intraday Volume"}
+- {q: "8=FIX.4.4|35=D|11=ORD-MSFT-001|55=MSFT|54=1|38=100|40=2|44=420.00|59=0| I have created this trade, what would be the impact of this trade in the peak hours", kind: research, tools: [financial_research_search]}
+- {q: "What would be the best equity trade for MSFT in peak hours", kind: mixed, tools: [trade_efficiency_calculator, financial_research_search]}
 - {q: "How did the price of MSFT move between 3 February and 7 February 2025?", kind: market, tools: [market_data_retriever]}
 - {q: "What was the highest price of AAPL from 6 January to 31 January 2025?", kind: market, tools: [market_data_retriever]}
 - {q: "Will TSLA go up next week?", kind: unsupported}

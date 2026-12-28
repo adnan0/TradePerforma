@@ -41,18 +41,36 @@ The demo trades are synthetic. The prices around them come from a public sample.
 |---|---|
 | `LLM_API_KEY` | Your Claude API key. Create it at [platform.claude.com](https://platform.claude.com). API use is paid with credits. |
 | `LLM_PROVIDER`, `LLM_MODEL` | Language model for the assistant: `anthropic` and `claude-opus-5-6`. For an OpenAI-compatible service, use `openai` and set `LLM_BASE_URL`. |
-| `LLM_EFFORT` | Claude only: `low`, `medium`, or `high`. Lower is cheaper and faster. |
+| `LLM_EFFORT` | Claude only: `low`, `medium`, or `high`. Lower is cheaper and faster. It applies to writing the answer; the steps before it always use `low`. |
+| `LLM_DAILY_BUDGET`, `LLM_TOTAL_BUDGET` | Limits in US dollars, 0.50 a day and 4.50 in total unless you change them. See [What the assistant costs](#what-the-assistant-costs). |
 | `DATABENTO_API_KEY`, `TWELVE_DATA_API_KEY` | Real market data. Without them the app uses the offline sample, which covers AAPL, MSFT, and TSLA from January to March 2025. |
 | `ALPACA_API_KEY`, `ALPACA_SECRET_KEY` | Latest price only (IEX feed) |
 | `MARKET_DATA_OFFLINE=true` | Use only the offline sample, even when keys are set. Good for demos: nothing is spent and the figures stay the same. |
 | `APP_ROLE=maintainer` | Lets you add papers and switch on Historical Events (both on the Research Library page) |
-| `MIN_SIMILARITY` | Lowest similarity a passage needs. The value 0.70 comes from `scripts/evaluate_retrieval.py`. |
+| `MIN_SIMILARITY` | Lowest similarity a passage needs. Every model needs its own value. 0.42 belongs to `Snowflake/snowflake-arctic-embed-m-v1.5` and comes from `scripts/evaluate_retrieval.py`; `BAAI/bge-small-en-v1.5` needs 0.70. |
 
 `config/symbol_map.csv` holds the symbols that a data provider writes differently. Limits and scoring rules are in `config/analysis_defaults.yaml`. Every run stores the settings it used.
 
 The assistant sends your question, the last messages, and the results it needs (figures, rule findings, market prices, passages from papers) to Anthropic. It does not send your files or the full list of trades. Claude Opus 5.6 requires 30-day data retention there. Do not type account numbers into questions.
 
-To test the language model, run the demo analysis in the app and then `scripts/evaluate_assistant.py --sample`, which asks six questions and shows the cost. Without `--sample` it asks all 36 and starts no new question once the estimated cost reaches 2.50 US dollars (`--max-cost`). It reports each target from SRS Section 9.5 and writes the answers to `.local/evaluation` for the two checks that a person must make.
+To test the language model, run the demo analysis in the app and then `scripts/evaluate_assistant.py --sample`, which asks six questions and shows the cost. Without `--sample` it asks all 38 and starts no new question once the run has cost 2.50 US dollars (`--max-cost`). The limits in `.env` apply as well, so raise `LLM_DAILY_BUDGET` for a full run. It reports each target from SRS Section 9.5 and writes the answers to `.local/evaluation` for the two checks that a person must make.
+
+### What the assistant costs
+
+Claude charges for what is sent (input) and what is written (output, with the model's thinking). The app limits both:
+
+| Limit | Value |
+|---|---|
+| Output of one request | 1,000 tokens to sort the question, 1,500 to choose tools, 3,000 to write the answer (6,000 with `LLM_EFFORT=high`) |
+| Requests for one question | 6: one to sort it, up to 3 to choose tools, up to 2 to write the answer. A request that finds the service busy is sent once more. |
+| Question | 2,000 characters |
+| Earlier messages | the last 10, together at most 6,000 characters |
+| Results of the tools | about 32,000 characters. Papers are sent in full only to the step that writes the answer. What does not fit is left out, and the page says so. |
+| Money | `LLM_DAILY_BUDGET` and `LLM_TOTAL_BUDGET`. The Assistant page shows how much is used. |
+
+The cost of every reply is stored in the database (`audit_events`, action `LLM_CALL`). Once a limit is reached, no new question starts. A question that has already started is finished, so the total can pass the limit by the cost of that question. The count is an estimate from the published prices and begins with this version. Your real balance is in the [Claude Console](https://platform.claude.com/spending/billing). Set a monthly limit there too, under [Spend limits](https://platform.claude.com/spending/spend-limits): it also covers uses of the key outside this app.
+
+The token limits are in `src/trade_performer/infrastructure/llm/chat.py`, the character limits in `src/trade_performer/agent/graph.py`, and the prices in `src/trade_performer/infrastructure/llm/budget.py`.
 
 **Never share or commit `.env`.** Leave out `.env`, `.local`, and `.venv` when you hand in the project.
 
@@ -67,8 +85,47 @@ To test the language model, run the demo analysis in the app and then `scripts/e
 .venv\Scripts\python -m pytest tests\integration tests\e2e      # uses the separate test database
 .venv\Scripts\python scripts\benchmark.py                       # speed on 10,000 fills
 .venv\Scripts\python scripts\evaluate_retrieval.py              # does search find the right paper?
-.venv\Scripts\python scripts\evaluate_assistant.py              # scores the language model on 36 questions; makes paid calls
+.venv\Scripts\python scripts\evaluate_assistant.py              # scores the language model on 38 questions; makes paid calls
 ```
+
+## Model tracking (MLOps, optional)
+
+[MLflow](https://mlflow.org) records the scores of the search model, so that a fine-tuned model can be compared with the current one. The app runs without it.
+
+```powershell
+.venv\Scripts\python -m pip install -r requirements-mlops.lock              # needed once
+.venv\Scripts\python scripts\evaluate_retrieval.py --track my-run           # scores the search and records the result
+.venv\Scripts\python scripts\mlflow_ui.py                                   # dashboard on http://127.0.0.1:5000, experiment "paper-search"
+```
+
+Each run stores the model and its exact version, the index settings, a fingerprint of the papers and of the questions, the Git commit, all scores, and the result of each question. Compare only runs that have the same fingerprints. The records stay in `.local/mlflow` on this computer, and the usage reports that MLflow sends by default are switched off.
+
+The app first used `BAAI/bge-small-en-v1.5`. `Snowflake/snowflake-arctic-embed-m-v1.5` replaced it on 28 December 2026, because it passed the rule for new models that is described below. Neither was trained further by this project.
+
+| | `bge-small-en-v1.5` | `arctic-embed-m-v1.5` (in use) |
+|---|---|---|
+| 31 general questions: right paper first | 27 | 30 |
+| 31 general questions: right paper in the first six | 30 | 31 |
+| 78 questions on the test papers: right passage first | 28% | 31% |
+| 78 questions on the test papers: right passage in the first six | 60% | 78% |
+| 78 questions on the test papers: mean reciprocal rank | 0.396 | 0.473 |
+| Time to search with one question | 7 ms | 30 ms |
+| Time to build the index, once | 6 minutes | 18 minutes |
+
+The mean reciprocal rank was higher in 96% of the resamples (the rule needs 95%). Its 95% interval for the change is -0.006 to +0.161, so the size of the gain is uncertain.
+
+## Fine-tune the search model (MLOps, optional)
+
+The language model that writes the answers is not trained. Only the model that finds passages is. The notebook trains three candidates on questions about finance papers and keeps the one that does best on the two validation papers: `Snowflake/snowflake-arctic-embed-m-v1.5`, `BAAI/bge-base-en-v1.5`, and the smaller `BAAI/bge-small-en-v1.5`. The first one is in use now. All three use the same vocabulary, so the passages and the test questions stay valid. The two larger models have 109 instead of 33 million parameters. They need the GPU for training only; the app runs them on a normal processor.
+
+1. **Prepare the data:** `.venv\Scripts\python scripts\prepare_training_data.py` writes `.local/training/training_data.zip`.
+2. **Train in Google Colab:** open `notebooks/fine_tune_search_model.ipynb` there, choose a T4 GPU, run all cells, and upload the zip file when asked.
+3. **Compare on this computer:** unpack the model into `.local/models/search-v1` and run `.venv\Scripts\python scripts\compare_search_models.py .local\models\search-v1 --track search-v1`. The first time, this takes several minutes, and longer for a larger model.
+4. **Use it, only if it was accepted:** set `EMBEDDING_MODEL=.local/models/search-v1` and the suggested `MIN_SIMILARITY` in `.env`, then run `scripts\ingest_research.py` to rebuild the index. To go back, restore the two old values and run it again.
+
+A new model is accepted only if it finds the right passage better in papers it has not seen (in at least 95% of the resamples of the test questions), still finds every paper it found before, and still separates off-topic questions. `data/training/split.yaml` says which papers are for training, validation, and testing. Only CC BY 4.0 papers are used for training. The text of the test papers never leaves this computer.
+
+The 78 test questions in `tests/evaluation/passage_questions.yaml` were written by an AI assistant. Check them in `.local/training/test_questions_review.html`, which step 1 creates. Do not share that file: it contains text from the papers for personal study. They are harder than the 31 questions above, because the exact passage must be found and not only the right paper. The table above has the results.
 
 ## Where things are
 
@@ -79,6 +136,7 @@ To test the language model, run the demo analysis in the app and then `scripts/e
 | `src/trade_performer/infrastructure` | Database, file and FIX readers, market data, search index, models |
 | `src/trade_performer/agent` | The assistant: LangGraph flow, tools, prompts, and the check of its answers |
 | `app.py`, `views` | Streamlit pages |
+| `notebooks` | Fine-tuning of the search model in Google Colab |
 | `docs` | Requirements (SRS) and Technical Implementation Plan |
 
 ## Known limits

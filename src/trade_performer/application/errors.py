@@ -44,3 +44,7 @@ class IndexProblem(AppError):
 
 class LlmUnavailable(AppError):
     code = "LLM_UNAVAILABLE"
+
+
+class BudgetReached(AppError):
+    code = "BUDGET_REACHED"

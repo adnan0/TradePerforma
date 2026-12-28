@@ -13,7 +13,9 @@ from sqlalchemy import select
 from trade_performer.application.errors import AppError, DataUnavailable
 from trade_performer.application.use_cases.compare_event import CompareHistoricalEvent
 from trade_performer.application.use_cases.research import RESEARCH_TYPES, STRATEGY_TYPES, Research
-from trade_performer.application.use_cases.run_analysis import AnalysisFilter, RunAnalysis
+from trade_performer.application.use_cases.run_analysis import GROUPS, AnalysisFilter, RunAnalysis
+from trade_performer.domain.models import MetricResult
+from trade_performer.domain.services.sessions import SessionClock
 from trade_performer.infrastructure.market_data.router import MarketDataRouter
 from trade_performer.infrastructure.persistence import repository as repo
 from trade_performer.infrastructure.persistence import tables as t
@@ -25,6 +27,7 @@ log = logging.getLogger(__name__)
 GroupBy = Literal["broker", "strategy", "execution_type", "session", "peak_hour", "direction", "symbol", "regime", "strategy_regime"]
 CORE_METRICS = ("trade_count", "win_count", "loss_count", "total_pnl", "win_rate", "average_win", "average_loss", "payoff_ratio",
                 "expectancy_per_trade", "max_drawdown", "arrival_slippage_bps", "efficiency_score")
+SYMBOL = r"^[A-Z]{1,6}(\.[A-Z]{1,3})?$"
 
 
 class _Args(BaseModel):
@@ -39,6 +42,7 @@ class PeriodArgs(_Args):
 
 class EfficiencyArgs(PeriodArgs):
     """Calculated trading results for the user's trades: P&L, win rate, expectancy, drawdown, slippage, timing, efficiency, findings."""
+    symbol: str | None = Field(None, pattern=SYMBOL, description="Only the trades in this symbol. Can be combined with group_by, for example peak_hour.")
     metric_names: list[str] | None = Field(None, description="Only these metrics. Leave out for the main ones.")
     include_findings: bool = Field(False, description="Also return rule findings, such as low risk/reward or unusual results.")
 
@@ -49,7 +53,7 @@ class RegimeArgs(PeriodArgs):
 
 class MarketArgs(_Args):
     """Market prices for one US-listed equity, summarised, with the data source."""
-    symbol: str = Field(pattern=r"^[A-Z]{1,6}(\.[A-Z]{1,3})?$")
+    symbol: str = Field(pattern=SYMBOL)
     request_type: Literal["daily", "latest"] = "daily"
     start_date: date | None = None
     end_date: date | None = None
@@ -71,10 +75,10 @@ class ResearchArgs(_Args):
 class EventArgs(_Args):
     """Compare market conditions in a past event with those in the user's analysis period, for one symbol."""
     event_name: str
-    symbol: str = Field(pattern=r"^[A-Z]{1,6}(\.[A-Z]{1,3})?$")
+    symbol: str = Field(pattern=SYMBOL)
 
 
-def _metric(row: t.ExecutionMetric, run: t.AnalysisRun) -> dict:
+def _metric(row: t.ExecutionMetric | MetricResult) -> dict:
     places = {"USD": 2, "%": 2, "count": 0, "ratio": 4}.get(row.unit, 2)
     out = {"metric_name": row.metric_name, "value": None if row.value is None else f"{row.value:.{places}f}", "unit": row.unit,
            "status": row.status, "sample_size": row.sample_size, "warnings": row.warnings}
@@ -142,8 +146,7 @@ class Toolbox:
         start, end = args.start_date or old.get("start"), args.end_date or old.get("end")
         if str(start) == str(old.get("start")) and str(end) == str(old.get("end")):
             return run_id
-        filters = AnalysisFilter(**{**{k: tuple(v) if isinstance(v, list) else v for k, v in old.items()},
-                                    "start": date.fromisoformat(str(start)) if start else None, "end": date.fromisoformat(str(end)) if end else None})
+        filters = AnalysisFilter.from_dict({**old, "start": start, "end": end})
         return self._analysis.execute(session_id, import_ids, filters=filters, overrides=stored["config"]).run_id
 
     def _metrics(self, session_id: UUID, run_id: UUID, names: tuple[str, ...], group_by: str | None) -> dict:
@@ -153,14 +156,40 @@ class Toolbox:
             q = select(m).where(m.run_id == run_id, m.trade_id.is_(None), m.metric_name.in_(names))
             rows = s.scalars(q.where(m.group_by == group_by) if group_by else q.where(m.group_by.is_(None))).all()
             dates = s.scalars(select(t.TradeRow.exit_trade_date).where(t.TradeRow.run_id == run_id, t.TradeRow.exit_trade_date.is_not(None))).all()
-            first, last = (min(dates), max(dates)) if dates else (None, None)
-            return {"period": {"start": first, "end": last}, "formula_version": run.formula_version, "basis": run.parameters["basis"],
-                    "metrics": [_metric(r, run) for r in sorted(rows, key=lambda r: (r.group_value or "", names.index(r.metric_name)))],
-                    "run_warnings": run.warnings}
+            return self._table(run, dates, rows, names)
+
+    @staticmethod
+    def _table(run: t.AnalysisRun, dates: list[date], rows: list, names: tuple[str, ...]) -> dict:
+        return {"period": {"start": min(dates, default=None), "end": max(dates, default=None)}, "formula_version": run.formula_version,
+                "basis": run.parameters["basis"],
+                "metrics": [_metric(r) for r in sorted(rows, key=lambda r: (r.group_value or "", names.index(r.metric_name)))],
+                "run_warnings": run.warnings}
+
+    def _one_symbol(self, a: EfficiencyArgs, session_id: UUID, run_id: UUID | None) -> dict:
+        if run_id is None:
+            raise AppError("No analysis run is selected. Run an analysis first.", "NO_RUN")
+        if a.group_by and a.group_by not in GROUPS:
+            raise AppError("The split by market trend is not available for one symbol. Leave out symbol or choose another split.", "INVALID_ARGUMENTS")
+        trades, results = self._analysis.one_symbol(session_id, run_id, a.symbol, a.group_by, a.start_date, a.end_date)
+        if not trades:
+            raise AppError(f"This analysis has no closed trades in {a.symbol} for the period.", "NO_DATA")
+        names = tuple(a.metric_names or CORE_METRICS)
+        with self._db.session() as s:
+            run = repo.get_run(s, run_id, session_id)
+            data = self._table(run, [x.exit_trade_date for x in trades], [r for r in results if r.metric_name in names], names)
+        return {"symbol": a.symbol, **data, "note": "Slippage, timing, and efficiency scores are not calculated for one symbol."}
 
     def _efficiency(self, a: EfficiencyArgs, session_id, run_id):
-        run_id = self._run_for(a, session_id, run_id)
-        data = self._metrics(session_id, run_id, tuple(a.metric_names or CORE_METRICS), a.group_by)
+        if a.symbol:
+            data = self._one_symbol(a, session_id, run_id)
+        else:
+            run_id = self._run_for(a, session_id, run_id)
+            data = self._metrics(session_id, run_id, tuple(a.metric_names or CORE_METRICS), a.group_by)
+        if a.group_by in ("peak_hour", "session"):
+            with self._db.session() as s:
+                stored = repo.get_run(s, run_id, session_id).parameters["config"]
+            clock, last = SessionClock(self._analysis.defaults.override(stored).session), data["period"]["end"] or datetime.now(UTC).date()
+            data["peak_hours"] = clock.peak_hours(last.year)
         if a.group_by:
             minimum = self._analysis.defaults.sample.min_group
             small = sorted({next(iter(x["group"].values())) for x in data["metrics"] if x["metric_name"] == "trade_count" and x["sample_size"] < minimum})
@@ -168,7 +197,11 @@ class Toolbox:
                 data["not_comparable"] = {"groups": small, "reason": f"Fewer than {minimum} closed trades"}
         if a.include_findings:
             with self._db.session() as s:
-                rows = s.scalars(select(t.StrategyAudit).where(t.StrategyAudit.run_id == run_id)).all()
+                q = select(t.StrategyAudit).where(t.StrategyAudit.run_id == run_id)
+                if a.symbol:
+                    q = q.join(t.TradeRow, t.TradeRow.trade_id == t.StrategyAudit.trade_id).where(
+                        t.TradeRow.symbol == a.symbol, t.TradeRow.exit_trade_date.between(data["period"]["start"], data["period"]["end"]))
+                rows = s.scalars(q).all()
                 counts: dict[str, int] = {}
                 for r in rows:
                     counts[r.finding_type] = counts.get(r.finding_type, 0) + 1

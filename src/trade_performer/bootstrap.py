@@ -13,7 +13,8 @@ from .application.use_cases.research import Research
 from .application.use_cases.run_analysis import RunAnalysis
 from .domain.services.sessions import SessionClock
 from .infrastructure.config.settings import Settings, load_analysis_defaults, load_symbol_map
-from .infrastructure.llm.chat import make_chat_model
+from .infrastructure.llm.budget import Budget
+from .infrastructure.llm.chat import make_chat_models
 from .infrastructure.llm.embeddings import make_embedder
 from .infrastructure.market_data.router import MarketDataRouter
 from .infrastructure.market_data.sources import AlpacaLatest, SampleFileSource, TwelveDataSource, databento_sources
@@ -35,6 +36,7 @@ class App:
     events: CompareHistoricalEvent
     toolbox: Toolbox
     ask: AskAssistant
+    budget: Budget
 
 
 def make_router(s: Settings, db: Database, clock: SessionClock) -> MarketDataRouter:
@@ -62,5 +64,6 @@ def build(s: Settings) -> App:
     flags = FeatureFlags(db, s.historical_event_comparison_enabled)
     events = CompareHistoricalEvent(db, router, clock, defaults.events, flags)
     toolbox = Toolbox(db, analysis, router, research, events)
+    budget = Budget(db, s.llm_model, s.llm_daily_budget, s.llm_total_budget)
     return App(s, db, clock, router, ImportTrades(db, clock, s.upload_max_mb), ImportFix(db, clock, s.upload_max_mb), analysis, research, flags, events,
-               toolbox, AskAssistant(db, lambda: Assistant(make_chat_model(s), toolbox)))
+               toolbox, AskAssistant(db, lambda: Assistant(make_chat_models(s, budget), toolbox), budget.check), budget)

@@ -1,5 +1,6 @@
 """Application settings (TIP Section 11). Secrets are read from the environment or .env and never logged."""
 import csv
+from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -35,10 +36,12 @@ class Settings(BaseSettings):
     llm_api_key: SecretStr | None = None
     llm_base_url: str | None = None
     llm_effort: Literal["low", "medium", "high"] = "medium"
+    llm_daily_budget: Decimal = Decimal("0.50")         # US dollars. No new question starts once a limit is reached.
+    llm_total_budget: Decimal = Decimal("4.50")
     embedding_provider: str = "local"
-    embedding_model: str = "BAAI/bge-small-en-v1.5"
+    embedding_model: str = "Snowflake/snowflake-arctic-embed-m-v1.5"
     faiss_index_path: Path = Path("data/faiss")
-    min_similarity: float = 0.70            # Set from the retrieval evaluation (scripts/evaluate_retrieval.py)
+    min_similarity: float = 0.42            # Set from the retrieval evaluation (scripts/evaluate_retrieval.py)
 
     @property
     def is_maintainer(self) -> bool:

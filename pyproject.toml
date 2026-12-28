@@ -33,6 +33,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=9.2", "ruff"]
+mlops = ["mlflow>=3.19,<4"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

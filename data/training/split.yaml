@@ -1,0 +1,37 @@
+# Which papers the search model may learn from. Every paper in data/research/catalogue.yaml must be in exactly one list.
+# Only CC BY 4.0 papers may be in `train` or `validation`; scripts/prepare_training_data.py checks this.
+# Do not move a paper out of `test` after a model was trained: the comparison would no longer be fair.
+
+train:
+  - cucuringu_2025_intraday_volume.pdf
+  - graf_2026_closing_auctions.pdf
+  - mazzucchelli_2026_disposition_effect.pdf
+  - hu_2027_volatility_risk.pdf
+  - jifmim_2023_geopolitical_tax.pdf
+  - khan_2027_fragmented_liquidity.pdf
+  - hines_2027_trading_on_tension.pdf
+  - qin_2026_equity_integration.pdf
+  - schnorpfeil_2025_inflation_trading.pdf
+  - zhang_2026_shock_spillovers.pdf
+  - goyal_2025_stealthy_shorts.pdf
+  - munster_2024_retail_media.pdf
+  - garriott_2026_informed_investors.pdf
+  - hou_2025_trade_imbalance.pdf
+
+# Used during training to choose the best version of the model.
+validation:
+  - luwang_2025_order_transitions.pdf
+  - golez_2025_equity_duration.pdf
+
+# Never leave this computer. Two CC BY papers close to the purpose of the app, and all papers whose licence does not allow training.
+test:
+  - markov_2019_bayesian_tca.pdf
+  - barardehi_2026_tick_size.pdf
+  - jifmim_2023_dual_financial_system.pdf          # CC BY-NC-ND
+  - anselmi_2025_esg_disagreement.pdf              # CC BY-NC-ND
+  - maurici_2026_bank_fintech.pdf                  # CC BY-NC-ND
+  - bossaerts_2024_prediction_markets.pdf          # CC BY-NC-ND
+  - garriott_2025_queuing_inventories.pdf          # CC BY-NC-ND
+  - private/christie_2002_nasdaq_halts.pdf         # Personal study only
+  - private/baig_2023_retail_traders.pdf           # Personal study only
+  - private/martins_2025_time_of_day.pdf           # Personal study only

@@ -25,6 +25,7 @@ class AgentState(TypedDict, total=False):
     user_question: str
     history: list[dict[str, str]]
     deadline: float
+    rounds: int                             # How often tools were chosen
     intent: Intent
     clarification: str | None
     tool_requests: list[dict[str, Any]]

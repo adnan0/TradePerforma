@@ -1,7 +1,12 @@
 """Shared fixtures. Tests that need a database use the separate test database and leave it empty."""
+import json
 import os
 import subprocess
 import sys
+import threading
+import time
+from contextlib import suppress
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 from dotenv import dotenv_values
@@ -71,3 +76,49 @@ def router(db, clock):
 @pytest.fixture
 def defaults():
     return AnalysisConfig()
+
+
+@pytest.fixture
+def api():
+    """Stands in for the Claude API on this computer and keeps every request. `answer`, `stop`, and `usage` set the reply.
+    Each entry of `errors` is a status and a message for one request, or a number of seconds to wait before it is answered."""
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            server.requests.append((self.path, dict(self.headers), body))
+            error = server.errors.pop(0) if server.errors else None
+            if isinstance(error, tuple):
+                return self.send(error[0], {"type": "error", "error": {"type": "api_error", "message": error[1]}})
+            time.sleep(error or 0)
+            stop, thinking = "end_turn", {"type": "thinking", "thinking": "", "signature": "x"}
+            if "format" in body.get("output_config", {}):
+                content = [{"type": "text", "text": '{"intent": "ANALYTICS", "clarification": null}'}]
+            elif "tools" in body and "tool_result" not in json.dumps(body["messages"]):
+                stop, content = server.plan_stop, [{"type": "tool_use", "id": "toolu_1", "name": "trade_efficiency_calculator", "input": {}}]
+            elif "tools" in body:
+                content = [{"type": "text", "text": "done"}]
+            else:
+                stop, content = server.stop, [{"type": "text", "text": server.answer}]
+            self.send(200, {"id": "msg_1", "type": "message", "role": "assistant", "model": body["model"], "content": [thinking, *content],
+                            "stop_reason": stop, "stop_sequence": None, "usage": server.usage})
+
+        def send(self, status, body):
+            reply = json.dumps(body).encode()
+            with suppress(ConnectionError):             # The client may have stopped waiting
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(reply)))
+                self.end_headers()
+                self.wfile.write(reply)
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    server.requests, server.errors, server.answer, server.stop, server.plan_stop = [], [], "Your win rate is 43.0% over 100 trades.", "end_turn", "tool_use"
+    server.usage = {"input_tokens": 10, "output_tokens": 5}
+    server.url = f"http://127.0.0.1:{server.server_port}"
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield server
+    server.shutdown()
+    server.server_close()
