@@ -1,0 +1,53 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: ci-only
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: >-
+        postgresql+psycopg://trade_performer_test:ci-only@localhost:5432/trade_performer_test
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: requirements*.lock
+      - name: Install the locked packages
+        run: |
+          python -m pip install -r requirements.lock -r requirements-mlops.lock
+          python -m pip install --no-deps -e .
+      - name: Check the code style
+        run: python -m ruff check .
+      - name: Create the test database with a login that is not an administrator
+        run: |
+          psql postgresql://postgres:ci-only@localhost:5432/postgres -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE trade_performer_test LOGIN CREATEDB PASSWORD 'ci-only'" \
+            -c "CREATE DATABASE trade_performer_test OWNER trade_performer_test"
+      - name: Run all tests
+        run: python -m pytest
