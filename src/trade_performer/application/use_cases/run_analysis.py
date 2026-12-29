@@ -13,7 +13,16 @@ from sqlalchemy import select
 
 from trade_performer.domain.config import AnalysisConfig
 from trade_performer.domain.enums import MetricStatus, PnlBasis, Regime, RunType, TradeStatus
-from trade_performer.domain.models import FORMULA_VERSION, DailyBar, Finding, MetricResult, RegimeResult, Trade
+from trade_performer.domain.models import (
+    FORMULA_VERSION,
+    Bar,
+    DailyBar,
+    Fill,
+    Finding,
+    MetricResult,
+    RegimeResult,
+    Trade,
+)
 from trade_performer.domain.services import metrics as m
 from trade_performer.domain.services.execution_quality import (
     BarSeries,
@@ -25,14 +34,14 @@ from trade_performer.domain.services.execution_quality import (
 from trade_performer.domain.services.findings import FindingContext, alignment_summary, evaluate
 from trade_performer.domain.services.regime import classify_regime
 from trade_performer.domain.services.sessions import SessionClock
-from trade_performer.domain.services.trade_builder import BuildResult, build_trades
+from trade_performer.domain.services.trade_builder import build_trades
 from trade_performer.infrastructure.market_data.router import MarketDataRouter
 from trade_performer.infrastructure.persistence import repository as repo
 from trade_performer.infrastructure.persistence import tables as t
 from trade_performer.infrastructure.persistence.database import Database
 
 from ..errors import AppError, DataUnavailable
-from ..ports.market_data import MarketDataResult
+from ..ports.market_data import Interval, MarketDataResult
 
 log = logging.getLogger(__name__)
 
@@ -66,6 +75,7 @@ class AnalysisFilter:
     sessions: tuple[str, ...] = ()
     execution_types: tuple[str, ...] = ()
     directions: tuple[str, ...] = ()
+    trades: tuple[str, ...] = ()                # Trades chosen in the blotter, each by the execution_id that opened it
 
     def accepts(self, x: Trade) -> bool:
         day = x.exit_trade_date or x.entry_trade_date
@@ -74,7 +84,8 @@ class AnalysisFilter:
                 and (not self.strategies or x.strategy_id in self.strategies)
                 and (not self.sessions or (x.entry_bucket and x.entry_bucket.value in self.sessions))
                 and (not self.execution_types or x.execution_type.value in self.execution_types)
-                and (not self.directions or x.direction.value in self.directions))
+                and (not self.directions or x.direction.value in self.directions)
+                and (not self.trades or str(x.first.execution_id) in self.trades))
 
     @classmethod
     def from_dict(cls, stored: dict) -> AnalysisFilter:
@@ -99,6 +110,19 @@ class AnalysisResult:
     provenance: list[MarketDataResult] = field(default_factory=list)
 
 
+@dataclass(slots=True)
+class TradeAnalysis:
+    """The results of one trade, for display. They are not stored."""
+    trade: Trade
+    basis: PnlBasis
+    metrics: dict[str, MetricResult]
+    regime: RegimeResult | None
+    findings: list[Finding]
+    bars: list[Bar]                             # One-minute prices around the fills. Empty when the provider does not allow them on screen
+    sources: list[MarketDataResult]
+    warnings: list[str]
+
+
 class RunAnalysis:
     def __init__(self, db: Database, router: MarketDataRouter, clock: SessionClock, defaults: AnalysisConfig):
         self._db, self._router, self._clock, self.defaults = db, router, clock, defaults
@@ -118,7 +142,7 @@ class RunAnalysis:
         # Trades are built from every selected fill before filtering, so a filter never cuts a position in half.
         built = build_trades(clock.stamp(e) for e in executions)
         trades = [x for x in built.trades if filters.accepts(x)]
-        warnings = self._build_warnings(built, trades)
+        warnings = self._build_warnings([] if filters.trades else built.unmatched_sells, trades)
         basis = m.choose_basis(trades)
         if basis is PnlBasis.GROSS:
             warnings.append("MISSING_FEES: At least one trade has unknown fees, so this run uses gross P&L throughout.")
@@ -165,13 +189,26 @@ class RunAnalysis:
             return trades, m.grouped_metrics(trades, basis, config.sample, group_by, GROUPS[group_by])
         return trades, m.outcome_metrics(trades, basis, config.sample)
 
+    def one_trade(self, trade: Trade) -> TradeAnalysis:
+        """What a run says about this trade, from the same formulas and default settings. Nothing is saved. Rules that compare trades with each
+        other, for example unusual results, need a run."""
+        config, warnings, used = self.defaults, [], {}
+        regimes = self._regimes([trade], config, warnings, used)
+        series = self._minute_bars([trade], config, warnings, used)
+        bars, basis = series.get(trade.symbol), m.choose_basis([trade])
+        metrics = self._trade_metrics(trade, assess_trade(trade, bars, self._clock, config), basis)
+        findings, _ = evaluate(FindingContext([trade], basis, config, self._clock, regimes, series))
+        shown = bars is not None and all(x.display_allowed for x in used.values() if x.interval is Interval.MINUTE)
+        return TradeAnalysis(trade, basis, {x.metric_name: x for x in metrics}, regimes.get(trade.trade_id), findings, bars.bars if shown else [],
+                             list(used.values()), warnings)
+
     # ---- inputs
     @staticmethod
-    def _build_warnings(built: BuildResult, trades: list[Trade]) -> list[str]:
+    def _build_warnings(unmatched_sells: list[Fill], trades: list[Trade]) -> list[str]:
         warnings = []
-        if built.unmatched_sells:
-            symbols = ", ".join(sorted({f.execution.symbol for f in built.unmatched_sells}))
-            warnings.append(f"UNMATCHED_SELL: {len(built.unmatched_sells)} sells have no open position in the data ({symbols}) and are left out.")
+        if unmatched_sells:
+            symbols = ", ".join(sorted({f.execution.symbol for f in unmatched_sells}))
+            warnings.append(f"UNMATCHED_SELL: {len(unmatched_sells)} sells have no open position in the data ({symbols}) and are left out.")
         still_open = sum(x.status is TradeStatus.OPEN for x in trades)
         if still_open:
             warnings.append(f"OPEN_TRADES: {still_open} open trades are listed but are not part of the results.")
@@ -321,4 +358,4 @@ class RunAnalysis:
         return ids
 
 
-__all__ = ["AnalysisFilter", "AnalysisResult", "RunAnalysis"]
+__all__ = ["AnalysisFilter", "AnalysisResult", "RunAnalysis", "TradeAnalysis"]

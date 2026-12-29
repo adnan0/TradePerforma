@@ -1,5 +1,7 @@
-"""Charts for the analysis page. Colours are the validated default set: blue for the series, and blue and red for gains and losses."""
+"""Charts for the pages. Colours are the validated default set: blue for the series, and blue and red for gains and losses."""
 from __future__ import annotations
+
+import math
 
 import altair as alt
 import pandas as pd
@@ -57,3 +59,34 @@ def group_bars(data: pd.DataFrame, title: str) -> alt.LayerChart:
     text = [base.transform_filter(f"datum.value {op} 0").mark_text(align=a, dx=dx, color=c["strong"], fontSize=12).encode(text=alt.Text("value:Q", format="$,.0f"))
             for op, a, dx in ((">=", "left", 5), ("<", "right", -5))]
     return _finish(alt.layer(bars, *text), max(70, 38 * len(data) + 40))
+
+
+def price_path(bars: pd.DataFrame, fills: pd.DataFrame, height: int = 210) -> alt.LayerChart:
+    """One-minute prices of one day with the fills of a trade. A triangle that points up is a buy, one that points down is a sell, and each has its name.
+    The time is given in minutes after midnight, because a chart would otherwise move it to the time zone of the browser."""
+    c = chart_colors()
+    start, end = float(min(bars["minute"].min(), fills["minute"].min())), float(max(bars["minute"].max(), fills["minute"].max()))
+    step = next((n for n in (5, 10, 15, 30, 60, 120) if (end - start) / n <= 6), 240)
+    x = alt.X("minute:Q", title=None, scale=alt.Scale(domain=[start, end], nice=False), axis=alt.Axis(
+        grid=False, values=list(range(math.ceil(start / step) * step, int(end) + 1, step)),
+        labelExpr="floor(datum.value / 60) + ':' + format(datum.value % 60, '02d')"))
+    low, high = min(bars["low"].min(), fills["price"].min()), max(bars["high"].max(), fills["price"].max())
+    pad = (high - low) * 0.14 or 0.01                  # Room for the names of the fills
+    y = alt.Scale(domain=[low - pad, high + pad], nice=False, zero=False)
+    axis = alt.Axis(format="$,.2f", tickCount=4)
+    near = alt.selection_point(nearest=True, on="pointerover", encodings=["x"], empty=False, clear="pointerout")
+    base = alt.Chart(bars).encode(x=x)
+    band = base.mark_area(color=c["series"], opacity=0.14).encode(y=alt.Y("low:Q", title=None, scale=y, axis=axis), y2="high:Q")
+    line = base.mark_line(color=c["series"], strokeWidth=2, strokeJoin="round", strokeCap="round").encode(y=alt.Y("close:Q", title=None, scale=y, axis=axis))
+    rule = base.mark_rule(color=c["text"], strokeWidth=1).encode(
+        opacity=alt.condition(near, alt.value(0.6), alt.value(0)),
+        tooltip=[alt.Tooltip("time:N", title="Time"), *(alt.Tooltip(f"{k}:Q", title=k.capitalize(), format="$,.2f") for k in ("close", "high", "low"))]).add_params(near)
+    layers = [band, line, rule]
+    for side, shape, dy in (("Buy", "triangle-up", 22), ("Sell", "triangle-down", -18)):
+        mine = alt.Chart(fills[fills["side"].str.startswith(side)]).encode(x=x, y=alt.Y("price:Q", title=None, scale=y, axis=axis))
+        layers += [mine.mark_text(dy=dy, fontSize=12, stroke=c["surface"], strokeWidth=5, strokeJoin="round").encode(text="label:N"),       # Keeps the name readable on the line
+                   mine.mark_point(shape=shape, filled=True, size=260, color=c["strong"], stroke=c["surface"], strokeWidth=2, opacity=1).encode(
+                       tooltip=[alt.Tooltip("side:N", title="Side"), alt.Tooltip("time:N", title="Time"), alt.Tooltip("price:Q", title="Price", format="$,.4~f"),
+                                alt.Tooltip("quantity:Q", title="Quantity", format=",")]),
+                   mine.mark_text(dy=dy, color=c["strong"], fontSize=12).encode(text="label:N")]
+    return _finish(alt.layer(*layers), height)

@@ -24,6 +24,7 @@ class Direction(StrEnum):
 class ExecutionType(StrEnum):
     MANUAL = "MANUAL"
     ALGO = "ALGO"
+    MIXED = "MIXED"                                     # Only for a trade: it has fills of both kinds
     UNKNOWN = "UNKNOWN"
 
 

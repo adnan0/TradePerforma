@@ -129,6 +129,12 @@ class _Row:
         return ExecutionType.MANUAL if text in MANUAL_WORDS else ExecutionType.ALGO if text in ALGO_WORDS else ExecutionType.UNKNOWN
 
 
+def read_time(label: str, value: datetime, timezone: str) -> tuple[datetime | None, list[FieldError]]:
+    """A single time that a person typed, in UTC. The same rules as for the times of a row."""
+    row = _Row({label: value.isoformat()}, RowRules(ImportProfile.EXECUTION, timezone))
+    return row.instant(label), row.errors
+
+
 def validate_row(values: Mapping[str, str], rules: RowRules) -> tuple[list[Execution], list[FieldError]]:
     row = _Row(values, rules)
     symbol = row.symbol()

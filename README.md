@@ -1,41 +1,103 @@
 # TRADE PERFORMER
 
-A post-trade analysis assistant for US equities. Import your trades (CSV, JSON, or FIX), see how well they were executed, and ask questions about the results. Python calculates every number. The language model only chooses tools and writes the explanation, and each figure in its answer is checked against the tool results before you see it.
+A post-trade analysis assistant for US equities. Import your trades (CSV, JSON, or FIX) or enter them by hand, see all of them in one blotter, find out how well they were executed, and ask questions about the results. Python calculates every number. The language model only chooses tools and writes the explanation, and each figure in its answer is checked against the tool results before you see it.
 
 This is an atomcamp AI Bootcamp final project for learning. It does not place orders, predict prices, or give investment advice.
 
 ## Set up (Windows, PowerShell)
 
-You need Python 3.14 and PostgreSQL 18 (only its programs; the app runs its own private database on port 5433).
+You need Python 3.14 and [Docker Desktop](https://www.docker.com/products/docker-desktop/). Docker runs the database (PostgreSQL 18), so open Docker Desktop before you start. The app itself runs with Python. It also works [without Docker](#without-docker).
 
 ```powershell
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.lock
 .venv\Scripts\python -m pip install --no-deps -e .
-.venv\Scripts\python scripts\dev_db.py start          # creates the database and the .env file
+Copy-Item .env.example .env                           # the settings; put a password of your own in place of each CHANGE_ME
+docker compose up -d --wait                           # starts the database; the first time it downloads PostgreSQL (161 MB)
 .venv\Scripts\python -m alembic upgrade head          # creates the tables
 .venv\Scripts\python scripts\seed_events.py           # loads the event list
 .venv\Scripts\python scripts\ingest_research.py       # indexes the papers; downloads a small model the first time
 .venv\Scripts\python -m streamlit run app.py
 ```
 
-If PostgreSQL is not in `C:\Program Files\PostgreSQL\18\bin`, set `PG_BIN` first. If port 5433 is taken, set `PG_PORT`. After a restart of the computer, only `dev_db.py start` and the last line are needed. `dev_db.py stop` stops the database.
+From then on the database starts together with Docker Desktop. After a restart of the computer, open Docker Desktop, wait until it is running, and run only the last line.
+
+| Command | What it does |
+|---|---|
+| `docker compose stop` | Stops the database. Your data stays. |
+| `docker compose up -d --wait` | Starts it again and waits until it is ready |
+| `docker compose down -v` | **Deletes the database with all your sessions and trades** |
+
+Only programs on your computer can reach the database, on port 5435. If that port is taken, change it in `compose.yaml` and in `.env`. The passwords in `.env` count only when the database is created, so do not change them later.
 
 The app and the tests use separate database logins. Neither is an administrator, and each can open only its own database.
+
+### Without Docker
+
+Install PostgreSQL 18; only its programs are needed. Then run this in place of the two lines with `Copy-Item` and `docker compose`:
+
+```powershell
+.venv\Scripts\python scripts\dev_db.py start          # creates a private database and the .env file with new passwords
+```
+
+After a restart of the computer, run it again before you start the app. `dev_db.py stop` stops the database. If PostgreSQL is not in `C:\Program Files\PostgreSQL\18\bin`, set `PG_BIN` first. This database uses port 5433. If that port is taken, set `PG_PORT`.
 
 ## Try it with the demo files
 
 1. **Overview**: create a session.
 2. **Import**: choose `data/samples/demo_executions.csv`, set the timezone to America/New_York, validate the file, and import it. `demo_with_errors.csv` shows how bad rows are reported, and `demo_orders.fix` goes in the FIX tab.
-3. **Performance**: run an analysis and look through the tabs.
-4. **Knowledge base**: search the published evidence that the assistant uses.
-5. **Assistant**: ask a question. This needs a language model (see below).
+3. **Blotter**: press **Analysis** in a row to see that trade in the side panel. Enter a trade of your own with **New trade** (see [Blotter and trade tickets](#blotter-and-trade-tickets)).
+4. **Performance**: run an analysis of all trades and look through the tabs.
+5. **Knowledge base**: search the published evidence that the assistant uses.
+6. **Assistant**: ask a question. This needs a language model (see below).
 
 Your data stays until you delete the session on the Overview page.
 
 The interface is written for trading professionals, so it calls the papers "published market evidence". `tests/e2e/test_pages.py` checks the wording. Look and colours are set in `.streamlit/config.toml`. When something fails unexpectedly, the page shows a short message and the details are in the terminal.
 
 The demo trades are synthetic. The prices around them come from a public sample. See [data/samples/SOURCES.md](data/samples/SOURCES.md).
+
+## Blotter and trade tickets
+
+The blotter lists every trade of the session: those from your brokers' files and FIX logs, and those that you entered. The columns **Source** and **Broker** show where each one comes from.
+
+- **Analysis**, the button in every row, opens a panel beside the table. It shows the result, the price chart with entry and exit, the execution quality, the market trend, and the findings for that trade. Its other tabs show the fills and the original FIX messages or file rows.
+- **Analyse selected** runs a full analysis of the rows that you ticked and opens it on the Performance page.
+- **New trade** opens a ticket for a trade that has already been executed. The app never sends an order to a broker. To try it with the offline prices: buy 100 AAPL, filled on 2025-03-07 at 10:00:05 for 238.10, and closed at 10:45:10 for 238.30.
+- **Close this position**, in the panel of an open trade, opens a ticket with the matching symbol, side, quantity, broker, and strategy.
+- **Delete ticket**, in the panel, removes a ticket with its fills and messages. Imported files stay until the session is deleted.
+
+A ticket is stored as FIX 4.4 messages and goes through the same import as a broker's log. **FIX messages** on the ticket shows them before you save:
+
+| On the ticket | FIX tag |
+|---|---|
+| Symbol, side, quantity | 55, 54, 38 |
+| Order type, limit price, stop price | 40, 44, 99 |
+| Order time | 60 of the order message (35=D). Without an order time there is no order message, because nothing is invented. |
+| Fill price, fill time | 31, and 60 of the execution report (35=8) |
+| Fees | 12, with 13=3 (a total amount) |
+| Broker, execution ID | 56 of the order and 49 of the report, 17 |
+| Manual or algorithmic | 21: 3 for manual, 1 for algorithmic |
+| Algorithm and its settings | 847, and the tags in the next table |
+| Strategy, planned stop, planned target | 20001, 20002, 20003 |
+
+If you choose **Algorithmic**, the ticket asks for the algorithm and shows only the fields that belong to it. The opening and the closing order each have their own algorithm. All fields are optional, except those in bold:
+
+| Algorithm | Tag 847 | Fields, with their tags |
+|---|---|---|
+| VWAP | 1 | Start time (168), end time (126), max % of volume (849) |
+| TWAP | 1001 | Start time (168), end time (126), minutes between slices (848), max % of volume (849) |
+| POV, percentage of volume | 2 | **Target % of volume** (849), min and max % of volume (848), start time (168), end time (126) |
+| Implementation shortfall | 1002 | Urgency (848), max % of volume (849), start time (168), end time (126) |
+| Target close | 1003 | Start time (168), urgency (848), max % of volume (849) |
+| Iceberg | 1004 | **Display quantity** (111), start time (168), end time (126) |
+| Liquidity seeking | 1005 | Minimum fill quantity (110), urgency (848), start time (168), end time (126) |
+| Minimise market impact | 3 | Max % of volume (849), start time (168), end time (126) |
+| Other algorithm | 1000 | Name and settings in your own words (848) |
+
+FIX 4.4 has no tag for some settings. They stand together in tag 848, for example `MinPercent=5; MaxPercent=20`. Percentages in tag 849 are written as a fraction: 10% is `0.1`. The blotter shows the algorithm by name, and the tab **Fills** of the panel lists its settings. To add another algorithm, give it a code and a name in `src/trade_performer/domain/fix_tags.py`, and its fields in `algorithms.py` beside it. The ticket, the checks, and the FIX messages follow from there.
+
+FIX leaves the values of tag 847 from 1000 upwards, the contents of tag 848, and the tags from 20000 to 39999 to the two parties. The app reads its own codes and tags only in messages that it wrote itself. In the log of a broker, a trade counts as algorithmic with 847 or 529=E, and as manual with 21=3 or 529=D. If no tag says it, or the tags contradict each other, the blotter shows "Not recorded".
 
 ## Settings (`.env`)
 
@@ -162,7 +224,7 @@ The 78 test questions in `tests/evaluation/passage_questions.yaml` were written 
 | Folder | Contents |
 |---|---|
 | `src/trade_performer/domain` | Trading rules and calculations, without any input or output |
-| `src/trade_performer/application` | Use cases: import, analyse, research, compare, ask |
+| `src/trade_performer/application` | Use cases: import, enter trades, blotter, analyse, research, compare, ask |
 | `src/trade_performer/infrastructure` | Database, file and FIX readers, market data, search index, models |
 | `src/trade_performer/agent` | The assistant: LangGraph flow, tools, prompts, and the check of its answers |
 | `app.py`, `views` | Streamlit pages |
@@ -176,5 +238,8 @@ The 78 test questions in `tests/evaluation/passage_questions.yaml` were written 
 - US equities in US dollars only.
 - The offline prices are unofficial, have no volume, and miss the first and last five minutes of each day.
 - Slippage needs the order time. Without it the app shows N/A and says why.
-- With provider keys, the first analysis of a period downloads one-minute prices for each symbol and day. This uses credits and can take several minutes. The prices are then stored, so later runs are fast.
-- FIX 4.2, 4.4, and FIXT.1.1 with FIX 5.0 are supported, for orders, cancels, replaces, and execution reports.
+- With provider keys, the first analysis of a period downloads one-minute prices for each symbol and day. This uses credits and can take several minutes. The prices are then stored, so later runs are fast. The **Analysis** button in the blotter does the same for the days of one trade.
+- FIX 4.2, 4.4, and FIXT.1.1 with FIX 5.0 are supported, for orders, cancels, replaces, and execution reports. The fee of a fill is read from tag 12 only when it is certain: with a known tag 13, in US dollars, and without further fees in tag 136.
+- A fill closes a position only when symbol, broker, and strategy are the same.
+- Each order on a ticket has one fill. Enter partial fills as separate tickets. A ticket cannot be changed: delete it and enter it again.
+- The settings of an algorithm are stored and shown, but not evaluated: the app does not compare a fill with the VWAP or TWAP of the market.

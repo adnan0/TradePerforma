@@ -1,11 +1,16 @@
+from datetime import UTC, datetime, timedelta, timezone
 from decimal import Decimal
 
 import pytest
 from helpers import FIXTURES
 
-from trade_performer.domain.enums import ExecutionState, FixStatus, OrderStatus
+from trade_performer.application.use_cases.blotter import read_algorithm
+from trade_performer.domain.algorithms import ALGORITHMS
+from trade_performer.domain.enums import ExecutionState, ExecutionType, FixStatus, OrderStatus
+from trade_performer.domain.fix_tags import APP_ID, NO_BROKER, meaning, tag_name
 from trade_performer.domain.services.fix_lifecycle import LifecycleReconstructor
 from trade_performer.infrastructure.ingestion.fix_parser import parse_log, parse_message
+from trade_performer.infrastructure.ingestion.fix_writer import fix_message, fix_value, is_safe
 
 GF02 = (FIXTURES / "gf02.fix").read_text().split()
 
@@ -94,3 +99,83 @@ def test_option_is_not_accepted(clock):
 def test_cum_qty_mismatch_is_reported_not_adopted(clock):
     _, r = run([GF02[0], report(3, "E1", 1, "|14=150|6=50.00")], clock)
     assert r.orders[0].cum_qty == 100 and "CumQty" in r.orders[0].warnings[0]
+
+
+# ---- fees, and who made the decision
+@pytest.mark.parametrize("tags,fees", [
+    ("|12=0.01|13=1", "1.00"),                  # Per share, 100 shares
+    ("|12=.0005|13=2", "2.5"),                  # Part of the value, 100 × 50.00
+    ("|12=1.25|13=3", "1.25"),
+    ("|12=0|13=3", "0"),
+    ("", None),
+])
+def test_the_commission_of_a_fill_becomes_its_fees(clock, tags, fees):
+    _, r = run([GF02[0], report(3, "E1", 1, tags)], clock)
+    assert r.executions[0].fees == (None if fees is None else Decimal(fees)) and not r.orders[0].warnings
+
+
+@pytest.mark.parametrize("tags,reason", [("|12=1.25", "tag 13"), ("|12=1.25|13=9", "tag 13"), ("|12=1.25|13=3|479=EUR", "US dollars"), ("|12=1.25|13=3|136=2", "tag 136")])
+def test_an_unclear_commission_is_unknown_and_reported(clock, tags, reason):
+    _, r = run([GF02[0], report(3, "E1", 1, tags)], clock)
+    assert r.executions[0].fees is None and reason in r.orders[0].warnings[0]
+
+
+@pytest.mark.parametrize("tags,kind", [
+    ("|847=1", "ALGO"), ("|529=1 E", "ALGO"), ("|21=3", "MANUAL"), ("|529=D", "MANUAL"),
+    ("", "UNKNOWN"), ("|21=1", "UNKNOWN"), ("|847=0", "UNKNOWN"),
+    ("|21=3|847=1", "UNKNOWN"),                 # The tags contradict each other
+])
+def test_manual_or_algorithmic_is_read_only_where_a_tag_says_it(clock, tags, kind):
+    _, r = run([GF02[0], report(3, "E1", 1, tags)], clock)
+    assert r.executions[0].execution_type is ExecutionType(kind)
+
+
+def test_own_tags_count_only_in_own_messages(clock):
+    """Tags 20000 to 39999 mean whatever two parties agreed, so in the log of a broker they are not a strategy."""
+    own = "|20001=ORB-1|20002=49.5|20003=52"
+    _, theirs = run([GF02[0], report(3, "E1", 1, own)], clock)
+    assert (theirs.executions[0].strategy_id, theirs.executions[0].planned_stop_price) == (None, None)
+    line = make(f"35=8|49={NO_BROKER}|56={APP_ID}|34=1|52=20261214-14:35:01|37=B-1|11=ORD-1|17=E1|150=F|55=TESTA|54=1|38=100|32=100|31=50|60=20261214-14:35:01{own}")
+    _, ours = run([line], clock)
+    e = ours.executions[0]
+    assert (e.strategy_id, e.planned_stop_price, e.planned_target_price, e.broker) == ("ORB-1", Decimal("49.5"), 52, None)
+    assert tag_name("20001") == "" and tag_name("20001", own=True).startswith("Strategy")
+
+
+# ---- writing
+def test_written_messages_are_valid():
+    """BodyLength and CheckSum count bytes, so letters outside ASCII are the case that goes wrong."""
+    m = parse_message(fix_message((35, 8), (49, "Börse Zürich"), (56, APP_ID), (58, None), (1, ""), (38, Decimal("1E+2"))), 1)
+    assert m.status is FixStatus.VALID and (m.get(49), m.get(38)) == ("Börse Zürich", "100") and not {"58", "1"} & set(m.tags)
+
+
+def test_values_are_written_as_fix_expects_them():
+    new_york = datetime(2025, 3, 7, 9, 45, 1, 250000, tzinfo=timezone(timedelta(hours=-5)))
+    assert [fix_value(x) for x in (Decimal("187.500"), Decimal("0.05"), Decimal("100"), 2, new_york)] == ["187.5", "0.05", "100", "2", "20250307-14:45:01.250"]
+    assert datetime.strptime(fix_value(new_york)[:17], "%Y%m%d-%H:%M:%S").replace(tzinfo=UTC) == new_york.replace(microsecond=0)
+
+
+@pytest.mark.parametrize("text", ["A|847=1", "A\x01847=1", "A\n8=FIX.4.4"])
+def test_a_value_cannot_add_tags(text):
+    assert not is_safe(text)
+    with pytest.raises(ValueError):
+        fix_message((35, 8), (20001, text))
+
+
+def test_tags_are_explained_in_words():
+    assert (meaning("54", "5"), meaning("849", ".05"), meaning("847", "1")) == ("Sell short", "5% of the market volume", "VWAP")
+    assert meaning("847", "1001") == "" and meaning("847", "1001", own=True) == "TWAP" and meaning("31", "50.00") == ""
+    assert (meaning("849", ".05", algorithm="2"), meaning("849", ".05", algorithm="1")) == ("5% of the market volume", "At most 5% of the market volume")
+
+
+def test_settings_without_names_are_shown_as_they_are():
+    """The first tickets had one free text for all settings."""
+    found = read_algorithm({"49": APP_ID, "847": "1001", "848": "Start 10:00; end=11:00"})
+    assert (found.name, found.settings) == ("TWAP", (("Settings", "Start 10:00; end=11:00"),))
+
+
+def test_the_codes_of_the_algorithms_stay_the_same():
+    """Stored tickets contain them."""
+    assert {code: x.name for code, x in ALGORITHMS.items()} == {
+        "1": "VWAP", "2": "POV", "3": "Minimise market impact", "1000": "Other algorithm", "1001": "TWAP", "1002": "Implementation shortfall", "1003": "Target close",
+        "1004": "Iceberg", "1005": "Liquidity seeking"}

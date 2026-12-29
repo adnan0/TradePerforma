@@ -9,6 +9,7 @@ from typing import Protocol
 from uuid import UUID, uuid4
 
 from ..enums import ExecutionState, ExecutionType, FixStatus, OrderStatus, Side
+from ..fix_tags import APP_ID, NO_BROKER, PLANNED_STOP, PLANNED_TARGET, STRATEGY, is_own
 from ..models import ZERO, Execution
 from ..policies.validation import EQUITY_TYPES
 from ..symbols import canonical_symbol
@@ -51,10 +52,19 @@ class OrderLifecycle:
     stop_price: Decimal | None = None
     order_time: datetime | None = None
     status: OrderStatus = OrderStatus.UNKNOWN
+    kinds: set[ExecutionType] = field(default_factory=set)      # What the tags say: manual, algorithmic, nothing, or both
+    strategy_id: str | None = None
+    planned_stop_price: Decimal | None = None
+    planned_target_price: Decimal | None = None
     executions: list[Execution] = field(default_factory=list)
     events: list[OrderEvent] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     lifecycle_id: UUID = field(default_factory=uuid4)
+
+    @property
+    def execution_type(self) -> ExecutionType:
+        """Unknown when no tag says it, and also when the tags contradict each other."""
+        return next(iter(self.kinds)) if len(self.kinds) == 1 else ExecutionType.UNKNOWN
 
     @property
     def active(self) -> list[Execution]:
@@ -85,6 +95,20 @@ def _decimal(text: str | None) -> Decimal | None:
     except InvalidOperation:
         return None
     return value if value is not None and value.is_finite() else None
+
+
+def _kinds(m) -> set[ExecutionType]:
+    """Manual or algorithmic, only where a tag says so. HandlInst 1 and 2 tell how the broker handles an order, not who made the decision."""
+    restrictions, kinds = (m.get(529) or "").split(), set()
+    if (m.get(847) or "0") != "0" or "E" in restrictions:
+        kinds.add(ExecutionType.ALGO)
+    if m.get(21) == "3" or "D" in restrictions:
+        kinds.add(ExecutionType.MANUAL)
+    return kinds
+
+
+def _broker(m) -> str | None:
+    return None if m.get(49) == NO_BROKER and m.get(56) == APP_ID else m.get(49)
 
 
 class LifecycleReconstructor:
@@ -195,20 +219,35 @@ class LifecycleReconstructor:
         symbol = m.get(55) or order.symbol
         if not (m.get(17) and symbol and side and quantity and price and quantity > 0 and price > 0):
             return self._incomplete(m, "A fill needs ExecID, Symbol, Side, LastQty, and LastPx")
-        trade_date, session = self.clock.classify(m.event_time)
-        key = (m.get(49), m.get(17), trade_date)
+        (trade_date, session), broker = self.clock.classify(m.event_time), _broker(m)
+        key = (broker, m.get(17), trade_date)
         if key in self._fills or key in self._known:
             return self._warn(m, "CONFIRMED_DUPLICATE", f"ExecID {m.get(17)} was already counted")
         self._fills[key] = (order, len(order.executions))
         return Execution(
             symbol=canonical_symbol(symbol), source_symbol=symbol, side=side, quantity=quantity, price=price,
-            executed_at=m.event_time, broker=m.get(49), order_id=order.root_cl_ord_id, exec_id=m.get(17), exec_ref_id=m.get(19),
+            executed_at=m.event_time, broker=broker, order_id=order.root_cl_ord_id, exec_id=m.get(17), exec_ref_id=m.get(19),
             order_time=order.order_time, limit_price=order.limit_price, trade_date=trade_date, market_session=session,
-            execution_type=ExecutionType.UNKNOWN)
+            fees=self._fees(order, m, quantity, price), strategy_id=order.strategy_id, execution_type=order.execution_type,
+            planned_stop_price=order.planned_stop_price, planned_target_price=order.planned_target_price)
+
+    @staticmethod
+    def _fees(order: OrderLifecycle, m, quantity: Decimal, price: Decimal) -> Decimal | None:
+        """The commission of this fill in dollars, or None when the total is not certain. A part is never taken for the whole."""
+        commission = _decimal(m.get(12))
+        if commission is None:
+            return None
+        times = {"1": quantity, "2": quantity * price, "3": Decimal(1)}.get(m.get(13) or "")
+        problem = ("does not say how it is meant (tag 13)" if times is None else "is not in US dollars" if (m.get(479) or "USD").upper() != "USD"
+                   else "is not the only fee (tag 136)" if (m.get(136) or "0") != "0" else None)
+        if problem:
+            order.warnings.append(f"The commission in message {m.sequence_no} {problem}, so the fees of this fill are unknown")
+            return None
+        return commission * times
 
     def _bust(self, order: OrderLifecycle, m, corrected: str | None) -> None:
         ref = m.get(19)
-        found = next(((o, i) for (sender, exec_id, _), (o, i) in self._fills.items() if sender == m.get(49) and exec_id == ref), None)
+        found = next(((o, i) for (sender, exec_id, _), (o, i) in self._fills.items() if sender == _broker(m) and exec_id == ref), None)
         if found is None:
             return self._warn(m, "UNKNOWN_REFERENCE", f"No execution found for ExecRefID {ref}; totals are unchanged")
         owner, index = found
@@ -273,6 +312,11 @@ class LifecycleReconstructor:
         order.order_qty = order.order_qty or _decimal(m.get(38))
         order.limit_price = order.limit_price or _decimal(m.get(44))
         order.stop_price = order.stop_price or _decimal(m.get(99))
+        order.kinds |= _kinds(m)
+        if is_own(m.get(49), m.get(56)):
+            order.strategy_id = order.strategy_id or m.get(STRATEGY)
+            order.planned_stop_price = order.planned_stop_price or _decimal(m.get(PLANNED_STOP))
+            order.planned_target_price = order.planned_target_price or _decimal(m.get(PLANNED_TARGET))
 
     def _is_equity(self, m) -> bool:
         kind, currency = m.get(167), m.get(15)

@@ -2,9 +2,12 @@ import pandas as pd
 import streamlit as st
 
 from trade_performer.application.use_cases.read_run import load_run
+from trade_performer.application.use_cases.trade_ticket import TICKET
 from trade_performer.infrastructure.persistence import repository as repo
 from trade_performer.ui.charts import running_total
 from trade_performer.ui.common import (
+    counted,
+    forget_choices,
     get_app,
     local_time,
     metric_card,
@@ -30,8 +33,7 @@ def new_session() -> None:
             if name.strip():
                 with app.db.session() as s:
                     st.session_state.session_id = repo.create_session(s, user_id(app), name.strip(), simulated).session_id
-                for key in ("run_id", "conversation_id", "preview"):
-                    st.session_state.pop(key, None)
+                forget_choices()
                 st.rerun()
             st.warning("Give the session a name.")
 
@@ -42,8 +44,8 @@ def delete_session(session_id) -> None:
     if st.button("Delete session", disabled=not sure):
         with app.db.session() as s:
             repo.delete_session(s, user_id(app), session_id)
-        for key in ("session_id", "run_id", "conversation_id", "preview"):
-            st.session_state.pop(key, None)
+        st.session_state.pop("session_id", None)
+        forget_choices()
         st.rerun()
 
 
@@ -83,7 +85,7 @@ if session_id is None:
         st.write("A session keeps one set of trades and its results together, for example a month, an account, or a strategy.")
         new_session()
     with right:
-        for icon, title, text in ((":material/upload_file:", "Import", "CSV, JSON, or FIX. Every row is validated before anything is stored."),
+        for icon, title, text in ((":material/upload_file:", "Import", "CSV, JSON, or FIX, or trades that you enter by hand. Everything is validated before it is stored."),
                                   (":material/monitoring:", "Measure", "P&L, slippage, timing, and drawdown, by strategy, broker, and time of day."),
                                   (":material/forum:", "Ask", "Plain answers in which every figure is checked against your results.")):
             st.markdown(f"{icon} **{title}**  \n{text}")
@@ -111,17 +113,22 @@ else:
         done = any(i.accepted_count for i in imports)
         st.subheader("Next step: run an analysis" if done else "Next step: import your trades", anchor=False)
         st.write("Your trades are stored. Run the analysis to see P&L, execution quality, and findings." if done else
-                 "Add a CSV, JSON, or FIX file with your executions. You see every row before it is stored.")
+                 "Add a CSV, JSON, or FIX file with your executions, or enter a trade by hand in the blotter. You see everything before it is stored.")
         page_link("views/02_Analysis.py" if done else "views/01_Data_Import.py", "Go to Performance" if done else "Go to Import", ":material/arrow_forward:")
+        page_link("views/06_Blotter.py", "Go to Blotter", ":material/arrow_forward:")
 
 left, right = st.columns(2)
 with left:
     st.subheader("Imports", anchor=False)
+    tickets = sum(i.profile == TICKET and i.accepted_count > 0 for i in imports)
+    imports = [i for i in imports if i.profile != TICKET]
     if imports:
         st.dataframe([{"File": i.file_name, "Status": STATUS.get(i.status, i.status), "Accepted": i.accepted_count, "Rejected": i.rejected_count,
                        "Duplicates": i.duplicate_count, "Imported": local_time(i.created_at), "Demo": i.is_synthetic, "Format": i.source_format} for i in imports], hide_index=True)
     else:
         st.info("Nothing has been imported yet.")
+    if tickets:
+        page_link("views/06_Blotter.py", f"{counted(tickets, 'trade ticket')} entered by hand", ":material/table_rows:")
 with right:
     st.subheader("Recent runs", anchor=False)
     if runs:

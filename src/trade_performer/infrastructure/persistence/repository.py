@@ -122,6 +122,19 @@ def load_executions(s: Session, session_id: UUID, import_ids: Sequence[UUID] | N
     return [Execution(**{k: getattr(r, k) for k in SHARED}, **{k: kind(getattr(r, k)) for k, kind in ENUMS.items()}) for r in s.scalars(q)]
 
 
+def execution_origins(s: Session, session_id: UUID) -> dict[UUID, tuple[UUID, UUID | None]]:
+    """The import that each fill of the session came with, and its order when the import was a FIX log."""
+    e = t.ExecutionRow
+    return {i: (import_id, order_id) for i, import_id, order_id in s.execute(select(e.execution_id, e.import_id, e.lifecycle_id).where(e.session_id == session_id))}
+
+
+def algorithm_messages(s: Session, session_id: UUID) -> list[tuple[UUID, dict[str, str]]]:
+    """The tags of every FIX message that names an algorithm (847), each with its order, in the sequence of the log."""
+    m, event, order = t.RawFixMessage, t.FixOrderEvent, t.FixOrderLifecycle
+    return s.execute(select(event.lifecycle_id, m.parsed_tags).join(m, m.raw_fix_id == event.raw_fix_id).join(order, order.lifecycle_id == event.lifecycle_id)
+                     .where(order.session_id == session_id, m.parsed_tags.has_key("847")).order_by(m.import_id, m.sequence_no)).all()
+
+
 # ---- runs
 def get_run(s: Session, run_id: UUID, session_id: UUID) -> t.AnalysisRun:
     run = s.get(t.AnalysisRun, run_id)

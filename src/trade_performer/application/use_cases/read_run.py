@@ -59,7 +59,10 @@ def load_run(db: Database, session_id: UUID, run_id: UUID) -> RunView:
             t.StrategyAudit.severity.desc(), t.StrategyAudit.finding_type, t.StrategyAudit.created_at)))
         refs = [UUID(x) for x in run.parameters.get("market_data", [])]
         sources = list(s.scalars(select(t.MarketDataReference).where(t.MarketDataReference.reference_id.in_(refs))))
-        synthetic = bool(s.scalar(select(t.DataImport.import_id).where(t.DataImport.import_id.in_(run.import_ids), t.DataImport.is_synthetic).limit(1)))
+        synthetic = bool(s.scalar(                          # From the trades in the run: a selection can leave out the demo file of a mixed session
+            select(t.DataImport.import_id).join(t.ExecutionRow, t.ExecutionRow.import_id == t.DataImport.import_id)
+            .join(t.TradeExecution, t.TradeExecution.execution_id == t.ExecutionRow.execution_id).join(t.TradeRow, t.TradeRow.trade_id == t.TradeExecution.trade_id)
+            .where(t.TradeRow.run_id == run_id, t.DataImport.is_synthetic).limit(1)))
         by_trade: dict[UUID, dict[str, t.ExecutionMetric]] = {}
         for m in metrics:
             if m.trade_id:

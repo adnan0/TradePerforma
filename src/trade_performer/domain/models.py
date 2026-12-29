@@ -102,7 +102,7 @@ class Trade:
     @property
     def execution_type(self) -> ExecutionType:
         kinds = {f.execution.execution_type for f in self.entries + self.exits}
-        return kinds.pop() if len(kinds) == 1 else ExecutionType.UNKNOWN
+        return kinds.pop() if len(kinds) == 1 else ExecutionType.UNKNOWN if ExecutionType.UNKNOWN in kinds else ExecutionType.MIXED
 
     @property
     def quantity(self) -> Decimal:

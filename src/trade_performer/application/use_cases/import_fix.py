@@ -57,7 +57,7 @@ class ImportFix:
         return content.decode("utf-8-sig", errors="surrogateescape").encode("utf-8", errors="replace").decode("utf-8")
 
     def execute(self, session_id: UUID, file_name: str, content: bytes, *, default_appl_ver_id: str | None = None,
-                confirm_repeat: bool = False, is_synthetic: bool = False) -> FixImportResult:
+                confirm_repeat: bool = False, is_synthetic: bool = False, profile: str = ImportProfile.EXECUTION.value) -> FixImportResult:
         file_hash = hashlib.sha256(content).hexdigest()
         with self._db.session() as s:
             if repo.find_import(s, session_id, file_hash) and not confirm_repeat:
@@ -66,7 +66,7 @@ class ImportFix:
         counts = result.status_counts
         usable = {FixStatus.VALID, FixStatus.UNSUPPORTED_TYPE}
         duplicates = counts[FixStatus.DUPLICATE] + counts[FixStatus.REPLAY]
-        file = {"source_format": SourceFormat.FIX.value, "profile": ImportProfile.EXECUTION.value, "file_name": file_name, "file_hash": file_hash,
+        file = {"source_format": SourceFormat.FIX.value, "profile": profile, "file_name": file_name, "file_hash": file_hash,
                 "source_timezone": "UTC", "is_synthetic": is_synthetic}
         try:
             with self._db.session() as s:

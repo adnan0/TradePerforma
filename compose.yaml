@@ -1,0 +1,40 @@
+# The database of the app in Docker. The app itself runs with Python, see README.md.
+#   docker compose up -d --wait     starts it; the first time this also creates the logins and databases
+#   docker compose stop             stops it; the data stays
+name: trade-performer
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped                               # From now on it starts together with Docker, until you stop it
+    ports: ["127.0.0.1:5435:5432"]                        # Only this computer can reach it. If 5435 is taken, change it here and in .env
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?is missing. Copy .env.example to .env first}
+      TEST_DATABASE_URL: ${TEST_DATABASE_URL:?is missing. Copy .env.example to .env first}
+      POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale=C    # The same as in scripts/dev_db.py
+      POSTGRES_PASSWORD: only-until-the-logins-exist      # The image needs one to start. It is removed below
+    configs:
+      - source: logins
+        target: /docker-entrypoint-initdb.d/logins.sql
+    volumes: ["pgdata:/var/lib/postgresql"]
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres]                  # With -h, because the server that prepares the first start listens only on a socket
+      interval: 10s
+      start_period: 60s
+      start_interval: 1s
+
+configs:
+  # Runs once, when the volume is still empty. One login and one database each for the app and the tests, with the names and passwords from .env.
+  # Neither login is an administrator, and each can open only its own database. The test login may also create databases, for the benchmark.
+  logins:
+    content: |
+      \getenv app DATABASE_URL
+      \getenv test TEST_DATABASE_URL
+      SELECT format('CREATE ROLE %I LOGIN %s PASSWORD %L', p[1], allowed, p[2]), format('CREATE DATABASE %I OWNER %I', p[3], p[1]), format('REVOKE ALL ON DATABASE %I FROM PUBLIC', p[3])
+      FROM (VALUES (:'app', ''), (:'test', 'CREATEDB')) AS x(url, allowed), regexp_match(url, '//([^:]+):([^@]+)@[^/]+/(.+)') AS p
+      \gexec
+      -- Without a password the administrator can log in only from inside the container: docker compose exec db psql -U postgres
+      ALTER ROLE postgres PASSWORD NULL;
+
+volumes:
+  pgdata:

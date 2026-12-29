@@ -1,4 +1,4 @@
-"""Private PostgreSQL instance for development, kept in .local/ and separate from any other server.
+"""The database without Docker: a private PostgreSQL instance, kept in .local/ and separate from any other server. With Docker, use compose.yaml instead.
 
 Usage: python scripts/dev_db.py start | stop | status
 Uses the PostgreSQL programs already installed (set PG_BIN if they are somewhere else, and PG_PORT if port 5433 is taken). On first start it creates the
@@ -72,9 +72,9 @@ def main(action: str) -> int:
         urls = create_databases()
         env_file = ROOT / ".env"
         target = env_file if not env_file.exists() else LOCAL / "database_url.txt"
-        text = (ROOT / ".env.example").read_text(encoding="utf-8")
-        lines = [f"DATABASE_URL={urls[APP]}" if ln.startswith("DATABASE_URL=") else ln for ln in text.splitlines()]
-        target.write_text("\n".join([*lines, f"TEST_DATABASE_URL={urls[TEST]}"]) + "\n", encoding="utf-8")
+        settings = {"DATABASE_URL": urls[APP], "TEST_DATABASE_URL": urls[TEST]}
+        lines = [f"{name}={settings[name]}" if (name := ln.partition("=")[0]) in settings else ln for ln in (ROOT / ".env.example").read_text(encoding="utf-8").splitlines()]
+        target.write_text("\n".join(lines) + "\n", encoding="utf-8")
         print(f"Created. Connection settings written to {target.name}")
     print(f"PostgreSQL is running on localhost:{PORT}")
     return 0

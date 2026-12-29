@@ -99,6 +99,7 @@ def show_preview(preview, synthetic: bool) -> None:
             done = app.import_trades.commit(session_id, preview, accept_candidates=accept, confirm_repeat=repeat, is_synthetic=synthetic)
         st.session_state.pop("preview")
         st.success(f"Imported {done.accepted:,} rows. {done.rejected:,} were rejected and {done.duplicates:,} were duplicates.")
+        page_link("views/06_Blotter.py", "See the trades in the blotter", ":material/arrow_forward:")
         page_link("views/02_Analysis.py", "Run the analysis", ":material/arrow_forward:")
 
 
@@ -132,6 +133,7 @@ def fix_tab() -> None:
         with st.spinner("Importing…"):
             done = app.import_fix.execute(session_id, file.name if file else "pasted.fix", content, confirm_repeat=repeat, is_synthetic=synthetic)
         st.success(f"Stored {len(done.messages):,} messages and {sum(len(o.active) for o in done.orders):,} fills.")
+        page_link("views/06_Blotter.py", "See the trades in the blotter", ":material/arrow_forward:")
         page_link("views/02_Analysis.py", "Run the analysis", ":material/arrow_forward:")
 
 

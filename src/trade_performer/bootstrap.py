@@ -6,11 +6,13 @@ from dataclasses import dataclass
 from .agent.graph import Assistant
 from .agent.tools.toolbox import Toolbox
 from .application.use_cases.ask_assistant import AskAssistant
+from .application.use_cases.blotter import Blotter
 from .application.use_cases.compare_event import CompareHistoricalEvent, FeatureFlags
 from .application.use_cases.import_fix import ImportFix
 from .application.use_cases.import_trades import ImportTrades
 from .application.use_cases.research import Research
 from .application.use_cases.run_analysis import RunAnalysis
+from .application.use_cases.trade_ticket import TradeTickets
 from .domain.services.sessions import SessionClock
 from .infrastructure.config.settings import Settings, load_analysis_defaults, load_symbol_map
 from .infrastructure.llm.budget import Budget
@@ -30,6 +32,8 @@ class App:
     router: MarketDataRouter
     import_trades: ImportTrades
     import_fix: ImportFix
+    tickets: TradeTickets
+    blotter: Blotter
     run_analysis: RunAnalysis
     research: Research
     flags: FeatureFlags
@@ -59,11 +63,11 @@ def build(s: Settings) -> App:
     defaults = load_analysis_defaults(s.path(s.analysis_defaults_path))
     clock = SessionClock(defaults.session)
     router = make_router(s, db, clock)
-    analysis = RunAnalysis(db, router, clock, defaults)
+    analysis, import_fix = RunAnalysis(db, router, clock, defaults), ImportFix(db, clock, s.upload_max_mb)
     research = Research(db, make_embedder(s), s.path(s.faiss_index_path), is_maintainer=s.is_maintainer, min_similarity=s.min_similarity)
     flags = FeatureFlags(db, s.historical_event_comparison_enabled)
     events = CompareHistoricalEvent(db, router, clock, defaults.events, flags)
     toolbox = Toolbox(db, analysis, router, research, events)
     budget = Budget(db, s.llm_model, s.llm_daily_budget, s.llm_total_budget)
-    return App(s, db, clock, router, ImportTrades(db, clock, s.upload_max_mb), ImportFix(db, clock, s.upload_max_mb), analysis, research, flags, events,
-               toolbox, AskAssistant(db, lambda: Assistant(make_chat_models(s, budget), toolbox), budget.check), budget)
+    return App(s, db, clock, router, ImportTrades(db, clock, s.upload_max_mb), import_fix, TradeTickets(db, import_fix, s.app_timezone), Blotter(db, clock),
+               analysis, research, flags, events, toolbox, AskAssistant(db, lambda: Assistant(make_chat_models(s, budget), toolbox), budget.check), budget)

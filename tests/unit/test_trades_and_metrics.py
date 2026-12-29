@@ -3,7 +3,7 @@ from decimal import Decimal as D
 import pytest
 from helpers import FIXTURES, fill, utc
 
-from trade_performer.domain.enums import Direction, ImportProfile, PnlBasis, TradeStatus
+from trade_performer.domain.enums import Direction, ExecutionType, ImportProfile, PnlBasis, TradeStatus
 from trade_performer.domain.policies.validation import RowRules, validate_row
 from trade_performer.domain.services.metrics import choose_basis, max_drawdown, outcome_metrics
 from trade_performer.domain.services.trade_builder import build_trades, open_position
@@ -90,6 +90,16 @@ def test_sell_opens_short_only_when_allowed():
 def test_strategies_do_not_close_each_other():
     r = build_trades([fill("X", "BUY", 10, 10, utc(14, 15), strategy_id="A"), fill("X", "SELL", 10, 11, utc(14, 16), strategy_id="B")])
     assert r.trades[0].status is TradeStatus.OPEN and len(r.unmatched_sells) == 1
+
+
+@pytest.mark.parametrize("kinds,expected", [
+    (("ALGO", "ALGO"), "ALGO"), (("MANUAL", "ALGO"), "MIXED"), (("MANUAL", "ALGO", "ALGO"), "MIXED"), (("ALGO", "UNKNOWN"), "UNKNOWN"), (("MANUAL", "ALGO", "UNKNOWN"), "UNKNOWN")])
+def test_a_trade_can_be_partly_algorithmic(kinds, expected):
+    """One fill of an unknown kind leaves the whole trade unknown."""
+    fills = [fill("AAPL", "SELL" if i == len(kinds) - 1 else "BUY", len(kinds) - 1 if i == len(kinds) - 1 else 1, 100, utc(1, 15, i), execution_type=ExecutionType(k))
+             for i, k in enumerate(kinds)]
+    [trade] = build_trades(fills).trades
+    assert trade.status is TradeStatus.CLOSED and trade.execution_type is ExecutionType(expected)
 
 
 def test_open_position_fifo():

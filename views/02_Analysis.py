@@ -6,10 +6,12 @@ import streamlit as st
 
 from trade_performer.application.use_cases.read_run import load_run, trade_runs
 from trade_performer.application.use_cases.run_analysis import AnalysisFilter
+from trade_performer.application.use_cases.trade_ticket import TICKET
 from trade_performer.infrastructure.persistence import repository as repo
 from trade_performer.ui.charts import chart_colors, group_bars, running_total
 from trade_performer.ui.common import (
     WARNING_TEXT,
+    counted,
     get_app,
     local_time,
     metric_card,
@@ -28,8 +30,9 @@ page_header("Performance", "P&L, execution quality, and rule findings for one an
 with app.db.session() as s:
     imports = {i.import_id: i for i in repo.list_imports(s, session_id) if i.accepted_count}
 if not imports:
-    st.info("There is nothing to analyse yet. Import trades first.")
+    st.info("There is nothing to analyse yet. Import trades first, or enter one in the blotter.")
     page_link("views/01_Data_Import.py", "Go to Import", ":material/arrow_forward:")
+    page_link("views/06_Blotter.py", "Go to Blotter", ":material/arrow_forward:")
     st.stop()
 
 
@@ -37,11 +40,13 @@ def new_run() -> None:
     with app.db.session() as s:
         fills = repo.load_executions(s, session_id)
     if not fills:
-        st.info("The imported files contain no active fills.")
+        st.info("There are no active fills in this session.")
         return
     days = [e.trade_date for e in fills]
+    tickets = [i for i, x in imports.items() if x.profile == TICKET]
+    sources = [*(i for i in imports if i not in tickets), *([TICKET] if tickets else [])]              # All tickets together are one choice
     with st.form("run", border=False):
-        chosen = st.multiselect("Imported files", list(imports), default=list(imports), format_func=lambda i: imports[i].file_name)
+        chosen = st.multiselect("Trades from", sources, default=sources, format_func=lambda i: f"Trade tickets ({len(tickets)})" if i == TICKET else imports[i].file_name)
         a, b, c, d = st.columns(4)
         start = a.date_input("From", value=None, min_value=min(days), max_value=max(days) + timedelta(days=5))
         end = b.date_input("To", value=None, min_value=min(days), max_value=max(days) + timedelta(days=5))
@@ -53,8 +58,9 @@ def new_run() -> None:
         brokers = c.multiselect("Brokers", sorted({e.broker for e in fills if e.broker}), placeholder="All")
         if st.form_submit_button("Run analysis", type="primary"):
             overrides = {"rules": {"max_loss_per_trade": str(max_loss)}} if max_loss else None
+            used = [x for i in chosen for x in (tickets if i == TICKET else [i])]
             with st.spinner("Calculating…"):
-                r = app.run_analysis.execute(session_id, chosen, filters=AnalysisFilter(start, end, tuple(symbols), tuple(brokers), tuple(strategies)),
+                r = app.run_analysis.execute(session_id, used, filters=AnalysisFilter(start, end, tuple(symbols), tuple(brokers), tuple(strategies)),
                                              overrides=overrides, starting_equity=Decimal(str(equity)) if equity else None)
             st.session_state.run_id = r.run_id
             st.rerun()
@@ -104,7 +110,7 @@ PNL, MONEY = "Net P&L" if NET else "Gross P&L", st.column_config.NumberColumn(fo
 with st.container(horizontal=True, gap="small"):
     if view.is_synthetic:
         st.badge("Demo data, not real results", icon=":material/science:", color="orange", help="This run includes synthetic demo trades.")
-    st.badge(f"{len(closed)} closed trades", color="gray")
+    st.badge(counted(len(closed), "closed trade"), color="gray")
     st.badge(f"{min(x.exit_trade_date for x in closed)} to {max(x.exit_trade_date for x in closed)}", color="gray")
     st.badge("Net of fees" if NET else "Gross, some fees are unknown", color="gray" if NET else "orange")
     st.badge("New York time", color="gray")

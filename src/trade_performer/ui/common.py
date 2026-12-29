@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from contextlib import contextmanager, suppress
 from datetime import datetime
+from decimal import Decimal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -22,7 +23,7 @@ DISCLAIMER = "TRADE PERFORMER analyses completed trades in US equities. It does 
 VALUE_TEXT = {
     "PRE": "Pre-market", "REGULAR_OPENING": "Opening", "REGULAR_MIDDAY": "Midday", "REGULAR_CLOSING": "Closing", "POST": "After hours", "OVERNIGHT": "Overnight",
     "PEAK": "Peak hours", "OFF_PEAK": "Off-peak hours", "BULLISH": "Bullish", "BEARISH": "Bearish", "NEUTRAL": "Neutral", "UNAVAILABLE": "Not available",
-    "ALGO": "Algorithmic", "MANUAL": "Manual", "UNKNOWN": "Not recorded", "LONG": "Long", "SHORT": "Short", "INFO": "Info", "WARNING": "Review",
+    "ALGO": "Algorithmic", "MANUAL": "Manual", "MIXED": "Partly algorithmic", "UNKNOWN": "Not recorded", "LONG": "Long", "SHORT": "Short", "INFO": "Info", "WARNING": "Review",
     "COUNTER_REGIME": "Against the market trend", "LOW_RISK_REWARD": "Low risk/reward", "RULE_VIOLATION": "Rule violation", "ANOMALOUS_RESULT": "Unusual result",
     "REPEATED_COUNTER_TREND": "Repeated counter-trend trades", "PREMATURE_EXIT": "Early exit", "FALSE_SIGNAL_PATTERN": "False signal pattern", "POSSIBLE_DRIFT": "Possible strategy drift",
 }
@@ -92,6 +93,12 @@ def local_time(value: datetime | None, fmt: str = "%Y-%m-%d %H:%M") -> str:
     return "" if value is None else value.astimezone(ZoneInfo(get_settings().app_timezone)).strftime(fmt)
 
 
+def forget_choices() -> None:
+    """What was chosen in one session means nothing in another one."""
+    for key in ("run_id", "conversation_id", "preview", "blotter_open"):
+        st.session_state.pop(key, None)
+
+
 def user_id(app: App) -> UUID:
     if "user_id" not in st.session_state:
         with app.db.session() as s:
@@ -111,8 +118,7 @@ def session_picker(app: App) -> UUID | None:
                                   format_func=lambda i: sessions[i].name + (" (simulated)" if sessions[i].is_practice else ""))
     if chosen != current:
         st.session_state.session_id = chosen
-        for key in ("run_id", "conversation_id", "preview"):
-            st.session_state.pop(key, None)
+        forget_choices()
     return chosen
 
 
@@ -134,7 +140,7 @@ def run_picker(app: App, session_id: UUID) -> UUID | None:
         r = runs[run_id]
         f = r.parameters["filters"]
         period = f" · {f.get('start', 'start')} to {f.get('end', 'end')}" if f.get("start") or f.get("end") else ""
-        other = " · filtered" if set(f) - {"start", "end"} else ""
+        other = f" · {counted(len(f['trades']))}" if f.get("trades") else " · filtered" if set(f) - {"start", "end"} else ""
         return f"{local_time(r.started_at, '%Y-%m-%d %H:%M:%S')}{period}{other}"
 
     ids, current = list(runs), st.session_state.get("run_id")
@@ -142,11 +148,41 @@ def run_picker(app: App, session_id: UUID) -> UUID | None:
     return st.session_state.run_id
 
 
+def counted(n: int, word: str = "trade") -> str:
+    return f"{n:,} {word}{'' if n == 1 else 's'}"
+
+
+def usd(value: Decimal | None, signed: bool = False) -> str:
+    return "N/A" if value is None else f"{'-' if value < 0 else '+' if signed and value > 0 else ''}${abs(value):,.2f}"
+
+
+def price_text(value: Decimal | None) -> str:
+    """A price with two to four decimals, as many as it needs."""
+    if value is None:
+        return "N/A"
+    text = f"{value:,.4f}"
+    return "$" + text[:-2] + text[-2:].rstrip("0")
+
+
+def number_text(value: Decimal) -> str:
+    """A quantity without zeros at its end."""
+    text = f"{value:,f}"
+    return text.rstrip("0").rstrip(".") if "." in text else text
+
+
+def duration(minutes: float) -> str:
+    """The two largest units, for example `2 h 5 min`."""
+    seconds = round(minutes * 60)
+    parts = [(seconds // 86400, "d"), (seconds // 3600 % 24, "h"), (seconds // 60 % 60, "min"), (seconds % 60, "s")]
+    first = next((i for i, (n, _) in enumerate(parts) if n), 3)
+    return " ".join(f"{n} {unit}" for n, unit in parts[first:first + 2] if n) or "0 s"
+
+
 def format_value(m, signed: bool = False) -> str:
     if m is None or m.value is None:
         return "N/A"
     if m.unit == "USD":
-        return f"{'-' if m.value < 0 else '+' if signed and m.value > 0 else ''}${abs(m.value):,.2f}"
+        return usd(m.value, signed)
     return {"%": f"{m.value:.1f}%", "count": f"{m.value:.0f}", "ratio": f"{m.value:.2f}", "bps": f"{m.value:.2f} bps"}.get(m.unit, f"{m.value:.1f}")
 
 
@@ -162,6 +198,8 @@ MEANING = {
     "entry_timing_score": "Where the entry price lies between the best (100) and worst (0) price within 30 minutes before and after the fill.",
     "exit_timing_score": "Where the exit price lies between the best (100) and worst (0) price within 30 minutes before and after the fill.",
     "regime_alignment_rate": "Trades in the direction of the daily trend ÷ trades on days with a clear trend.",
+    "price_improvement_bps": "How much better the fill was than the limit price. 1 bp is 0.01%.",
+    "planned_risk_reward": "Distance from the entry price to the planned target ÷ distance to the planned stop.",
 }
 
 
@@ -172,7 +210,7 @@ def explain(m) -> str:
     notes = [WARNING_TEXT.get(w, w) for w in m.warnings]
     if m.value is None:
         return "Not available. " + ("; ".join(notes) if m.trade_id else "The data needed for it is missing.")
-    base = f"{m.sample_size} trades" if m.unit != "count" else ""
+    base = counted(m.sample_size) if m.unit != "count" else ""
     return ". ".join(x for x in (base, "; ".join(notes)) if x).capitalize()
 
 
@@ -184,4 +222,4 @@ def metric_card(column, label: str, view, name: str, series: list[float] | None 
         if m is None or m.value is None:
             st.caption("Data not available")
         elif m.sample_size and m.unit != "count":
-            st.caption(f"{m.sample_size} trades")
+            st.caption(counted(m.sample_size))
