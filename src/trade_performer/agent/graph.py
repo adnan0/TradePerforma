@@ -18,6 +18,7 @@ from trade_performer.application.errors import LlmUnavailable
 
 from . import grounding
 from .state import AgentState, ToolResult, tool_text
+from .tools.order_cost_tool import ZONE
 
 log = logging.getLogger(__name__)
 MAX_CALLS, MAX_PER_TOOL, MAX_SECONDS, MAX_HISTORY = 6, 2, 60.0, 10
@@ -26,15 +27,29 @@ MAX_ROUNDS = 3                  # Requests to the model to choose tools. It can 
 HISTORY_CHARS, MESSAGE_CHARS, RESULT_CHARS, PREVIEW_CHARS = 6000, 2000, 32000, 300
 RETRY_WAIT = 1.0
 PROMPTS = {p.stem: p.read_text(encoding="utf-8") for p in (Path(__file__).parent / "prompts").glob("*.md")}
-UNSUPPORTED = ("I can't help with that. I can explain results from your imported US equity trades, say what published market evidence shows about execution, and look up "
-               "market prices. I don't predict prices, give buy or sell advice, or place orders. You could ask, for example: "
-               "\"How did I do in peak hours?\" or \"How does the tick size affect trading costs?\"")
+UNSUPPORTED = ("I can't help with that. I can explain results from your imported US equity trades, say what an order in a US-listed stock usually costs and what "
+               "published market evidence shows about execution, and look up market prices. I don't predict prices, give buy or sell advice, or place orders. "
+               "You could ask, for example: \"How did I do in peak hours?\" or \"What does a $10,000 order in NVDA usually cost?\"")
 
 
 class Classification(BaseModel):
     """The kind of question."""
     intent: Literal["ANALYTICS", "RESEARCH", "MIXED", "MARKET_DATA", "EVENT", "UNSUPPORTED"]
     clarification: str | None = Field(None, description="One short question for the user, only if nothing can be answered without it.")
+
+
+def _cost_table(data: dict) -> list[str]:
+    """The expected cost of an order at different times of the day."""
+    order, known = data["order"], data["calculated_from"]
+    size = f"{order['value_usd']} USD" if order["value_usd"] else f"{order['shares']} shares"
+    price = f"price {known['price_usd']} USD ({known['price_from']}), " if known["price_usd"] else ""
+    traded = (f"usual daily trading volume {known['usual_daily_volume']}, usual daily price range {known['usual_daily_range_bps']} bps" if "usual_daily_volume" in known
+              else f"trading volume so far today {known['volume_so_far_today']}, price range so far today {known['range_so_far_today_bps']} bps")
+    return ["", f"{data['symbol']}, {order['type']}, {size}, {order['broker']}:", "",
+            "| New York time | Expected cost | Lowest to highest broker | Usual price move in 5 minutes |", "|---|---|---|---|",
+            *(f"| {x['time'].removesuffix(f' {ZONE}')} | {x['cost_bps']} bps, {x['cost_usd']} USD | {x['lowest_broker_bps']} to {x['highest_broker_bps']} bps | "
+              f"{x['usual_move_5_minutes_bps']} bps |" for x in [data["expected_cost"], *data["times_of_day"]]),
+            "", f"- Calculated from: {price}{traded}, usual spread {known['usual_spread_bps']} bps.", *(f"- {x}" for x in data["notes"]), f"- {data['basis']}"]
 
 
 def results_table(results: list[ToolResult], notice: str) -> str:
@@ -44,11 +59,19 @@ def results_table(results: list[ToolResult], notice: str) -> str:
         if not r.ok:
             lines.append(f"- {tool_text(r.tool)}: {r.error}")
         elif isinstance(r.data, dict) and "metrics" in r.data:
-            lines += ["| Metric | Group | Value | Trades |", "|---|---|---|---|"]
-            for m in r.data["metrics"] + r.data.get("results_by_regime", []):
+            if rows := r.data["metrics"] + r.data.get("results_by_regime", []):
+                lines += ["| Metric | Group | Value | Trades |", "|---|---|---|---|"]
+            for m in rows:
                 value = "N/A" if m["value"] is None else f"{m['value']} {m['unit']}"
                 lines.append(f"| {m['metric_name'].replace('_', ' ')} | {next(iter(m.get('group', {}).values()), 'all')} | {value} | {m['sample_size']} |")
             lines.append("")
+            for x in r.data.get("trades", []) + r.data.get("open_trades", []):
+                lines += ["- " + ", ".join(f"{k.replace('_', ' ')}: {v}" for k, v in x.items() if v not in (None, "")), ""]
+            if difference := r.data.get("difference_between_groups"):
+                chance = difference["chance_percent"]
+                lines += [f"- {difference['reading']}" + (f" Chance alone makes one this large in {chance}% of cases." if chance else ""), ""]
+        elif isinstance(r.data, dict) and "times_of_day" in r.data:
+            lines += _cost_table(r.data)
         elif r.citations:
             lines += [f"- [{c['id']}] {c.get('reference', c['citation'])}" for c in r.citations]
         elif isinstance(r.data, dict):

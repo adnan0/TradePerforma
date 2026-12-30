@@ -2,6 +2,8 @@ symbol,provider,provider_symbol,note
 BRK.B,Databento,BRK.B,Nasdaq notation in EQUS.SUMMARY EQUS.MINI and XNAS.ITCH (databento.com/docs/conventions/symbology)
 BRK.A,Databento,BRK.A,Same
 BF.B,Databento,BF.B,Same
-BRK.B,Alpaca,BRK.B,Recommended by Alpaca staff (forum.alpaca.markets/t/7303)
+BRK.B,Alpaca,BRK.B,Alpaca writes nearly all symbols like the app. Checked on 2026-12-29 with live requests for share classes and preferred shares and warrants and units
 BRK.A,Alpaca,BRK.A,Same
+BF.B,Alpaca,BF.B,Same
+NE.WS.A,Alpaca,NE.WSA,The one listed symbol that Alpaca writes differently. Checked with a live request
 BRK.B,Twelve Data,BRK.B,Not confirmed in the documentation. Check with a live request

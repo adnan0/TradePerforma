@@ -11,8 +11,17 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import select
 
+from trade_performer.application.order_costs import LOOK_BACK
 from trade_performer.domain.config import AnalysisConfig
-from trade_performer.domain.enums import MetricStatus, PnlBasis, Regime, RunType, TradeStatus
+from trade_performer.domain.enums import (
+    Direction,
+    MetricStatus,
+    PnlBasis,
+    Regime,
+    RunType,
+    Severity,
+    TradeStatus,
+)
 from trade_performer.domain.models import (
     FORMULA_VERSION,
     Bar,
@@ -25,14 +34,34 @@ from trade_performer.domain.models import (
 )
 from trade_performer.domain.services import metrics as m
 from trade_performer.domain.services.execution_quality import (
+    AROUND,
+    NO_PRICES,
+    NO_VOLUME,
     BarSeries,
     Measure,
     TradeQuality,
-    assess_trade,
+    assess_trades,
+    over_stocks,
     planned_risk_reward,
+    verdict,
 )
-from trade_performer.domain.services.findings import FindingContext, alignment_summary, evaluate
-from trade_performer.domain.services.regime import classify_regime
+from trade_performer.domain.services.findings import (
+    Check,
+    FindingContext,
+    alignment_summary,
+    check_fills,
+    check_trade,
+    compare_trades,
+    evaluate,
+    unmatched_sell,
+)
+from trade_performer.domain.services.order_cost import (
+    OrderCostModel,
+    StockFigures,
+    daily_properties,
+    first_day_properties,
+)
+from trade_performer.domain.services.regime import classify_regimes
 from trade_performer.domain.services.sessions import SessionClock
 from trade_performer.domain.services.trade_builder import build_trades
 from trade_performer.infrastructure.market_data.router import MarketDataRouter
@@ -54,7 +83,14 @@ GROUPS = {
     "direction": lambda x: x.direction.value,
     "symbol": lambda x: x.symbol,
 }
+QUALITY_GROUPS = ("broker", "strategy", "session", "execution_type", "peak_hour")
 # Name -> (field of TradeQuality, unit, benchmark)
+COSTS = {                                       # The benchmark of the expected cost is the basis of the cost model
+    "expected_cost_bps": ("expected_cost_bps", "bps", None),
+    "slippage_range_bps": ("slippage_range_bps", "bps", "expected cost"),
+    "excess_slippage_bps": ("excess_slippage_bps", "bps", "expected cost"),
+    "excess_cost_usd": ("excess_cost_usd", "USD", "expected cost"),
+}
 QUALITY = {
     "arrival_slippage_bps": ("slippage_bps", "bps", "last completed one-minute bar before the order"),
     "price_improvement_bps": ("price_improvement_bps", "bps", "limit price"),
@@ -63,6 +99,11 @@ QUALITY = {
     "slippage_score": ("slippage_score", "score", None),
     "efficiency_score": ("efficiency_score", "score", None),
 }
+Judged = tuple[str, TradeQuality, Measure, Decimal]     # Symbol, measures, planned risk to reward, and value of a trade
+NO_SOURCE = ("DATA_UNAVAILABLE: No data provider is set up, and the offline prices are not installed. README.md shows how to do both, under \"Settings\" and "
+             "\"Demo prices\".")
+LATE = timedelta(minutes=20)                            # The free plan of Alpaca has a price only after 16 minutes
+LOOK_AGAIN = timedelta(minutes=15)                      # For prices that were missing. Alpaca is not asked for the same ones earlier than this
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,18 +155,48 @@ class AnalysisResult:
 class TradeAnalysis:
     """The results of one trade, for display. They are not stored."""
     trade: Trade
-    basis: PnlBasis
     metrics: dict[str, MetricResult]
     regime: RegimeResult | None
-    findings: list[Finding]
     bars: list[Bar]                             # One-minute prices around the fills. Empty when the provider does not allow them on screen
     sources: list[MarketDataResult]
     warnings: list[str]
+    stock: StockFigures | None = None           # What the expected cost was calculated from
+
+
+@dataclass(frozen=True, slots=True)
+class TradeCheck:
+    """What the finding rules say about one trade of the blotter, or about a sell without an opening trade. It is not stored."""
+    checks: tuple[Check, ...]
+    regime: RegimeResult | None
+    at: datetime                                # When it was calculated
+    again_at: datetime | None                   # When to look again, because prices were missing or the time after the last fill was not over
+    has_prices: bool                            # False: at least one fill could not be compared with the market
+    findings: tuple[Finding, ...] = ()          # Of this trade alone, those to review first
+    patterns: tuple[Finding, ...] = ()          # Of several trades together, and this is one of them
+
+
+@dataclass(frozen=True, slots=True)
+class _Measured:
+    """Trades beside the market: what the results and the findings are made from."""
+    regimes: dict[UUID, RegimeResult]
+    bars: dict[str, BarSeries]
+    stocks: dict[UUID, StockFigures | str]
+    quality: dict[UUID, TradeQuality]
+    used: dict[UUID, MarketDataResult]
+    missing: set[str]                           # Symbols without prices for at least one of the days
+    warnings: list[str]
+
+    @property
+    def hidden(self) -> set[str]:
+        """Symbols whose one-minute prices may be used but not shown."""
+        return {x.symbol for x in self.used.values() if x.interval is Interval.MINUTE and not x.display_allowed}
 
 
 class RunAnalysis:
-    def __init__(self, db: Database, router: MarketDataRouter, clock: SessionClock, defaults: AnalysisConfig):
-        self._db, self._router, self._clock, self.defaults = db, router, clock, defaults
+    def __init__(self, db: Database, router: MarketDataRouter, clock: SessionClock, defaults: AnalysisConfig, order_cost: OrderCostModel | None = None):
+        """Without `order_cost` there is no expected cost, and slippage is scored with a fixed limit."""
+        self._db, self._router, self._clock, self.defaults, self._order_cost = db, router, clock, defaults, order_cost
+        self._checked: dict[UUID, dict[tuple, TradeCheck]] = {}         # By session, then by the fills of a trade
 
     def execute(self, session_id: UUID, import_ids: Sequence[UUID] | None = None, *, filters: AnalysisFilter | None = None,
                 overrides: dict[str, dict] | None = None, starting_equity: Decimal | None = None) -> AnalysisResult:
@@ -147,62 +218,105 @@ class RunAnalysis:
         if basis is PnlBasis.GROSS:
             warnings.append("MISSING_FEES: At least one trade has unknown fees, so this run uses gross P&L throughout.")
 
-        used: dict[UUID, MarketDataResult] = {}
-        regimes = self._regimes(trades, config, warnings, used)
-        minute_bars = self._minute_bars(trades, config, warnings, used)
-        quality = {x.trade_id: assess_trade(x, minute_bars.get(x.symbol), clock, config) for x in trades}
+        measured = self._measure(trades, config, clock)
+        regimes, quality, used = measured.regimes, measured.quality, measured.used
+        warnings += measured.warnings
 
+        def regime(x: Trade) -> str:
+            return regimes[x.trade_id].label.value if x.trade_id in regimes else Regime.UNAVAILABLE.value
+        groupings = GROUPS | {"regime": regime, "strategy_regime": lambda x: None if x.strategy_id is None else f"{x.strategy_id} / {regime(x)}"}
+        closed = [x for x in trades if x.status is TradeStatus.CLOSED]
         results = m.outcome_metrics(trades, basis, config.sample, starting_equity)
-        results += self._quality_metrics([x for x in trades if x.status is TradeStatus.CLOSED], quality, config)
-        for name, key in GROUPS.items():
+        results += self._quality_metrics(closed, quality, config)
+        for name, key in groupings.items():
             results += m.grouped_metrics(trades, basis, config.sample, name, key)
-        results += m.grouped_metrics(trades, basis, config.sample, "regime",
-                                     lambda x: regimes[x.trade_id].label.value if x.trade_id in regimes else Regime.UNAVAILABLE.value)
-        results += m.grouped_metrics(trades, basis, config.sample, "strategy_regime", lambda x: None if x.strategy_id is None else
-                                     f"{x.strategy_id} / {regimes[x.trade_id].label.value if x.trade_id in regimes else Regime.UNAVAILABLE.value}")
+        results += m.group_difference_chance(closed, basis, config.sample, groupings)
         results += self._alignment(trades, regimes)
-        findings, not_evaluated = evaluate(FindingContext(trades, basis, config, clock, regimes, minute_bars))
+        findings, not_evaluated = evaluate(FindingContext(trades, basis, config, clock, regimes, measured.bars, quality, measured.hidden))
         if not_evaluated:
             warnings.append("NOT_EVALUATED: These rules have no limit set: " + ", ".join(x.split(".")[1] for x in not_evaluated) + ".")
 
-        per_trade = [r for x in trades for r in self._trade_metrics(x, quality[x.trade_id], basis)]
+        per_trade = [r for x in trades for r in self._trade_metrics(x, quality[x.trade_id])]
         result = AnalysisResult(run_id, basis, trades, results, findings, not_evaluated, regimes, warnings, list(used.values()))
         parameters = {"config": config.model_dump(mode="json"), "filters": repo.jsonable(filters.as_dict()), "basis": basis.value,
                       "starting_equity": repo.jsonable(starting_equity), "not_evaluated": not_evaluated,
-                      "market_data": [str(k) for k in used if k]}
+                      "market_data": [str(k) for k in used if k], "order_cost_model": self._order_cost and self._order_cost.versions}
         self._save(result, session_id, list(import_ids), parameters, started, per_trade)
         return result
 
     def one_symbol(self, session_id: UUID, run_id: UUID, symbol: str, group_by: str | None = None, start: date | None = None,
-                   end: date | None = None) -> tuple[list[Trade], list[MetricResult]]:
-        """The closed trades of a saved run in one symbol and their results, from the same fills, filters, settings, and formulas.
-        Nothing is saved, and no market data is needed, so there is no slippage, timing, or market trend."""
+                   end: date | None = None) -> tuple[list[Trade], list[Trade], list[MetricResult]]:
+        """The closed and the open trades of a saved run in one symbol and the results of the closed ones, from the same fills, filters, settings, and
+        formulas. Nothing is saved, and no market data is needed, so there is no slippage, expected cost, timing, or market trend."""
         with self._db.session() as s:
             run = repo.get_run(s, run_id, session_id)
             stored, executions = run.parameters, repo.load_executions(s, session_id, list(run.import_ids))
         config, saved = self.defaults.override(stored["config"]), AnalysisFilter.from_dict(stored["filters"])
         clock, wanted = SessionClock(config.session), replace(saved, start=start or saved.start, end=end or saved.end)
-        trades = [x for x in build_trades(clock.stamp(e) for e in executions).trades
-                  if x.symbol == symbol and x.status is TradeStatus.CLOSED and wanted.accepts(x)]
+        trades = [x for x in build_trades(clock.stamp(e) for e in executions).trades if x.symbol == symbol and wanted.accepts(x)]
+        closed, still_open = ([x for x in trades if x.status is status] for status in (TradeStatus.CLOSED, TradeStatus.OPEN))
         basis = PnlBasis(stored["basis"])
+        if not closed:
+            return closed, still_open, []
         if group_by:
-            return trades, m.grouped_metrics(trades, basis, config.sample, group_by, GROUPS[group_by])
-        return trades, m.outcome_metrics(trades, basis, config.sample)
+            key = GROUPS[group_by]
+            return closed, still_open, (m.grouped_metrics(closed, basis, config.sample, group_by, key)
+                                        + m.group_difference_chance(closed, basis, config.sample, {group_by: key}))
+        return closed, still_open, m.outcome_metrics(closed, basis, config.sample)
 
     def one_trade(self, trade: Trade) -> TradeAnalysis:
-        """What a run says about this trade, from the same formulas and default settings. Nothing is saved. Rules that compare trades with each
-        other, for example unusual results, need a run."""
-        config, warnings, used = self.defaults, [], {}
-        regimes = self._regimes([trade], config, warnings, used)
-        series = self._minute_bars([trade], config, warnings, used)
-        bars, basis = series.get(trade.symbol), m.choose_basis([trade])
-        metrics = self._trade_metrics(trade, assess_trade(trade, bars, self._clock, config), basis)
-        findings, _ = evaluate(FindingContext([trade], basis, config, self._clock, regimes, series))
-        shown = bars is not None and all(x.display_allowed for x in used.values() if x.interval is Interval.MINUTE)
-        return TradeAnalysis(trade, basis, {x.metric_name: x for x in metrics}, regimes.get(trade.trade_id), findings, bars.bars if shown else [],
-                             list(used.values()), warnings)
+        """What a run says about this trade, from the same formulas and default settings. Nothing is saved. Its findings come from `check`."""
+        x = self._measure([trade], self.defaults, self._clock)
+        stock, bars = x.stocks.get(trade.trade_id, NO_PRICES), x.bars.get(trade.symbol)
+        return TradeAnalysis(trade, {k.metric_name: k for k in self._trade_metrics(trade, x.quality[trade.trade_id])}, x.regimes.get(trade.trade_id),
+                             bars.bars if bars and trade.symbol not in x.hidden else [], list(x.used.values()), x.warnings, None if isinstance(stock, str) else stock)
+
+    def check(self, session_id: UUID, trades: Sequence[Trade], sells: Sequence[Fill] = ()) -> dict[str, TradeCheck]:
+        """The findings of every trade in the blotter and of its sells without an opening trade, each by the fill that comes first. So a new trade has its findings
+        at once, without a run. Nothing is saved. What was calculated is remembered, so only new and changed trades take time, and those whose prices were missing."""
+        config, basis, now = self.defaults, m.choose_basis(trades), datetime.now(UTC)
+        alone = [Trade(f.execution.symbol, Direction.SHORT, (f,), (), TradeStatus.OPEN) for f in sells]          # Only to compare the fill with the market
+        sold, everything = {x.trade_id for x in alone}, [*trades, *alone]
+        keys = {x.trade_id: (basis, *((f.execution.execution_id, f.quantity) for f in x.entries + x.exits)) for x in everything}
+        known = {k: c for k, c in self._checked.get(session_id, {}).items() if c.again_at is None or c.again_at > now}
+        if new := [x for x in everything if keys[x.trade_id] not in known]:
+            measured = self._measure(new, config, self._clock)
+            ctx = FindingContext(new, basis, config, self._clock, measured.regimes, measured.bars, measured.quality, measured.hidden)
+            for x in new:
+                checks, regime = (check_fills if x.trade_id in sold else check_trade)(ctx, x), measured.regimes.get(x.trade_id)
+                complete = max(f.execution.executed_at for f in x.entries + x.exits) + self._margin(config) + LATE
+                known[keys[x.trade_id]] = TradeCheck(tuple(checks), regime, now, now + LOOK_AGAIN if x.symbol in measured.missing or complete > now else None,
+                                                     all(f.low is not None for f in measured.quality[x.trade_id].fills))
+        self._checked[session_id] = known = {k: known[k] for k in keys.values()}
+
+        own, shared = defaultdict(list), defaultdict(list)
+        regimes = {x.trade_id: r for x in trades if (r := known[keys[x.trade_id]].regime)}
+        for f in compare_trades(FindingContext(trades, basis, config, self._clock, regimes)):
+            for i in f.trade_ids:
+                (own if len(f.trade_ids) == 1 else shared)[i].append(f)
+        out = {}
+        for x in everything:
+            c = known[keys[x.trade_id]]
+            found = [*([unmatched_sell(x.entries[0], trades)] if x.trade_id in sold else []), *(f for one in c.checks for f in one.findings), *own[x.trade_id]]
+            out[str(x.first.execution_id)] = replace(c, findings=tuple(sorted(found, key=lambda f: f.severity is Severity.INFO)), patterns=tuple(shared[x.trade_id]))
+        return out
 
     # ---- inputs
+    def _measure(self, trades: list[Trade], config: AnalysisConfig, clock: SessionClock) -> _Measured:
+        warnings, used, daily, missing = [], {}, {}, set()
+        regimes = self._regimes(trades, config, warnings, used, daily, missing)
+        bars = self._minute_bars(trades, config, warnings, used, daily, missing)
+        stocks = self._stocks(trades, daily, bars)
+        if not self._router.sources:                        # The same reason for every symbol
+            warnings = [NO_SOURCE]
+        return _Measured(regimes, bars, stocks, assess_trades(trades, bars, clock, config, self._order_cost, stocks), used, missing, warnings)
+
+    @staticmethod
+    def _margin(config: AnalysisConfig) -> timedelta:
+        """How far before and after a fill the measures and the findings look."""
+        return timedelta(minutes=1) + max(AROUND, timedelta(minutes=max(
+            config.timing.window_minutes, config.slippage.max_reference_age_minutes + 1, config.findings.premature_exit_minutes)))
+
     @staticmethod
     def _build_warnings(unmatched_sells: list[Fill], trades: list[Trade]) -> list[str]:
         warnings = []
@@ -214,31 +328,61 @@ class RunAnalysis:
             warnings.append(f"OPEN_TRADES: {still_open} open trades are listed but are not part of the results.")
         return warnings
 
-    def _regimes(self, trades, config, warnings, used) -> dict[UUID, RegimeResult]:
+    @staticmethod
+    def _is_first_day(x: Trade, daily: dict[str, list[Bar]]) -> bool:
+        """No daily price is known from before the trade, as on the first day of trading."""
+        return not any(b.start.date() < x.entry_trade_date for b in daily.get(x.symbol, ()))
+
+    def _stocks(self, trades: list[Trade], daily: dict[str, list[Bar]], series: dict[str, BarSeries]) -> dict[UUID, StockFigures | str]:
+        """What the cost model calculates for the stock of each trade, or why it cannot. It uses the average fill price of the trade, and the trading volume and the
+        range of the days before it. On the first day of trading these come from the one-minute prices before the first order."""
+        if self._order_cost is None:
+            return {}
+        by_day: dict[tuple[str, date], tuple[float, float, int] | None] = {}
+        out: dict[UUID, StockFigures | str] = {}
+        known: list[tuple[UUID, tuple[float, float, float, int]]] = []
+        for x in trades:
+            key, fills = (x.symbol, x.entry_trade_date), x.entries + x.exits
+            if key not in by_day:
+                by_day[key] = daily_properties(daily.get(x.symbol, ()), x.entry_trade_date)
+            found = by_day[key]
+            if found is None and self._is_first_day(x, daily) and (bars := series.get(x.symbol)):
+                opened, at = self._clock.hours(x.entry_trade_date)[0], x.first.order_time or x.entry_at
+                found = first_day_properties(bars.between(opened, at), opened, at)
+            if found is None:
+                out[x.trade_id] = NO_PRICES if self._is_first_day(x, daily) else NO_VOLUME
+            else:
+                known.append((x.trade_id, (float(sum(f.value for f in fills) / sum(f.quantity for f in fills)), *found)))
+        return out | dict(zip((i for i, _ in known), self._order_cost.stocks([properties for _, properties in known])))
+
+    def _regimes(self, trades, config, warnings, used, daily, missing) -> dict[UUID, RegimeResult]:
+        """The market trend on the entry day of each trade. The daily prices are kept in `daily`."""
         by_symbol: dict[str, list[Trade]] = defaultdict(list)
         for x in trades:
             by_symbol[x.symbol].append(x)
+        entered = {symbol: sorted({x.entry_trade_date for x in group}) for symbol, group in by_symbol.items()}
+        lookback = max(config.regime.lookback, LOOK_BACK if self._order_cost else 0)            # The trend may use fewer days than the cost model
+        found = self._router.daily_history_by_symbol({symbol: (days[0], days[-1]) for symbol, days in entered.items()}, lookback)
         out: dict[UUID, RegimeResult] = {}
         for symbol, group in by_symbol.items():
-            days = sorted({x.entry_trade_date for x in group})
-            try:
-                data = self._router.daily_history(symbol, days[0], days[-1], config.regime.lookback)
-            except DataUnavailable as exc:
-                warnings.append(f"{exc.code}: {exc.message}. Regimes are unavailable. " + "; ".join(exc.reasons))
+            data = found[symbol]
+            if isinstance(data, DataUnavailable):
+                missing.add(symbol)
+                warnings.append(f"{data.code}: No market trend for {symbol}. {data.message}. " + "; ".join(data.reasons))
                 continue
-            used[data.reference_id] = data
+            used[data.reference_id], daily[symbol] = data, data.bars
             bars = [DailyBar(b.start.date(), b.open, b.high, b.low, b.close, b.volume) for b in data.bars]
-            labels = {d: classify_regime(symbol, d, bars, config.regime, config.volatility, data.adjustment_mode == "splits") for d in days}
-            missing = [r for r in labels.values() if r.label is Regime.UNAVAILABLE]
-            if missing:
-                warnings.append(f"REGIME_UNAVAILABLE: {symbol} on {len(missing)} of {len(labels)} dates. {missing[0].reason}")
+            labels = classify_regimes(symbol, entered[symbol], bars, config.regime, config.volatility, data.adjustment_mode == "splits")
+            unknown = [r for r in labels.values() if r.label is Regime.UNAVAILABLE]
+            if unknown:
+                warnings.append(f"REGIME_UNAVAILABLE: No market trend for {symbol} on {len(unknown)} of {len(labels)} dates. {unknown[0].reason}.")
             out |= {x.trade_id: labels[x.entry_trade_date] for x in group}
         return out
 
-    def _minute_bars(self, trades, config, warnings, used) -> dict[str, BarSeries]:
-        """Bars for every date with a fill. Only the part around that day's fills is loaded, which is all the measures use."""
-        margin = timedelta(minutes=1 + max(config.timing.window_minutes, config.slippage.max_reference_age_minutes + 1,
-                                           config.findings.premature_exit_minutes))
+    def _minute_bars(self, trades, config, warnings, used, daily, missing) -> dict[str, BarSeries]:
+        """Bars for every date with a fill. Only the part around that day's fills is loaded, which is all the measures use. On the first day of trading it starts at
+        the open, because the properties of the stock are calculated from these prices then."""
+        margin = self._margin(config)
         needed: dict[str, dict[date, list[datetime]]] = defaultdict(lambda: defaultdict(list))
         fills = [f.execution for x in trades for f in x.entries + x.exits]
         for e in fills:
@@ -246,44 +390,80 @@ class RunAnalysis:
         for e in fills:                                     # An order can be older than its fill, even by days
             if e.order_time and (day := self._clock.classify(e.order_time)[0]) in needed[e.symbol]:
                 needed[e.symbol][day].append(e.order_time)
+        for x in trades:
+            if self._order_cost and self._is_first_day(x, daily):
+                needed[x.symbol][x.entry_trade_date].append(self._clock.hours(x.entry_trade_date)[0])
+        found = self._router.minute_days({(symbol, day): (min(times) - margin, max(times) + margin) for symbol, days in needed.items() for day, times in sorted(days.items())})
         series = {}
         for symbol, days in needed.items():
             bars, failed, reason = [], 0, ""
             for day in sorted(days):
-                try:
-                    data = self._router.minute_day(symbol, day, (min(days[day]) - margin, max(days[day]) + margin))
+                data = found[symbol, day]
+                if isinstance(data, DataUnavailable):
+                    failed, reason = failed + 1, "; ".join(data.reasons)
+                else:
                     used[data.reference_id] = data
                     bars += data.bars
-                except DataUnavailable as exc:
-                    failed, reason = failed + 1, "; ".join(exc.reasons)
             if failed:
+                missing.add(symbol)
                 warnings.append(f"DATA_UNAVAILABLE: No one-minute bars for {symbol} on {failed} of {len(days)} dates. {reason}")
             if bars:
                 series[symbol] = BarSeries(bars)
         return series
 
     # ---- results
-    @staticmethod
-    def _quality_metrics(closed: list[Trade], quality: dict[UUID, TradeQuality], config: AnalysisConfig) -> list[MetricResult]:
+    def _quality_metrics(self, closed: list[Trade], quality: dict[UUID, TradeQuality], config: AnalysisConfig) -> list[MetricResult]:
         """Averages over the trades where the measure exists, with that count as the sample size. Slippage is weighted by value."""
+        groups: list[tuple[str | None, str | None, list[Trade]]] = [(None, None, closed)]
+        for g in QUALITY_GROUPS:
+            members: dict[str, list[Trade]] = defaultdict(list)
+            for x in closed:
+                if (v := GROUPS[g](x)) is not None:
+                    members[v].append(x)
+            groups += [(g, v, members[v]) for v in sorted(members)]
+        judged: dict[UUID, Judged] = {x.trade_id: (x.symbol, quality[x.trade_id], planned_risk_reward(x), x.quantity * x.avg_entry) for x in closed}
         out = []
-        measures = {name: [(x, getattr(quality[x.trade_id], attr)) for x in closed] for name, (attr, _, _) in QUALITY.items()}
-        measures["planned_risk_reward"] = [(x, planned_risk_reward(x)) for x in closed]
-        groups = [(None, None, lambda x: True)] + [
-            (g, v, lambda x, g=g, v=v: GROUPS[g](x) == v) for g in ("broker", "strategy", "session", "execution_type")
-            for v in sorted({GROUPS[g](x) for x in closed} - {None})]
-        for name, pairs in measures.items():
-            unit, benchmark = QUALITY[name][1:] if name in QUALITY else ("ratio", None)
-            for group_by, group_value, belongs in groups:
-                chosen = [(x, q.value) for x, q in pairs if q.value is not None and belongs(x)]
-                weights = [x.quantity * x.avg_entry if unit == "bps" else Decimal(1) for x, _ in chosen]
-                value = sum((v * w for (_, v), w in zip(chosen, weights)), Decimal(0)) / sum(weights) if chosen else None
-                flags = ({m.LOW_SAMPLE} if len(chosen) < config.sample.low_warning else set()) | {w for x, q in pairs if q.value is not None and belongs(x) for w in q.warnings}
-                if chosen and len(chosen) < sum(belongs(x) for x in closed):
-                    flags.add("PARTIAL_COVERAGE")
-                out.append(MetricResult(name, value, unit, len(chosen), MetricStatus.UNAVAILABLE if value is None else MetricStatus.OK,
-                                        benchmark=benchmark, group_by=group_by, group_value=group_value, warnings=tuple(sorted(flags))))
+        for group_by, group_value, group in groups:
+            of_group = [judged[x.trade_id] for x in group]
+            for name, value, count, flags in self._averages(of_group) + self._costs(of_group):
+                unit, benchmark = self._unit_and_benchmark(name)
+                if count < config.sample.low_warning:
+                    flags |= {m.LOW_SAMPLE}
+                if 0 < count < len(group):
+                    flags |= {"PARTIAL_COVERAGE"}
+                out.append(MetricResult(name, value, unit, count, MetricStatus.UNAVAILABLE if value is None else MetricStatus.OK, benchmark=benchmark,
+                                        group_by=group_by, group_value=group_value, warnings=tuple(sorted(flags))))
         return out
+
+    @staticmethod
+    def _averages(group: list[Judged]) -> list[tuple[str, Decimal | None, int, set[str]]]:
+        """Name, average, number of trades, and warnings."""
+        out = []
+        for name, attr, unit in [(name, attr, unit) for name, (attr, unit, _) in QUALITY.items()] + [("planned_risk_reward", None, "ratio")]:
+            chosen = [(q, value if unit == "bps" else Decimal(1)) for _, of_trade, planned, value in group
+                      if (q := getattr(of_trade, attr) if attr else planned).value is not None]
+            average = sum((q.value * w for q, w in chosen), Decimal(0)) / sum(w for _, w in chosen) if chosen else None
+            out.append((name, average, len(chosen), {w for q, _ in chosen for w in q.warnings}))
+        return out
+
+    def _costs(self, group: list[Judged]) -> list[tuple[str, Decimal | None, int, set[str]]]:
+        """The same for the measures of COSTS, all four over the same trades: those with slippage and an expected cost. Each trade counts with its value, as in
+        arrival slippage. So the slippage of these trades is the expected cost plus the difference. The normal range is that of all of them together. It is
+        narrower than that of one trade, because price movement evens out, and so do the errors of the expected cost over different stocks."""
+        both = [(symbol, q, value) for symbol, q, _, value in group if q.normal is not None]
+        if not both:
+            return [(name, None, 0, set()) for name in COSTS]
+        total, normal = sum(value for *_, value in both), over_stocks([(symbol, q.normal, float(value)) for symbol, q, value in both], self._order_cost)
+        cost, excess = (sum((getattr(q, name).value * value for _, q, value in both), Decimal(0)) / total for name in ("expected_cost_bps", "excess_slippage_bps"))
+        values = cost, normal.half_width, excess, sum((q.excess_cost_usd.value for _, q, _ in both), Decimal(0))
+        return [(name, value, len(both), set(normal.warnings) | ({verdict(excess, normal.half_width)} if name == "excess_slippage_bps" else set()))
+                for name, value in zip(COSTS, values)]
+
+    def _unit_and_benchmark(self, name: str) -> tuple[str, str | None]:
+        if name == "planned_risk_reward":
+            return "ratio", None
+        _, unit, benchmark = (QUALITY | COSTS)[name]
+        return unit, self._order_cost.basis if name == "expected_cost_bps" and self._order_cost else benchmark
 
     @staticmethod
     def _alignment(trades: list[Trade], regimes: dict[UUID, RegimeResult]) -> list[MetricResult]:
@@ -294,13 +474,12 @@ class RunAnalysis:
         out.append(MetricResult("regime_alignment_rate", rate, "%", judged, MetricStatus.OK if judged else MetricStatus.UNAVAILABLE))
         return out
 
-    @staticmethod
-    def _trade_metrics(x: Trade, q: TradeQuality, basis: PnlBasis) -> list[MetricResult]:
+    def _trade_metrics(self, x: Trade, q: TradeQuality) -> list[MetricResult]:
         def make(name: str, measure: Measure, unit: str, benchmark: str | None = None) -> MetricResult:
             ok = measure.value is not None
             return MetricResult(name, measure.value, unit, int(ok), MetricStatus.OK if ok else MetricStatus.UNAVAILABLE, benchmark=benchmark,
                                 trade_id=x.trade_id, warnings=measure.warnings if ok else (measure.reason,))
-        return [make(name, getattr(q, attr), unit, bench) for name, (attr, unit, bench) in QUALITY.items()] + [
+        return [make(name, getattr(q, attr), *self._unit_and_benchmark(name)) for name, (attr, _, _) in (QUALITY | COSTS).items()] + [
             make("planned_risk_reward", planned_risk_reward(x), "ratio")]
 
     # ---- storage

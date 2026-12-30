@@ -16,6 +16,13 @@
 data/uploads/*
 data/external/*
 
+# Offline prices for the demo trades: one file that is replaced from time to time. scripts/prepare_sample_market_data.py makes it
+data/samples/market/*
+tests/fixtures/samples/market/*
+
+# The order cost model: partly learned from Alpaca prices, whose terms do not say clearly whether such figures may be published (see README)
+data/models/order_cost/
+
 # Papers for personal study only: searched on this computer, not shared
 data/research/private/
 
@@ -46,3 +53,4 @@ htmlcov/
 .DS_Store
 Thumbs.db
 desktop.ini
+

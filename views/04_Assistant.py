@@ -33,6 +33,7 @@ CHECKED = {"PASSED": ":material/verified: Figures and sources verified",
            "FAILED": ":material/warning: The written answer did not pass verification, so the results are shown directly"}
 OWN = ("How did I perform in peak hours compared with off-peak hours?", "Which strategy had the best and the worst results?", "Did trading with the market trend help my results?")
 GENERAL = ("How does the tick size affect trading costs?", "What makes a large order expensive to execute?")
+COST = ("What does a $10,000 order in NVDA usually cost?",) if app.order_cost else ()              # For any listed stock, also one that the user never traded
 
 
 def show_cost() -> None:
@@ -72,8 +73,8 @@ question, start = st.chat_input("Ask about your results or about execution in ge
 if not conversation_id:
     with start.container():
         st.markdown("**Suggested questions**")
-        for text in (*OWN, GENERAL[0]) if run_id else GENERAL:
-            if st.button(text, icon=":material/arrow_outward:"):
+        for text in (*OWN, *COST, GENERAL[0]) if run_id else (*COST, *GENERAL):
+            if st.button(text.replace("$", r"\$"), icon=":material/arrow_outward:"):
                 question = text
 if question:
     start.empty()

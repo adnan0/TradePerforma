@@ -1,21 +1,24 @@
 """Reads and writes for the core tables. Each function works inside the caller's transaction."""
 from __future__ import annotations
 
+from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from enum import Enum
+from operator import attrgetter
 from typing import Any
 from uuid import UUID, uuid4
 
 from psycopg.types.json import Jsonb
-from sqlalchemy import delete, select, text
+from sqlalchemy import ARRAY, DateTime, Text, Uuid, cast, delete, func, select, text, true
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session
 
 from trade_performer.application.errors import WrongSession
 from trade_performer.application.ports.market_data import BarRequest, MarketDataResult, MarketDataSource, Span
 from trade_performer.domain.enums import ExecutionState, ExecutionType, MarketSession, Side
+from trade_performer.domain.fix_tags import WAITING_TYPES
 from trade_performer.domain.models import Bar, Execution
 
 from . import tables as t
@@ -119,7 +122,9 @@ def load_executions(s: Session, session_id: UUID, import_ids: Sequence[UUID] | N
         q = q.where(t.ExecutionRow.import_id.in_(import_ids))
     if active_only:
         q = q.where(t.ExecutionRow.state == ExecutionState.ACTIVE.value)
-    return [Execution(**{k: getattr(r, k) for k in SHARED}, **{k: kind(getattr(r, k)) for k, kind in ENUMS.items()}) for r in s.scalars(q)]
+    order = t.FixOrderLifecycle
+    waiting = set(s.scalars(select(order.lifecycle_id).where(order.session_id == session_id, order.order_type.in_(WAITING_TYPES))))
+    return [Execution(**{k: getattr(r, k) for k in SHARED}, **{k: kind(getattr(r, k)) for k, kind in ENUMS.items()}, waits=r.lifecycle_id in waiting) for r in s.scalars(q)]
 
 
 def execution_origins(s: Session, session_id: UUID) -> dict[UUID, tuple[UUID, UUID | None]]:
@@ -152,51 +157,90 @@ def audit(s: Session, actor: str, action: str, target: str, outcome: str, **deta
     s.add(t.AuditEvent(actor=actor, action=action, target=target, outcome=outcome, details=jsonable(details)))
 
 
+def _as_table(**columns: tuple[Any, list]) -> Any:
+    """Lists of values, each with its type, as a table for one question. Its column `n` counts the rows from 1."""
+    return func.unnest(*(cast(values, ARRAY(kind)) for kind, values in columns.values())).table_valued(*columns, with_ordinality="n").render_derived()
+
+
 class SqlBarCache:
     """Stored provider results. Each save and lookup is its own transaction, so a failed run keeps what it downloaded."""
+    AT_ONCE = 200                           # Results whose bars are read with one question. More are not faster, and the answer needs more memory
 
     def __init__(self, db: Database):
         self._db = db
 
     def find(self, source: MarketDataSource, request: BarRequest, only: Span | None = None) -> MarketDataResult | None:
-        r, b = t.MarketDataReference, t.MarketBar
-        first, last = only or (request.start, request.end)
-        with self._db.session() as s:
-            ref = s.scalar(select(r).where(
-                r.provider == source.provider, r.dataset == source.dataset, r.symbol == request.symbol, r.interval == request.interval.value,
-                r.requested_start <= request.start, r.requested_end >= request.end).order_by(r.retrieved_at.desc()).limit(1))
-            if ref is None:
-                return None
-            rows = s.execute(select(b.bar_start, b.open, b.high, b.low, b.close, b.volume).where(
-                b.reference_id == ref.reference_id, b.bar_start >= max(first, request.start), b.bar_start < min(last, request.end)).order_by(b.bar_start))
-            bars = [Bar(*row) for row in rows]
-            return MarketDataResult(ref.symbol, request.interval, ref.provider, ref.dataset, ref.schema, ref.adjustment_mode, ref.coverage_label,
-                                    ref.display_allowed, request.start, request.end, bars, ref.retrieved_at, tuple(ref.warnings), ref.reference_id)
+        return self.find_many(source, [(request, only)])[0]
 
-    def save(self, result: MarketDataResult) -> MarketDataResult:
-        # A range that has not finished yet would be incomplete if it were reused later.
-        if result.requested_end > datetime.now(UTC) or not result.bars:
-            stored_end = result.bars[-1].start if result.bars else result.requested_start
-        else:
-            stored_end = result.requested_end
-        result.reference_id = uuid4()
+    def find_many(self, source: MarketDataSource, wanted: Sequence[tuple[BarRequest, Span | None]]) -> list[MarketDataResult | None]:
         with self._db.session() as s:
-            old = s.scalar(select(t.MarketDataReference).where(
-                t.MarketDataReference.provider == result.provider, t.MarketDataReference.dataset == result.dataset,
-                t.MarketDataReference.symbol == result.symbol, t.MarketDataReference.interval == result.interval.value,
-                t.MarketDataReference.requested_start == result.requested_start, t.MarketDataReference.requested_end == stored_end,
-                t.MarketDataReference.adjustment_mode == result.adjustment_mode))
-            if old is not None:
-                result.reference_id = old.reference_id
-                return result
-            s.add(t.MarketDataReference(
-                reference_id=result.reference_id, provider=result.provider, dataset=result.dataset, schema=result.schema, symbol=result.symbol,
-                interval=result.interval.value, requested_start=result.requested_start, requested_end=stored_end,
-                returned_start=result.bars[0].start, returned_end=result.bars[-1].start, adjustment_mode=result.adjustment_mode,
-                coverage_label=result.coverage_label, display_allowed=result.display_allowed, retrieved_at=result.retrieved_at,
-                warnings=list(result.warnings)))
-            s.flush()
-            bulk_insert(s, t.MarketBar, [
-                {"reference_id": result.reference_id, "bar_start": b.start, "open": b.open, "high": b.high, "low": b.low, "close": b.close,
-                 "volume": b.volume} for b in result.bars])
-        return result
+            return [x for i in range(0, len(wanted), self.AT_ONCE) for x in self._find(s, source, wanted[i:i + self.AT_ONCE])]
+
+    @staticmethod
+    def _find(s: Session, source: MarketDataSource, wanted: Sequence[tuple[BarRequest, Span | None]]) -> list[MarketDataResult | None]:
+        """One question for the stored results, the newest one for each request, and one for the bars of all of them."""
+        r, b, requests = t.MarketDataReference, t.MarketBar, [request for request, _ in wanted]
+        asked = _as_table(symbol=(Text, [x.symbol for x in requests]), interval=(Text, [x.interval.value for x in requests]),
+                          first=(DateTime(True), [x.start for x in requests]), last=(DateTime(True), [x.end for x in requests]))
+        newest = select(r).where(
+            r.provider == source.provider, r.dataset == source.dataset, r.symbol == asked.c.symbol, r.interval == asked.c.interval,
+            r.requested_start <= asked.c.first, r.requested_end >= asked.c.last).order_by(r.retrieved_at.desc()).limit(1).lateral()
+        found = {x.n - 1: x for x in s.execute(select(asked.c.n, newest).join_from(asked, newest, true()))}
+        if not found:
+            return [None] * len(wanted)
+
+        spans = [(max(only[0], x.start), min(only[1], x.end)) if only else (x.start, x.end) for x, only in wanted]
+        parts = _as_table(reference_id=(Uuid, [x.reference_id for x in found.values()]),
+                          first=(DateTime(True), [spans[i][0] for i in found]), last=(DateTime(True), [spans[i][1] for i in found]))
+        of_part = select(b.bar_start, b.open, b.high, b.low, b.close, b.volume).where(
+            b.reference_id == parts.c.reference_id, b.bar_start >= parts.c.first, b.bar_start < parts.c.last).order_by(b.bar_start).lateral()
+        bars: list[list[Bar]] = [[] for _ in found]
+        for n, *values in s.execute(select(parts.c.n, of_part).join_from(parts, of_part, true())):
+            bars[n - 1].append(Bar(*values))
+        out: list[MarketDataResult | None] = [None] * len(wanted)
+        for (i, x), of_result in zip(found.items(), bars):
+            of_result.sort(key=attrgetter("start"))             # They nearly always are in order, but the database does not promise it
+            out[i] = MarketDataResult(x.symbol, requests[i].interval, x.provider, x.dataset, x.schema, x.adjustment_mode, x.coverage_label, x.display_allowed,
+                                      requests[i].start, requests[i].end, of_result, x.retrieved_at, tuple(x.warnings), x.reference_id)
+        return out
+
+    def missing(self, source: MarketDataSource, requests: Sequence[BarRequest]) -> list[BarRequest]:
+        """The requests that `find` has no answer for, looked up together."""
+        if not requests:
+            return []
+        r, stored = t.MarketDataReference, defaultdict(set)
+        with self._db.session() as s:
+            for symbol, interval, *span in s.execute(select(r.symbol, r.interval, r.requested_start, r.requested_end).where(
+                    r.provider == source.provider, r.dataset == source.dataset, r.symbol.in_({x.symbol for x in requests}),
+                    r.requested_start <= max(x.start for x in requests), r.requested_end >= min(x.end for x in requests))):
+                stored[symbol, interval].add(tuple(span))
+
+        def is_stored(x: BarRequest) -> bool:
+            spans = stored.get((x.symbol, x.interval.value), ())
+            return (x.start, x.end) in spans or any(start <= x.start and end >= x.end for start, end in spans)
+        return [x for x in requests if not is_stored(x)]
+
+    def save(self, results: Sequence[MarketDataResult]) -> None:
+        """All in one transaction."""
+        bars: list[dict[str, Any]] = []
+        with self._db.session() as s:
+            for x in results:
+                # A range that has not finished yet would be incomplete if it were reused later.
+                if x.requested_end > datetime.now(UTC) or not x.bars:
+                    stored_end = x.bars[-1].start if x.bars else x.requested_start
+                else:
+                    stored_end = x.requested_end
+                r = t.MarketDataReference
+                old = s.scalar(select(r.reference_id).where(
+                    r.provider == x.provider, r.dataset == x.dataset, r.symbol == x.symbol, r.interval == x.interval.value,
+                    r.requested_start == x.requested_start, r.requested_end == stored_end, r.adjustment_mode == x.adjustment_mode))
+                x.reference_id = old or uuid4()
+                if old is not None:
+                    continue
+                s.add(r(reference_id=x.reference_id, provider=x.provider, dataset=x.dataset, schema=x.schema, symbol=x.symbol, interval=x.interval.value,
+                        requested_start=x.requested_start, requested_end=stored_end, returned_start=x.bars[0].start, returned_end=x.bars[-1].start,
+                        adjustment_mode=x.adjustment_mode, coverage_label=x.coverage_label, display_allowed=x.display_allowed, retrieved_at=x.retrieved_at,
+                        warnings=list(x.warnings)))
+                bars += ({"reference_id": x.reference_id, "bar_start": b.start, "open": b.open, "high": b.high, "low": b.low, "close": b.close, "volume": b.volume}
+                         for b in x.bars)
+            bulk_insert(s, t.MarketBar, bars)

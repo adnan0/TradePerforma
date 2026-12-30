@@ -16,7 +16,7 @@ volatility:
   high_multiple: 1.5
 slippage:
   max_reference_age_minutes: 5
-  score_cap_bps: 25
+  score_cap_bps: 25             # Only for trades without a normal range (order cost model)
 timing:
   window_minutes: 30
   min_bars: 10

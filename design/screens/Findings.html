@@ -1,0 +1,915 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Performance: findings</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;display=swap">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../components.css">
+</head>
+<body>
+<template id="page">
+<div class="app tp" data-theme="{{ theme }}" data-frame="{{ frame }}">
+  <nav class="rail" aria-label="Main menu">
+    <a class="brand" href="Main.html">
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+        <rect width="28" height="28" rx="7" fill="#fdf4f8"/>
+        <path d="M6 19.5l5-5.5 4 3.5 7-9" fill="none" stroke="#8a1c4c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="22" cy="8.5" r="2.9" fill="#7a3aa8"/>
+      </svg>
+      <span>TRADE PERFORMER</span>
+    </a>
+    <div class="anchor">
+      <button class="switch" type="button" aria-label="Change the session" aria-expanded="{{ sessionMenu }}" onclick="{{ openSessions }}">
+        <span class="switch-text"><span class="switch-name">Autumn 2026</span><span class="switch-note">Session, 410 trades</span></span>
+        <tp-icon name="updown" size="18"></tp-icon>
+      </button>
+      <tp-if when="sessionMenu">
+        <div class="menu">
+          <p class="menu-label">Sessions</p>
+          <button class="menu-item" type="button" onclick="{{ closeAll }}">
+            <tp-icon name="check" size="17" class="i-info"></tp-icon>
+            <span class="grow strong">Autumn 2026</span>
+            <span class="hint">410 trades</span>
+          </button>
+          <button class="menu-item" type="button" onclick="{{ closeAll }}">
+            <span class="tab-stop"></span>
+            <span class="grow">Summer 2026</span>
+            <span class="hint">Simulated</span>
+          </button>
+          <div class="menu-line"></div>
+          <button class="menu-item" type="button" onclick="{{ askNew }}"><tp-icon name="plus" size="17" class="i-info"></tp-icon>New session</button>
+          <button class="menu-item danger" type="button" onclick="{{ askDelete }}"><tp-icon name="trash" size="17"></tp-icon>Delete this session</button>
+        </div>
+      </tp-if>
+    </div>
+    <div class="nav">
+      <a class="nav-item" href="Main.html"><tp-icon name="overview" size="19"></tp-icon><span>Overview</span></a>
+      <p class="nav-group">Trades</p>
+      <a class="nav-item" href="Blotter.html">
+        <tp-icon name="blotter" size="19"></tp-icon>
+        <span>Blotter</span>
+        <span class="nav-count">410</span>
+      </a>
+      <a class="nav-item" href="Import.html"><tp-icon name="import" size="19"></tp-icon><span>Import</span></a>
+      <p class="nav-group">Insights</p>
+      <a class="nav-item" href="Performance.html" aria-current="page"><tp-icon name="performance" size="19"></tp-icon><span>Performance</span></a>
+      <a class="nav-item" href="Assistant.html"><tp-icon name="assistant" size="19"></tp-icon><span>Assistant</span></a>
+      <a class="nav-item" href="Knowledge.html"><tp-icon name="knowledge" size="19"></tp-icon><span>Knowledge base</span></a>
+      <a class="nav-item" href="Events.html"><tp-icon name="events" size="19"></tp-icon><span>Historical events</span></a>
+    </div>
+    <div class="rail-foot">
+      <span class="avatar" aria-hidden="true">LU</span>
+      <span class="grow"><span class="strong">Local user</span><br><span class="switch-note">Administrator</span></span>
+      <button class="frame-btn" type="button" aria-label="Change between light and dark" onclick="{{ flipTheme }}">
+        <tp-icon name="theme" size="19"></tp-icon>
+      </button>
+    </div>
+  </nav>
+  <main class="sheet">
+    <header class="head">
+      <h1>Performance</h1>
+      <span class="badge demo">Demo data, not real results</span>
+      <span class="grow"></span>
+      <a class="btn" href="NewAnalysis.html"><tp-icon name="settings" size="17"></tp-icon>New analysis</a>
+      <div class="anchor">
+        <button class="btn pick" type="button" aria-expanded="{{ runMenu }}" onclick="{{ openRuns }}">
+          <span class="pick-label">Analysis</span>
+          <span class="num">30 Dec, 00:49</span>
+          <tp-icon name="down" size="16"></tp-icon>
+        </button>
+        <tp-if when="runMenu">
+          <div class="menu wide-menu">
+            <p class="menu-label">Analyses of this session</p>
+            <button class="menu-item" type="button" onclick="{{ closeAll }}">
+              <tp-icon name="check" size="17" class="i-info"></tp-icon>
+              <span class="grow num strong">30 Dec, 00:49</span>
+              <span class="hint">All trades</span>
+            </button>
+            <button class="menu-item" type="button" onclick="{{ closeAll }}">
+              <span class="tab-stop"></span>
+              <span class="grow num">29 Dec, 18:20</span>
+              <span class="hint">1 to 30 Nov 2026</span>
+            </button>
+            <button class="menu-item" type="button" onclick="{{ closeAll }}">
+              <span class="tab-stop"></span>
+              <span class="grow num">28 Dec, 21:05</span>
+              <span class="hint">2 trades</span>
+            </button>
+            <div class="menu-line"></div>
+            <a class="menu-item" href="NewAnalysis.html"><tp-icon name="plus" size="17" class="i-info"></tp-icon>New analysis</a>
+          </div>
+        </tp-if>
+      </div>
+      <a class="ask" href="Assistant.html">
+        <tp-icon name="assistant" size="18"></tp-icon>
+        <span>Ask about your trades</span>
+        <span class="key">Ctrl K</span>
+      </a>
+    </header>
+    <div class="toolbar">
+      <span class="badge">402 closed trades</span>
+      <span class="badge">3 Aug to 28 Dec 2026</span>
+      <span class="badge">Net of fees</span>
+      <span class="badge">New York time</span>
+    </div>
+    <section class="band">
+      <div class="cell roomy">
+        <h2 class="part-title">Results</h2>
+        <div class="line"><span class="soft">Net P&amp;L</span><span class="strong gain">+$1,290.76</span></div>
+        <div class="line"><span class="soft">Win rate</span><span class="strong">45.8%</span></div>
+        <div class="line"><span class="soft">Average per trade</span><span class="strong">+$3.21</span></div>
+        <div class="line"><span class="soft">Payoff ratio</span><span class="strong">1.23</span></div>
+        <div class="line"><span class="soft">Largest drawdown</span><span class="strong">$4,329.01</span></div>
+      </div>
+      <div class="cell roomy">
+        <h2 class="part-title">Execution quality</h2>
+        <div class="measure narrow">
+          <span class="soft">Efficiency</span>
+          <span class="strip" role="img" aria-label="60.8 of 100">
+            <span class="strip-track"></span>
+            <span class="strip-dot" style="left: 60.8%"></span>
+          </span>
+          <span class="num strong right">60.8</span>
+        </div>
+        <div class="measure narrow">
+          <span class="soft">Slippage score</span>
+          <span class="strip" role="img" aria-label="84.5 of 100">
+            <span class="strip-track"></span>
+            <span class="strip-dot" style="left: 84.5%"></span>
+          </span>
+          <span class="num strong right">84.5</span>
+        </div>
+        <div class="measure narrow">
+          <span class="soft">Entry timing</span>
+          <span class="strip" role="img" aria-label="49.7 of 100">
+            <span class="strip-track"></span>
+            <span class="strip-dot" style="left: 49.7%"></span>
+          </span>
+          <span class="num strong right">49.7</span>
+        </div>
+        <div class="measure narrow">
+          <span class="soft">Exit timing</span>
+          <span class="strip" role="img" aria-label="48.3 of 100">
+            <span class="strip-track"></span>
+            <span class="strip-dot" style="left: 48.3%"></span>
+          </span>
+          <span class="num strong right">48.3</span>
+        </div>
+        <div class="measure narrow">
+          <span class="soft">With the market trend</span>
+          <span class="strip" role="img" aria-label="68.0 of 100">
+            <span class="strip-track"></span>
+            <span class="strip-dot" style="left: 68.0%"></span>
+          </span>
+          <span class="num strong right">68.0%</span>
+        </div>
+      </div>
+      <div class="cell roomy">
+        <div class="title-row tight">
+          <h2>Slippage</h2>
+          <span class="badge good"><tp-icon name="check" size="15"></tp-icon>Within the normal range</span>
+        </div>
+        <p class="soft">Your fills were <span class="strong ink">1.8 bps</span> worse than the market price just before the order. Orders like these usually cost 2.1 bps, so you paid $1,024.45 less than usual.</p>
+        <div class="range-box">
+          <div class="range" role="img" aria-label="Slippage 1.8 bps, expected 2.1, normal -5.7 to 10.0">
+            <span class="range-zero" style="left: 40.0%"></span>
+            <span class="range-band" style="left: 17.0%; width: 63.0%"></span>
+            <span class="range-expected" style="left: 48.5%"></span>
+            <span class="range-dot" style="left: 47.1%"></span>
+          </div>
+          <div class="range-axis">
+            <span class="range-tick" style="left: 20.0%">−5</span>
+            <span class="range-tick" style="left: 40.0%">0</span>
+            <span class="range-tick" style="left: 60.0%">5</span>
+            <span class="range-tick" style="left: 80.0%">10</span>
+          </div>
+        </div>
+      </div>
+    </section>
+    <nav class="tabs" aria-label="Parts of the analysis">
+      <a class="tab" href="PnlCurve.html">P&amp;L curve</a>
+      <a class="tab" href="Performance.html">Breakdown</a>
+      <a class="tab" href="Findings.html" aria-current="page">Findings <span class="muted num">236</span></a>
+      <a class="tab" href="Trades.html">Trades <span class="muted num">410</span></a>
+      <a class="tab" href="DataAndMethod.html">Data and method</a>
+    </nav>
+    <div class="toolbar plain">
+      <div class="seg" role="group" aria-label="Type of finding">
+        <button class="seg-item" type="button" aria-pressed="{{ kind_all }}" onclick="{{ pick_kind_all }}">All <span class="num muted">236</span></button>
+        <button class="seg-item" type="button" aria-pressed="{{ kind_trend }}" onclick="{{ pick_kind_trend }}">Against the market trend <span class="num muted">102</span></button>
+        <button class="seg-item" type="button" aria-pressed="{{ kind_risk }}" onclick="{{ pick_kind_risk }}">Low risk/reward <span class="num muted">49</span></button>
+        <button class="seg-item" type="button" aria-pressed="{{ kind_slippage }}" onclick="{{ pick_kind_slippage }}">High slippage <span class="num muted">31</span></button>
+        <button class="seg-item" type="button" aria-pressed="{{ kind_exit }}" onclick="{{ pick_kind_exit }}">Early exit <span class="num muted">31</span></button>
+        <button class="seg-item" type="button" aria-pressed="{{ kind_other }}" onclick="{{ pick_kind_other }}">Other <span class="num muted">23</span></button>
+      </div>
+    </div>
+    <tp-if when="kind_all">
+      <div class="scroll">
+        <table class="t edge tall" aria-label="Findings">
+          <thead>
+            <tr>
+              <th scope="col" style="width: 17%">Trade</th>
+              <th scope="col" style="width: 10%">Opened</th>
+              <th scope="col" style="width: 18%">Finding</th>
+              <th scope="col" style="width: 47%">What was measured</th>
+              <th scope="col" class="r" style="width: 8%"><br></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">INTC<span class="side-word">Short 250</span></th>
+              <td>28 Dec 14:35</td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon>High slippage</span></td>
+              <td class="long">
+                <span class="long">Slippage of 23.4 bps is above the normal range of −3.0 to 3.8 bps for orders like these. They cost $66.58 more than usual.</span>
+              </td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: High slippage, 28 Dec 14:35">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">30 trades</th>
+              <td>10 Nov to 28 Dec</td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon>Possible strategy drift</span></td>
+              <td class="long">
+                <span class="long">MR-2: median holding minutes changed from 30.0 to 100.0 between the previous and the latest 30 trades.</span>
+              </td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: Possible strategy drift, 10 Nov to 28 Dec">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">GS<span class="side-word">Long 40</span></th>
+              <td>28 Dec 09:55</td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon>Against the market trend</span></td>
+              <td class="long"><span class="long">Long GS was opened while the daily trend was bearish.</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: Against the market trend, 28 Dec 09:55">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">3 trades</th>
+              <td>24 Dec to 28 Dec</td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon>Repeated counter-trend trades</span></td>
+              <td class="long"><span class="long">3 counter-trend entries within 5 trade dates from 24 Dec.</span></td>
+              <td class="r">
+                <a class="btn row" href="Trade.html" aria-label="Analysis: Repeated counter-trend trades, 24 Dec to 28 Dec">Analysis</a>
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">TSLA<span class="side-word">Short 17</span></th>
+              <td>24 Dec 12:15</td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon>Against the market trend</span></td>
+              <td class="long"><span class="long">Short TSLA was opened while the daily trend was bullish.</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: Against the market trend, 24 Dec 12:15">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">MSFT<span class="side-word">Short 35</span></th>
+              <td>24 Dec 10:15</td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon>High slippage</span></td>
+              <td class="long">
+                <span class="long">Slippage of 2.6 bps is above the normal range of −1.6 to 2.1 bps for orders like these. They cost $7.67 more than usual.</span>
+              </td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: High slippage, 24 Dec 10:15">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">UFPT<span class="side-word">Short 50</span></th>
+              <td>24 Dec 09:40</td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon>Low risk/reward</span></td>
+              <td class="long"><span class="long">Planned reward was 0.78 times the planned risk, below the 1.5 minimum.</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: Low risk/reward, 24 Dec 09:40">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">UFPT<span class="side-word">Short 50</span></th>
+              <td>24 Dec 09:40</td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon>Against the market trend</span></td>
+              <td class="long"><span class="long">Short UFPT was opened while the daily trend was bullish.</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: Against the market trend, 24 Dec 09:40">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">SFM<span class="side-word">Long 300</span></th>
+              <td>23 Dec 15:15</td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon>Against the market trend</span></td>
+              <td class="long"><span class="long">Long SFM was opened while the daily trend was bearish.</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: Against the market trend, 23 Dec 15:15">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">SFM<span class="side-word">Long 300</span></th>
+              <td>23 Dec 15:15</td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon>Early exit</span></td>
+              <td class="long">
+                <span class="long">Price moved a further 0.22 per share within 30 minutes of the exit, compared with 0.10 captured.</span>
+              </td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: Early exit, 23 Dec 15:15">Analysis</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <span>1 to 10 of 236 findings</span>
+        <span class="grow"></span>
+        <button class="btn row" type="button">Previous</button>
+        <button class="btn row" type="button">Next</button>
+      </div>
+    </tp-if>
+    <tp-if when="kind_trend">
+      <div class="scroll">
+        <table class="t edge tall" aria-label="Findings">
+          <thead>
+            <tr>
+              <th scope="col" style="width: 17%">Trade</th>
+              <th scope="col" style="width: 10%">Opened</th>
+              <th scope="col" style="width: 18%">Finding</th>
+              <th scope="col" style="width: 47%">What was measured</th>
+              <th scope="col" class="r" style="width: 8%"><br></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">GS<span class="side-word">Long 40</span></th>
+              <td>28 Dec 09:55</td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon>Against the market trend</span></td>
+              <td class="long"><span class="long">Long GS was opened while the daily trend was bearish.</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: Against the market trend, 28 Dec 09:55">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">TSLA<span class="side-word">Short 17</span></th>
+              <td>24 Dec 12:15</td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon>Against the market trend</span></td>
+              <td class="long"><span class="long">Short TSLA was opened while the daily trend was bullish.</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: Against the market trend, 24 Dec 12:15">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">UFPT<span class="side-word">Short 50</span></th>
+              <td>24 Dec 09:40</td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon>Against the market trend</span></td>
+              <td class="long"><span class="long">Short UFPT was opened while the daily trend was bullish.</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: Against the market trend, 24 Dec 09:40">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">SFM<span class="side-word">Long 300</span></th>
+              <td>23 Dec 15:15</td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon>Against the market trend</span></td>
+              <td class="long"><span class="long">Long SFM was opened while the daily trend was bearish.</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: Against the market trend, 23 Dec 15:15">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">UFPT<span class="side-word">Short 40</span></th>
+              <td>22 Dec 12:55</td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon>Against the market trend</span></td>
+              <td class="long"><span class="long">Short UFPT was opened while the daily trend was bullish.</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: Against the market trend, 22 Dec 12:55">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">SFM<span class="side-word">Long 200</span></th>
+              <td>22 Dec 11:37</td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon>Against the market trend</span></td>
+              <td class="long"><span class="long">Long SFM was opened while the daily trend was bearish.</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: Against the market trend, 22 Dec 11:37">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">NEM<span class="side-word">Long 80</span></th>
+              <td>21 Dec 14:45</td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon>Against the market trend</span></td>
+              <td class="long"><span class="long">Long NEM was opened while the daily trend was bearish.</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: Against the market trend, 21 Dec 14:45">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">MSFT<span class="side-word">Long 25</span></th>
+              <td>17 Dec 10:10</td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon>Against the market trend</span></td>
+              <td class="long"><span class="long">Long MSFT was opened while the daily trend was bearish.</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: Against the market trend, 17 Dec 10:10">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">VST<span class="side-word">Long 70</span></th>
+              <td>14 Dec 12:10</td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon>Against the market trend</span></td>
+              <td class="long"><span class="long">Long VST was opened while the daily trend was bearish.</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: Against the market trend, 14 Dec 12:10">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">UNH<span class="side-word">Long 10</span></th>
+              <td>11 Dec 15:15</td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon>Against the market trend</span></td>
+              <td class="long"><span class="long">Long UNH was opened while the daily trend was bearish.</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: Against the market trend, 11 Dec 15:15">Analysis</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <span>1 to 10 of 102 findings</span>
+        <span class="grow"></span>
+        <button class="btn row" type="button">Previous</button>
+        <button class="btn row" type="button">Next</button>
+      </div>
+    </tp-if>
+    <tp-if when="kind_risk">
+      <div class="scroll">
+        <table class="t edge tall" aria-label="Findings">
+          <thead>
+            <tr>
+              <th scope="col" style="width: 17%">Trade</th>
+              <th scope="col" style="width: 10%">Opened</th>
+              <th scope="col" style="width: 18%">Finding</th>
+              <th scope="col" style="width: 47%">What was measured</th>
+              <th scope="col" class="r" style="width: 8%"><br></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">UFPT<span class="side-word">Short 50</span></th>
+              <td>24 Dec 09:40</td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon>Low risk/reward</span></td>
+              <td class="long"><span class="long">Planned reward was 0.78 times the planned risk, below the 1.5 minimum.</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: Low risk/reward, 24 Dec 09:40">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">UFPT<span class="side-word">Short 40</span></th>
+              <td>22 Dec 12:55</td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon>Low risk/reward</span></td>
+              <td class="long"><span class="long">Planned reward was 1.37 times the planned risk, below the 1.5 minimum.</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: Low risk/reward, 22 Dec 12:55">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">WGS<span class="side-word">Short 250</span></th>
+              <td>17 Dec 10:15</td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon>Low risk/reward</span></td>
+              <td class="long"><span class="long">Planned reward was 0.96 times the planned risk, below the 1.5 minimum.</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: Low risk/reward, 17 Dec 10:15">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">V<span class="side-word">Long 70</span></th>
+              <td>10 Dec 09:40</td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon>Low risk/reward</span></td>
+              <td class="long"><span class="long">Planned reward was 1.41 times the planned risk, below the 1.5 minimum.</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: Low risk/reward, 10 Dec 09:40">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">AMZN<span class="side-word">Short 59</span></th>
+              <td>9 Dec 14:02</td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon>Low risk/reward</span></td>
+              <td class="long"><span class="long">Planned reward was 1.41 times the planned risk, below the 1.5 minimum.</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: Low risk/reward, 9 Dec 14:02">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">AMC<span class="side-word">Long 2,500</span></th>
+              <td>9 Dec 10:30</td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon>Low risk/reward</span></td>
+              <td class="long"><span class="long">Planned reward was 1.43 times the planned risk, below the 1.5 minimum.</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: Low risk/reward, 9 Dec 10:30">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">UNH<span class="side-word">Short 60</span></th>
+              <td>9 Dec 09:30</td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon>Low risk/reward</span></td>
+              <td class="long"><span class="long">Planned reward was 1.06 times the planned risk, below the 1.5 minimum.</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: Low risk/reward, 9 Dec 09:30">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">LCID<span class="side-word">Long 2,000</span></th>
+              <td>8 Dec 10:30</td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon>Low risk/reward</span></td>
+              <td class="long"><span class="long">Planned reward was 1.21 times the planned risk, below the 1.5 minimum.</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: Low risk/reward, 8 Dec 10:30">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">COIN<span class="side-word">Short 110</span></th>
+              <td>4 Dec 10:00</td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon>Low risk/reward</span></td>
+              <td class="long"><span class="long">Planned reward was 0.93 times the planned risk, below the 1.5 minimum.</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: Low risk/reward, 4 Dec 10:00">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">GOOGL<span class="side-word">Long 30</span></th>
+              <td>2 Dec 10:35</td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon>Low risk/reward</span></td>
+              <td class="long"><span class="long">Planned reward was 1.41 times the planned risk, below the 1.5 minimum.</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: Low risk/reward, 2 Dec 10:35">Analysis</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <span>1 to 10 of 49 findings</span>
+        <span class="grow"></span>
+        <button class="btn row" type="button">Previous</button>
+        <button class="btn row" type="button">Next</button>
+      </div>
+    </tp-if>
+    <tp-if when="kind_slippage">
+      <div class="scroll">
+        <table class="t edge tall" aria-label="Findings">
+          <thead>
+            <tr>
+              <th scope="col" style="width: 17%">Trade</th>
+              <th scope="col" style="width: 10%">Opened</th>
+              <th scope="col" style="width: 18%">Finding</th>
+              <th scope="col" style="width: 47%">What was measured</th>
+              <th scope="col" class="r" style="width: 8%"><br></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">INTC<span class="side-word">Short 250</span></th>
+              <td>28 Dec 14:35</td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon>High slippage</span></td>
+              <td class="long">
+                <span class="long">Slippage of 23.4 bps is above the normal range of −3.0 to 3.8 bps for orders like these. They cost $66.58 more than usual.</span>
+              </td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: High slippage, 28 Dec 14:35">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">MSFT<span class="side-word">Short 35</span></th>
+              <td>24 Dec 10:15</td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon>High slippage</span></td>
+              <td class="long">
+                <span class="long">Slippage of 2.6 bps is above the normal range of −1.6 to 2.1 bps for orders like these. They cost $7.67 more than usual.</span>
+              </td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: High slippage, 24 Dec 10:15">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">SFM<span class="side-word">Long 200</span></th>
+              <td>22 Dec 11:37</td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon>High slippage</span></td>
+              <td class="long">
+                <span class="long">Slippage of 26.4 bps is above the normal range of −8.6 to 13.9 bps for orders like these. They cost $23.15 more than usual.</span>
+              </td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: High slippage, 22 Dec 11:37">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">ANT<span class="side-word">Short 25</span></th>
+              <td>21 Dec 14:22</td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon>High slippage</span></td>
+              <td class="long">
+                <span class="long">Slippage of 44.7 bps is above the normal range of −24.9 to 26.0 bps for orders like these. They cost $32.32 more than usual.</span>
+              </td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: High slippage, 21 Dec 14:22">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">NEM<span class="side-word">Short 300</span></th>
+              <td>17 Dec 10:25</td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon>High slippage</span></td>
+              <td class="long">
+                <span class="long">Slippage of 5.0 bps is above the normal range of −2.3 to 4.9 bps for orders like these. They cost $22.86 more than usual.</span>
+              </td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: High slippage, 17 Dec 10:25">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">WGS<span class="side-word">Short 250</span></th>
+              <td>17 Dec 10:15</td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon>High slippage</span></td>
+              <td class="long">
+                <span class="long">Slippage of 70.2 bps is above the normal range of −28.9 to 52.6 bps for orders like these. They cost $154.00 more than usual.</span>
+              </td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: High slippage, 17 Dec 10:15">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">ANT<span class="side-word">Long 32</span></th>
+              <td>14 Dec 15:20</td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon>High slippage</span></td>
+              <td class="long">
+                <span class="long">Slippage of 16.4 bps is above the normal range of −8.9 to 10.2 bps for orders like these. They cost $12.70 more than usual.</span>
+              </td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: High slippage, 14 Dec 15:20">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">V<span class="side-word">Long 70</span></th>
+              <td>10 Dec 09:40</td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon>High slippage</span></td>
+              <td class="long">
+                <span class="long">Slippage of 7.0 bps is above the normal range of −3.8 to 5.9 bps for orders like these. They cost $36.76 more than usual.</span>
+              </td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: High slippage, 10 Dec 09:40">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">CAT<span class="side-word">Short 6</span></th>
+              <td>9 Dec 15:20</td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon>High slippage</span></td>
+              <td class="long">
+                <span class="long">Slippage of 15.8 bps is above the normal range of −10.7 to 12.9 bps for orders like these. They cost $10.03 more than usual.</span>
+              </td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: High slippage, 9 Dec 15:20">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">TLT<span class="side-word">Short 1,100</span></th>
+              <td>9 Dec 14:20</td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon>High slippage</span></td>
+              <td class="long">
+                <span class="long">Slippage of 2.2 bps is above the normal range of −1.3 to 2.0 bps for orders like these. They cost $33.08 more than usual.</span>
+              </td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: High slippage, 9 Dec 14:20">Analysis</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <span>1 to 10 of 31 findings</span>
+        <span class="grow"></span>
+        <button class="btn row" type="button">Previous</button>
+        <button class="btn row" type="button">Next</button>
+      </div>
+    </tp-if>
+    <tp-if when="kind_exit">
+      <div class="scroll">
+        <table class="t edge tall" aria-label="Findings">
+          <thead>
+            <tr>
+              <th scope="col" style="width: 17%">Trade</th>
+              <th scope="col" style="width: 10%">Opened</th>
+              <th scope="col" style="width: 18%">Finding</th>
+              <th scope="col" style="width: 47%">What was measured</th>
+              <th scope="col" class="r" style="width: 8%"><br></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">SFM<span class="side-word">Long 300</span></th>
+              <td>23 Dec 15:15</td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon>Early exit</span></td>
+              <td class="long">
+                <span class="long">Price moved a further 0.22 per share within 30 minutes of the exit, compared with 0.10 captured.</span>
+              </td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: Early exit, 23 Dec 15:15">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">WGS<span class="side-word">Short 250</span></th>
+              <td>17 Dec 10:15</td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon>Early exit</span></td>
+              <td class="long">
+                <span class="long">Price moved a further 0.68 per share within 30 minutes of the exit, compared with 0.58 captured.</span>
+              </td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: Early exit, 17 Dec 10:15">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">JPM<span class="side-word">Long 70</span></th>
+              <td>11 Dec 09:58</td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon>Early exit</span></td>
+              <td class="long">
+                <span class="long">Price moved a further 2.29 per share within 30 minutes of the exit, compared with 1.92 captured.</span>
+              </td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: Early exit, 11 Dec 09:58">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">CAKE<span class="side-word">Short 70</span></th>
+              <td>7 Dec 09:35</td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon>Early exit</span></td>
+              <td class="long">
+                <span class="long">Price moved a further 1.82 per share within 30 minutes of the exit, compared with 1.38 captured.</span>
+              </td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: Early exit, 7 Dec 09:35">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">JBLU<span class="side-word">Long 3,000</span></th>
+              <td>3 Dec 12:35</td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon>Early exit</span></td>
+              <td class="long">
+                <span class="long">Price moved a further 0.08 per share within 30 minutes of the exit, compared with 0.07 captured.</span>
+              </td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: Early exit, 3 Dec 12:35">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">PDD<span class="side-word">Long 200</span></th>
+              <td>1 Dec 12:06</td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon>Early exit</span></td>
+              <td class="long">
+                <span class="long">Price moved a further 0.45 per share within 30 minutes of the exit, compared with 0.17 captured.</span>
+              </td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: Early exit, 1 Dec 12:06">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">NVDA<span class="side-word">Short 60</span></th>
+              <td>18 Nov 10:10</td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon>Early exit</span></td>
+              <td class="long">
+                <span class="long">Price moved a further 1.57 per share within 30 minutes of the exit, compared with 1.57 captured.</span>
+              </td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: Early exit, 18 Nov 10:10">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">UNH<span class="side-word">Short 100</span></th>
+              <td>18 Nov 10:05</td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon>Early exit</span></td>
+              <td class="long">
+                <span class="long">Price moved a further 4.33 per share within 30 minutes of the exit, compared with 4.08 captured.</span>
+              </td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: Early exit, 18 Nov 10:05">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">NVR<span class="side-word">Short 6</span></th>
+              <td>12 Nov 10:05</td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon>Early exit</span></td>
+              <td class="long">
+                <span class="long">Price moved a further 36.24 per share within 30 minutes of the exit, compared with 22.96 captured.</span>
+              </td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: Early exit, 12 Nov 10:05">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">VST<span class="side-word">Short 150</span></th>
+              <td>6 Nov 12:15</td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon>Early exit</span></td>
+              <td class="long">
+                <span class="long">Price moved a further 1.18 per share within 30 minutes of the exit, compared with 0.62 captured.</span>
+              </td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: Early exit, 6 Nov 12:15">Analysis</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <span>1 to 10 of 31 findings</span>
+        <span class="grow"></span>
+        <button class="btn row" type="button">Previous</button>
+        <button class="btn row" type="button">Next</button>
+      </div>
+    </tp-if>
+    <tp-if when="kind_other">
+      <div class="scroll">
+        <table class="t edge tall" aria-label="Findings">
+          <thead>
+            <tr>
+              <th scope="col" style="width: 17%">Trade</th>
+              <th scope="col" style="width: 10%">Opened</th>
+              <th scope="col" style="width: 18%">Finding</th>
+              <th scope="col" style="width: 47%">What was measured</th>
+              <th scope="col" class="r" style="width: 8%"><br></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">30 trades</th>
+              <td>10 Nov to 28 Dec</td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon>Possible strategy drift</span></td>
+              <td class="long">
+                <span class="long">MR-2: median holding minutes changed from 30.0 to 100.0 between the previous and the latest 30 trades.</span>
+              </td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: Possible strategy drift, 10 Nov to 28 Dec">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">3 trades</th>
+              <td>24 Dec to 28 Dec</td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon>Repeated counter-trend trades</span></td>
+              <td class="long"><span class="long">3 counter-trend entries within 5 trade dates from 24 Dec.</span></td>
+              <td class="r">
+                <a class="btn row" href="Trade.html" aria-label="Analysis: Repeated counter-trend trades, 24 Dec to 28 Dec">Analysis</a>
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">5 trades</th>
+              <td>17 Dec to 23 Dec</td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon>Repeated counter-trend trades</span></td>
+              <td class="long"><span class="long">5 counter-trend entries within 5 trade dates from 17 Dec.</span></td>
+              <td class="r">
+                <a class="btn row" href="Trade.html" aria-label="Analysis: Repeated counter-trend trades, 17 Dec to 23 Dec">Analysis</a>
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">35 trades</th>
+              <td>3 Aug to 22 Dec</td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon>False signal pattern</span></td>
+              <td class="long">
+                <span class="long">ORB-1: 38% of 92 trades were losses closed within 10 minutes, which can indicate false entry signals.</span>
+              </td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis: False signal pattern, 3 Aug to 22 Dec">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">9 trades</th>
+              <td>8 Dec to 14 Dec</td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon>Repeated counter-trend trades</span></td>
+              <td class="long"><span class="long">9 counter-trend entries within 5 trade dates from 8 Dec.</span></td>
+              <td class="r">
+                <a class="btn row" href="Trade.html" aria-label="Analysis: Repeated counter-trend trades, 8 Dec to 14 Dec">Analysis</a>
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">6 trades</th>
+              <td>1 Dec to 7 Dec</td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon>Repeated counter-trend trades</span></td>
+              <td class="long"><span class="long">6 counter-trend entries within 5 trade dates from 1 Dec.</span></td>
+              <td class="r">
+                <a class="btn row" href="Trade.html" aria-label="Analysis: Repeated counter-trend trades, 1 Dec to 7 Dec">Analysis</a>
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">4 trades</th>
+              <td>23 Nov to 30 Nov</td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon>Repeated counter-trend trades</span></td>
+              <td class="long"><span class="long">4 counter-trend entries within 5 trade dates from 23 Nov.</span></td>
+              <td class="r">
+                <a class="btn row" href="Trade.html" aria-label="Analysis: Repeated counter-trend trades, 23 Nov to 30 Nov">Analysis</a>
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">5 trades</th>
+              <td>16 Nov to 19 Nov</td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon>Repeated counter-trend trades</span></td>
+              <td class="long"><span class="long">5 counter-trend entries within 5 trade dates from 16 Nov.</span></td>
+              <td class="r">
+                <a class="btn row" href="Trade.html" aria-label="Analysis: Repeated counter-trend trades, 16 Nov to 19 Nov">Analysis</a>
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">4 trades</th>
+              <td>6 Nov to 11 Nov</td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon>Repeated counter-trend trades</span></td>
+              <td class="long"><span class="long">4 counter-trend entries within 5 trade dates from 6 Nov.</span></td>
+              <td class="r">
+                <a class="btn row" href="Trade.html" aria-label="Analysis: Repeated counter-trend trades, 6 Nov to 11 Nov">Analysis</a>
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">5 trades</th>
+              <td>30 Oct to 4 Nov</td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon>Repeated counter-trend trades</span></td>
+              <td class="long"><span class="long">5 counter-trend entries within 5 trade dates from 30 Oct.</span></td>
+              <td class="r">
+                <a class="btn row" href="Trade.html" aria-label="Analysis: Repeated counter-trend trades, 30 Oct to 4 Nov">Analysis</a>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <span>1 to 10 of 23 findings</span>
+        <span class="grow"></span>
+        <button class="btn row" type="button">Previous</button>
+        <button class="btn row" type="button">Next</button>
+      </div>
+    </tp-if>
+    <div class="under-table">
+      <p class="hint">Not checked, because no limit is set: loss limit per trade, limit for the value of a position, allowed trading hours.</p>
+    </div>
+  </main>
+  <tp-if when="newSession">
+    <div class="veil"></div>
+    <section class="dialog small" role="dialog" aria-modal="true" aria-label="New session">
+      <h2>New session</h2>
+      <div class="dialog-form">
+        <label class="field">
+          <span class="field-label">Session name</span>
+          <span class="input">
+            <input class="bare" type="text" placeholder="Q1 execution review" value="{{ field_1 }}" onchange="{{ edit_field_1 }}">
+          </span>
+          <span class="hint">A session keeps one set of trades and its results together.</span>
+        </label>
+        <label class="option">
+          <span class="tick">
+            <input class="tick-input" type="checkbox" checked="{{ tick_1 }}" onchange="{{ flip_tick_1 }}">
+            <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+          </span>
+          <span>Simulated trading <span class="muted">Marks every result as simulated</span></span>
+        </label>
+        <div class="confirm-buttons">
+          <button class="btn primary" type="button" onclick="{{ closeAll }}">Create session</button>
+          <button class="btn" type="button" onclick="{{ closeAll }}">Cancel</button>
+        </div>
+      </div>
+    </section>
+  </tp-if>
+  <tp-if when="deleteSession">
+    <div class="veil"></div>
+    <section class="dialog small" role="dialog" aria-modal="true" aria-label="Delete the session">
+      <h2>Delete the session Autumn 2026?</h2>
+      <p class="soft">This removes its imports, results, and conversations. It cannot be undone. Your original files are not touched.</p>
+      <div class="confirm-buttons">
+        <button class="btn" type="button" onclick="{{ closeAll }}">Keep the session</button>
+        <button class="btn danger" type="button" onclick="{{ closeAll }}">Delete the session</button>
+      </div>
+    </section>
+  </tp-if>
+</div>
+</template>
+<script src="prototype.js"></script>
+<script>
+class Page extends Prototype {
+  state = { theme: '', menu: '', dialog: '', kind: 'all' };
+  renderVals() {
+    const s = this.state, p = this.props, set = (x) => () => this.setState(x);
+    const theme = s.theme || p.theme || 'light';
+    const v = { theme, frame: p.frame || 'burgundy', flipTheme: set({ theme: theme === 'dark' ? 'light' : 'dark' }) };
+    Object.assign(v, {
+      sessionMenu: s.menu === 'session', openSessions: set({ menu: s.menu === 'session' ? '' : 'session' }),
+      runMenu: s.menu === 'run', openRuns: set({ menu: s.menu === 'run' ? '' : 'run' }),
+      newSession: s.dialog === 'new', askNew: set({ menu: '', dialog: 'new' }),
+      deleteSession: s.dialog === 'delete', askDelete: set({ menu: '', dialog: 'delete' }),
+      closeAll: set({ menu: '', dialog: '' })
+    });
+    const choices = {"kind":["all","trend","risk","slippage","exit","other"]};
+    for (const group of Object.keys(choices)) for (const x of choices[group]) {
+      v[group + '_' + x] = s[group] === x;
+      v['pick_' + group + '_' + x] = set({ [group]: x });
+    }
+    const typed = {"field_1":""};
+    for (const key of Object.keys(typed)) {
+      v[key] = key in s ? s[key] : typed[key];
+      v['edit_' + key] = (e) => this.setState({ [key]: e.target.value });
+    }
+    const ticks = {"tick_1":false};
+    for (const key of Object.keys(ticks)) {
+      v[key] = key in s ? s[key] : ticks[key];
+      v['flip_' + key] = set({ [key]: !v[key] });
+    }
+    return v;
+  }
+}
+show(Page);
+</script>
+</body>
+</html>

@@ -1,0 +1,121 @@
+/* TRADE PERFORMER, design tokens.
+   Burgundy is the house: the frame around the page and the brand mark.
+   Purple is what you act on: buttons, links, selection, the assistant, and the line of a chart.
+   Green and red are only for gains and losses, amber only for something to review. They always stand with a sign, an icon, or a word. */
+.tp {
+  color-scheme: light;
+  --frame: #4b1230;
+  --frame-raised: #61203f;
+  --frame-line: #713250;
+  --frame-ink: #fdf4f8;
+  --frame-ink-2: #e2bfcf;
+
+  --ground: #ffffff;
+  --wash: #faf7fb;
+  --wash-2: #f3eef6;
+  --ink: #20151f;
+  --ink-2: #5a4c5b;
+  --ink-3: #716373;
+  --line: #ece5ed;
+  --line-2: #d6cbd9;
+
+  --plum: #7a3aa8;
+  --plum-strong: #632b8c;
+  --plum-soft: #f4ebfa;
+  --plum-line: #d9c1ec;
+  --on-plum: #ffffff;
+  --deep: #371a4d;
+  --deep-raised: #4a2965;
+  --deep-line: #5e3d7a;
+  --deep-ink: #f7effc;
+  --deep-ink-2: #d3bce6;
+
+  --wine: #8a1c4c;
+  --wine-soft: #fbebf2;
+
+  --series: #7a3aa8;
+  --series-wash: #f1e9f7;
+  --track: #e6dbee;
+  --gain: #0a7657;
+  --gain-mark: #0b8f6b;
+  --loss: #b92c15;
+  --loss-mark: #d9432a;
+  --loss-soft: #fdece7;
+  --review: #8a4f00;
+  --review-mark: #c4780a;
+  --review-soft: #fdf2de;
+
+  --shadow: 0 24px 64px -16px rgb(43 10 28 / .38), 0 4px 16px rgb(43 10 28 / .12);
+}
+
+.tp[data-theme="dark"] {
+  color-scheme: dark;
+  --frame: #30091e;
+  --frame-raised: #47172f;
+  --frame-line: #57263f;
+  --frame-ink: #fbeff5;
+  --frame-ink-2: #d5afc0;
+
+  --ground: #171019;
+  --wash: #1e1521;
+  --wash-2: #291d2d;
+  --ink: #f4edf5;
+  --ink-2: #beb0c1;
+  --ink-3: #9d8ea1;
+  --line: #302435;
+  --line-2: #4a3a50;
+
+  --plum: #c39ae6;
+  --plum-strong: #d5b6f0;
+  --plum-soft: #2f1f3c;
+  --plum-line: #5a3f72;
+  --on-plum: #200f2d;
+  --deep: #2d1740;
+  --deep-raised: #3d2355;
+  --deep-line: #523570;
+  --deep-ink: #f7effc;
+  --deep-ink-2: #cdb4e2;
+
+  --wine: #ef9fc0;
+  --wine-soft: #3d1529;
+
+  --series: #a873d6;
+  --series-wash: #271a31;
+  --track: #3a2a45;
+  --gain: #4cc79f;
+  --gain-mark: #1fa27c;
+  --loss: #f58c74;
+  --loss-mark: #e8674c;
+  --loss-soft: #3b1a14;
+  --review: #efb457;
+  --review-mark: #d8922a;
+  --review-soft: #35250f;
+
+  --shadow: 0 24px 64px -16px rgb(0 0 0 / .7), 0 4px 16px rgb(0 0 0 / .4);
+}
+
+/* The second colour choice: a purple frame, and burgundy for the assistant. Both groups change places, so every contrast stays as it is. */
+.tp[data-frame="purple"] {
+  --frame: #371a4d;
+  --deep: #4b1230;
+  --frame-raised: #4a2965;
+  --deep-raised: #61203f;
+  --frame-line: #5e3d7a;
+  --deep-line: #713250;
+  --frame-ink: #f7effc;
+  --deep-ink: #fdf4f8;
+  --frame-ink-2: #d3bce6;
+  --deep-ink-2: #e2bfcf;
+}
+.tp[data-theme="dark"][data-frame="purple"] {
+  --frame: #2d1740;
+  --deep: #30091e;
+  --frame-raised: #3d2355;
+  --deep-raised: #47172f;
+  --frame-line: #523570;
+  --deep-line: #57263f;
+  --frame-ink: #f7effc;
+  --deep-ink: #fbeff5;
+  --frame-ink-2: #cdb4e2;
+  --deep-ink-2: #d5afc0;
+}

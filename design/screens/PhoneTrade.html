@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analysis of one trade</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;display=swap">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../components.css">
+</head>
+<body>
+<template id="page">
+<div class="phone tp" data-theme="{{ theme }}" data-frame="{{ frame }}">
+  <header class="phone-top">
+    <a class="frame-btn touch" href="PhoneBlotter.html" aria-label="Back to the blotter"><tp-icon name="back" size="22"></tp-icon></a>
+    <div class="grow"><h1 class="phone-title">WGS Short 250</h1><p class="switch-note">Blotter</p></div>
+    <a class="frame-btn touch" href="PhoneAssistant.html" aria-label="Ask about this trade"><tp-icon name="assistant" size="22"></tp-icon></a>
+    <button class="frame-btn touch" type="button" aria-label="Menu"><tp-icon name="menu" size="22"></tp-icon></button>
+  </header>
+  <main class="phone-sheet">
+    <section class="phone-part head-part">
+      <p class="figure-label">Net P&amp;L</p>
+      <p class="hero-figure small-hero gain">+$140.90</p>
+      <p class="soft">17 Dec, 10:15 to 10:40, held 25 min</p>
+    </section>
+    <div class="tabs phone-tabs" role="tablist">
+      <button class="tab" type="button" role="tab" aria-selected="true">Analysis</button>
+      <button class="tab" type="button" role="tab" aria-selected="false">Fills <span class="muted num">5</span></button>
+      <button class="tab" type="button" role="tab" aria-selected="false">File rows <span class="muted num">5</span></button>
+    </div>
+    <section class="phone-part">
+      <div class="finding">
+        <tp-icon name="flag" size="17" class="i-review"></tp-icon>
+        <p><span class="strong">High slippage.</span> Slippage of 70.2 bps is above the normal range of −28.9 to 52.6 bps for orders like these. They cost $154.00 more than usual.</p>
+      </div>
+      <div class="finding">
+        <tp-icon name="flag" size="17" class="i-review"></tp-icon>
+        <p><span class="strong">Low risk/reward.</span> Planned reward was 0.96 times the planned risk, below the 1.5 minimum.</p>
+      </div>
+      <div class="finding">
+        <tp-icon name="info" size="17" class="i-info"></tp-icon>
+        <p><span class="strong">Early exit.</span> Price moved a further 0.68 per share within 30 minutes of the exit, compared with 0.58 captured.</p>
+      </div>
+    </section>
+    <section class="phone-part line-top">
+      <h2>Price around the trade</h2>
+      <div class="phone-chart">
+        <svg viewBox="0 0 358 196" style="display: block; width: 100%; height: auto" role="img" aria-label="Price of WGS around the trade, with entry and exit">
+          <line x1="0" x2="306" y1="139.3" y2="139.3" stroke="var(--line)" stroke-width="1"/>
+          <text x="314" y="143.8" font-size="13" fill="var(--ink-3)">52.00</text>
+          <line x1="0" x2="306" y1="107.4" y2="107.4" stroke="var(--line)" stroke-width="1"/>
+          <text x="314" y="111.9" font-size="13" fill="var(--ink-3)">52.50</text>
+          <line x1="0" x2="306" y1="75.5" y2="75.5" stroke="var(--line)" stroke-width="1"/>
+          <text x="314" y="80.0" font-size="13" fill="var(--ink-3)">53.00</text>
+          <line x1="0" x2="306" y1="43.5" y2="43.5" stroke="var(--line)" stroke-width="1"/>
+          <text x="314" y="48.0" font-size="13" fill="var(--ink-3)">53.50</text>
+          <text x="45.3" y="193" text-anchor="middle" font-size="13" fill="var(--ink-3)">10:00</text>
+          <text x="99.5" y="193" text-anchor="middle" font-size="13" fill="var(--ink-3)">10:15</text>
+          <text x="153.6" y="193" text-anchor="middle" font-size="13" fill="var(--ink-3)">10:30</text>
+          <text x="207.8" y="193" text-anchor="middle" font-size="13" fill="var(--ink-3)">10:45</text>
+          <text x="261.9" y="193" text-anchor="middle" font-size="13" fill="var(--ink-3)">11:00</text>
+          <path d="M2.0 27.9L9.2 34.9L16.4 38.4L23.7 54.7L30.9 71.0L38.1 65.6L45.3 67.2L59.8 76.1L67.0 101.7L74.2 82.7L81.4 82.8L88.6 71.3L95.9 55.7L103.1 48.3L110.3 43.8L117.5 54.7L124.7 69.4L132.0 90.8L139.2 88.6L146.4 99.1L153.6 105.8L160.8 111.6L168.0 120.5L175.3 119.9L182.5 120.2L196.9 129.1L204.1 127.2L211.4 126.6L218.6 128.2L225.8 127.5L233.0 110.0L240.2 110.9L247.5 110.6L254.7 132.6L261.9 132.0L269.1 129.8L276.3 150.8L283.6 142.5L290.8 128.2L298.0 145.4L298.0 147.3L290.8 140.6L283.6 146.4L276.3 152.1L269.1 144.8L261.9 132.0L254.7 141.9L247.5 145.1L240.2 141.9L233.0 125.0L225.8 140.0L218.6 140.0L211.4 132.6L204.1 139.3L196.9 129.1L182.5 144.1L175.3 119.9L168.0 128.5L160.8 117.3L153.6 105.8L146.4 104.9L139.2 96.5L132.0 90.8L124.7 79.9L117.5 72.3L110.3 56.9L103.1 55.7L95.9 73.9L88.6 79.9L81.4 90.2L74.2 97.2L67.0 101.7L59.8 91.4L45.3 90.2L38.1 71.3L30.9 87.6L23.7 91.4L16.4 48.0L9.2 46.1L2.0 56.9Z" fill="var(--series)" fill-opacity=".16"/>
+          <path d="M2.0 32.4L9.2 34.9L16.4 43.5L23.7 91.4L30.9 71.0L38.1 71.3L45.3 72.3L59.8 91.4L67.0 101.7L74.2 82.8L81.4 90.2L88.6 73.9L95.9 55.7L103.1 52.2L110.3 53.7L117.5 70.4L124.7 69.4L132.0 90.8L139.2 95.3L146.4 104.9L153.6 105.8L160.8 117.3L168.0 120.5L175.3 119.9L182.5 139.7L196.9 129.1L204.1 127.2L211.4 132.6L218.6 140.0L225.8 127.5L233.0 125.0L240.2 120.8L247.5 139.7L254.7 141.9L261.9 132.0L269.1 144.8L276.3 152.1L283.6 142.5L290.8 140.6L298.0 145.4" fill="none" stroke="var(--series)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+          <line x1="99.7" x2="99.7" y1="71.6" y2="38.8" stroke="var(--ink-3)" stroke-width="1"/>
+          <path d="M99.7 78.6l8 -13h-16z" fill="var(--ink)" stroke="var(--ground)" stroke-width="2" stroke-linejoin="round" paint-order="stroke"/>
+          <text x="99.7" y="34.8" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink)">Entry 10:15</text>
+          <line x1="189.9" x2="189.9" y1="108.5" y2="149.1" stroke="var(--ink-3)" stroke-width="1"/>
+          <path d="M189.9 101.5l8 13h-16z" fill="var(--ink)" stroke="var(--ground)" stroke-width="2" stroke-linejoin="round" paint-order="stroke"/>
+          <text x="189.9" y="162.1" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink)">Exit 10:40</text>
+        </svg>
+      </div>
+    </section>
+  </main>
+  <nav class="phone-nav" aria-label="Main menu">
+    <a class="phone-nav-item" href="PhoneOverview.html"><tp-icon name="overview" size="22"></tp-icon><span>Overview</span></a>
+    <a class="phone-nav-item" href="PhoneBlotter.html" aria-current="page"><tp-icon name="blotter" size="22"></tp-icon><span>Blotter</span></a>
+    <a class="phone-nav-item" href="Performance.html"><tp-icon name="performance" size="22"></tp-icon><span>Performance</span></a>
+    <a class="phone-nav-item" href="PhoneAssistant.html"><tp-icon name="assistant" size="22"></tp-icon><span>Assistant</span></a>
+  </nav>
+</div>
+</template>
+<script src="prototype.js"></script>
+<script>
+class Page extends Prototype {
+  state = { theme: '' };
+  renderVals() {
+    const s = this.state, p = this.props, set = (x) => () => this.setState(x);
+    const theme = s.theme || p.theme || 'light';
+    const v = { theme, frame: p.frame || 'burgundy', flipTheme: set({ theme: theme === 'dark' ? 'light' : 'dark' }) };
+    return v;
+  }
+}
+show(Page);
+</script>
+</body>
+</html>

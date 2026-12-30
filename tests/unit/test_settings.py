@@ -24,11 +24,31 @@ def test_missing_setting_is_named(monkeypatch):
 
 def test_offline_switch_ignores_the_provider_keys():
     from trade_performer.bootstrap import make_router
-    keys = dict(databento_api_key="x", twelve_data_api_key="x", alpaca_api_key="x", alpaca_secret_key="x", market_sample_dir="data/samples/market")
+    keys = dict(databento_api_key="x", twelve_data_api_key="x", alpaca_api_key="x", alpaca_secret_key="x", market_sample_dir=FIXTURES / "samples" / "market")
     router = make_router(Settings(_env_file=None, database_url="postgresql://u:p@h/d", market_data_offline=True, **keys), None, None)
     assert [s.provider for s in router.sources] == ["Offline sample"]
     with pytest.raises(DataUnavailable):
         router.latest("AAPL")
+
+
+def test_prices_come_from_alpaca_first_when_both_of_its_keys_are_there():
+    from trade_performer.bootstrap import make_router
+
+    def providers(**keys):
+        settings = Settings(_env_file=None, database_url="postgresql://u:p@h/d", market_sample_dir=FIXTURES / "samples" / "market", databento_api_key="x",
+                            twelve_data_api_key="x", **keys)
+        return list(dict.fromkeys(s.provider for s in make_router(settings, None, None).sources))
+    assert providers(alpaca_api_key="x", alpaca_secret_key="x") == ["Alpaca", "Databento", "Twelve Data", "Offline sample"]
+    assert providers(alpaca_api_key="x") == providers() == ["Databento", "Twelve Data", "Offline sample"]
+
+
+def test_the_folder_of_the_order_cost_model_can_be_changed(monkeypatch):
+    def folder():
+        return Settings(_env_file=None, database_url="postgresql://u:p@h/d").order_cost_path.as_posix()
+    monkeypatch.delenv("ORDER_COST_PATH", raising=False)
+    assert folder() == dotenv_values(ROOT / ".env.example")["ORDER_COST_PATH"] == "data/models/order_cost"
+    monkeypatch.setenv("ORDER_COST_PATH", "elsewhere/model")
+    assert folder() == "elsewhere/model"
 
 
 def test_secrets_are_hidden_when_settings_are_printed(monkeypatch):

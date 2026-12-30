@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overview</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;display=swap">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../components.css">
+</head>
+<body>
+<template id="page">
+<div class="phone tp" data-theme="{{ theme }}" data-frame="{{ frame }}">
+  <header class="phone-top">
+    <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+      <rect width="28" height="28" rx="7" fill="#fdf4f8"/>
+      <path d="M6 19.5l5-5.5 4 3.5 7-9" fill="none" stroke="#8a1c4c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="22" cy="8.5" r="2.9" fill="#7a3aa8"/>
+    </svg>
+    <div class="grow"><h1 class="phone-title">Overview</h1><p class="switch-note">Autumn 2026, demo data</p></div>
+    <button class="frame-btn touch" type="button" aria-label="Menu"><tp-icon name="menu" size="22"></tp-icon></button>
+  </header>
+  <main class="phone-sheet">
+    <section class="phone-part">
+      <p class="hero-label">Net P&amp;L</p>
+      <p class="hero-figure small-hero">+$1,290.76</p>
+      <p class="soft">402 closed trades, 3 Aug to 28 Dec 2026</p>
+      <div class="phone-chart">
+        <svg viewBox="0 0 358 196" style="display: block; width: 100%; height: auto" role="img" aria-label="Cumulative net P&amp;L of 402 closed trades. Highest point $5,530 on 16 Oct, end $1,291.">
+          <line x1="54" x2="350" y1="149.6" y2="149.6" stroke="var(--line)" stroke-width="1"/>
+          <text x="44" y="154.1" text-anchor="end" font-size="13" fill="var(--ink-3)">−$2,000</text>
+          <line x1="54" x2="350" y1="117.5" y2="117.5" stroke="var(--line-2)" stroke-width="1"/>
+          <text x="44" y="122.0" text-anchor="end" font-size="13" fill="var(--ink-3)">$0</text>
+          <line x1="54" x2="350" y1="85.4" y2="85.4" stroke="var(--line)" stroke-width="1"/>
+          <text x="44" y="89.9" text-anchor="end" font-size="13" fill="var(--ink-3)">$2,000</text>
+          <line x1="54" x2="350" y1="53.2" y2="53.2" stroke="var(--line)" stroke-width="1"/>
+          <text x="44" y="57.7" text-anchor="end" font-size="13" fill="var(--ink-3)">$4,000</text>
+          <text x="54.7" y="192" font-size="13" fill="var(--ink-3)">Aug</text>
+          <text x="114.4" y="192" font-size="13" fill="var(--ink-3)">Sep</text>
+          <line x1="114.4" x2="114.4" y1="170" y2="176" stroke="var(--line-2)" stroke-width="1"/>
+          <text x="173.3" y="192" font-size="13" fill="var(--ink-3)">Oct</text>
+          <line x1="173.3" x2="173.3" y1="170" y2="176" stroke="var(--line-2)" stroke-width="1"/>
+          <text x="234.4" y="192" font-size="13" fill="var(--ink-3)">Nov</text>
+          <line x1="234.4" x2="234.4" y1="170" y2="176" stroke="var(--line-2)" stroke-width="1"/>
+          <text x="294.0" y="192" font-size="13" fill="var(--ink-3)">Dec</text>
+          <line x1="294.0" x2="294.0" y1="170" y2="176" stroke="var(--line-2)" stroke-width="1"/>
+          <path d="M54.0 117.5L54.7 120.1L55.5 117.8L56.2 118.8L56.9 124.4L57.7 125.8L58.4 127.1L59.2 130.0L59.9 131.7L60.6 134.9L61.4 133.0L62.1 136.5L62.8 139.1L63.6 139.2L64.3 138.0L65.0 135.6L65.8 133.5L66.5 133.5L67.3 136.3L68.0 137.2L68.7 138.2L69.5 139.4L70.2 142.1L70.9 143.3L71.7 138.4L72.4 135.0L73.1 135.8L73.9 134.4L74.6 129.8L75.4 125.7L76.1 127.9L76.8 127.0L77.6 131.7L78.3 133.9L79.0 141.9L79.8 142.3L80.5 145.5L81.2 146.3L82.0 144.7L82.7 142.1L83.5 150.2L84.2 150.8L84.9 147.7L85.7 163.8L86.4 164.4L87.1 160.5L87.9 160.8L88.6 161.8L89.3 165.7L90.1 166.3L90.8 167.7L91.6 167.2L92.3 168.0L93.0 167.2L93.8 162.3L94.5 162.9L95.2 161.3L96.0 158.9L96.7 160.1L97.4 157.6L98.2 155.4L98.9 151.0L99.7 151.4L100.4 148.5L101.1 141.3L101.9 134.1L102.6 130.7L103.3 123.7L104.1 123.0L104.8 120.2L105.5 117.3L106.3 118.1L107.0 119.0L107.8 117.1L108.5 111.4L109.2 115.6L110.0 113.3L110.7 113.2L111.4 114.7L112.2 115.7L112.9 113.4L113.6 114.2L114.4 107.6L115.1 105.7L115.9 102.8L116.6 103.4L117.3 104.5L118.1 102.2L118.8 93.3L119.5 90.5L120.3 90.9L121.0 90.5L121.7 88.1L122.5 90.8L123.2 86.2L124.0 82.9L124.7 81.4L125.4 79.5L126.2 78.9L126.9 85.9L127.6 86.0L128.4 86.9L129.1 92.8L129.8 95.8L130.6 93.0L131.3 89.6L132.0 83.5L132.8 80.7L133.5 78.6L134.3 78.9L135.0 79.3L135.7 74.6L136.5 71.3L137.2 64.5L137.9 65.2L138.7 62.6L139.4 59.4L140.1 63.6L140.9 65.6L141.6 64.2L142.4 68.0L143.1 64.8L143.8 71.3L144.6 68.4L145.3 75.7L146.0 81.1L146.8 77.0L147.5 75.8L148.2 73.3L149.0 73.8L149.7 75.8L150.5 79.1L151.2 75.3L151.9 69.7L152.7 71.9L153.4 68.7L154.1 64.4L154.9 62.0L155.6 65.6L156.3 64.7L157.1 61.4L157.8 58.5L158.6 55.8L159.3 51.0L160.0 48.1L160.8 48.5L161.5 48.7L162.2 52.1L163.0 53.8L163.7 50.7L164.4 49.3L165.2 51.4L165.9 48.6L166.7 49.7L167.4 55.2L168.1 53.6L168.9 54.0L169.6 54.3L170.3 43.4L171.1 44.1L171.8 47.0L172.5 45.1L173.3 47.3L174.0 44.0L174.8 45.9L175.5 41.4L176.2 42.1L177.0 40.0L177.7 41.1L178.4 41.6L179.2 45.3L179.9 44.2L180.6 40.7L181.4 38.7L182.1 39.3L182.9 32.8L183.6 50.4L184.3 50.8L185.1 56.9L185.8 55.3L186.5 56.9L187.3 52.6L188.0 55.3L188.7 53.7L189.5 55.4L190.2 53.7L191.0 54.9L191.7 49.7L192.4 48.4L193.2 50.4L193.9 41.9L194.6 44.5L195.4 40.0L196.1 43.2L196.8 44.0L197.6 42.5L198.3 39.2L199.1 37.7L199.8 35.6L200.5 39.9L201.3 40.9L202.0 38.0L202.7 40.4L203.5 38.7L204.2 30.4L204.9 31.2L205.7 28.7L206.4 31.5L207.2 29.5L207.9 32.4L208.6 32.6L209.4 32.9L210.1 33.5L210.8 36.9L211.6 43.9L212.3 42.5L213.0 39.2L213.8 31.5L214.5 35.2L215.3 58.6L216.0 61.8L216.7 61.5L217.5 62.4L218.2 62.9L218.9 64.4L219.7 62.3L220.4 61.1L221.1 66.3L221.9 61.1L222.6 62.3L223.4 65.5L224.1 66.5L224.8 65.5L225.6 65.6L226.3 74.1L227.0 66.8L227.8 67.3L228.5 64.2L229.2 65.5L230.0 67.8L230.7 68.8L231.5 61.7L232.2 59.7L232.9 57.3L233.7 55.1L234.4 54.6L235.1 53.6L235.9 55.5L236.6 54.7L237.3 58.6L238.1 59.1L238.8 59.5L239.6 60.8L240.3 62.6L241.0 57.1L241.8 52.5L242.5 50.8L243.2 56.2L244.0 52.9L244.7 53.9L245.4 60.7L246.2 58.9L246.9 57.4L247.7 57.7L248.4 70.5L249.1 64.4L249.9 64.6L250.6 66.0L251.3 62.4L252.1 61.0L252.8 61.1L253.5 49.2L254.3 50.0L255.0 50.3L255.8 47.3L256.5 47.8L257.2 51.9L258.0 53.6L258.7 51.4L259.4 48.8L260.2 49.1L260.9 52.7L261.6 50.2L262.4 51.5L263.1 55.0L263.9 51.6L264.6 49.3L265.3 49.4L266.1 48.0L266.8 41.4L267.5 45.6L268.3 47.1L269.0 48.1L269.7 51.3L270.5 54.8L271.2 55.2L272.0 58.5L272.7 61.0L273.4 63.0L274.2 66.8L274.9 67.9L275.6 66.1L276.4 68.8L277.1 70.7L277.8 68.5L278.6 70.6L279.3 69.1L280.0 72.3L280.8 77.0L281.5 78.6L282.3 74.2L283.0 78.1L283.7 81.6L284.5 75.0L285.2 77.2L285.9 74.9L286.7 75.4L287.4 72.5L288.1 71.1L288.9 71.4L289.6 71.7L290.4 73.6L291.1 75.5L291.8 74.2L292.6 77.1L293.3 77.8L294.0 82.7L294.8 82.2L295.5 78.2L296.2 75.1L297.0 72.6L297.7 71.4L298.5 70.7L299.2 69.5L299.9 66.1L300.7 69.0L301.4 66.7L302.1 63.7L302.9 61.3L303.6 66.2L304.3 67.0L305.1 65.5L305.8 62.9L306.6 65.4L307.3 67.0L308.0 69.2L308.8 68.2L309.5 70.4L310.2 75.6L311.0 76.4L311.7 77.7L312.4 81.4L313.2 80.1L313.9 83.2L314.7 87.9L315.4 86.0L316.1 83.3L316.9 85.7L317.6 87.4L318.3 88.1L319.1 90.3L319.8 88.2L320.5 88.3L321.3 97.7L322.0 90.9L322.8 93.8L323.5 95.4L324.2 91.9L325.0 96.8L325.7 94.4L326.4 97.7L327.2 98.2L327.9 90.5L328.6 90.7L329.4 92.0L330.1 89.8L330.9 88.7L331.6 93.9L332.3 94.2L333.1 93.0L333.8 85.5L334.5 85.8L335.3 83.8L336.0 84.7L336.7 86.6L337.5 90.4L338.2 91.9L339.0 93.1L339.7 95.2L340.4 91.2L341.2 92.0L341.9 93.3L342.6 94.1L343.4 93.7L344.1 97.0L344.8 96.7L345.6 95.7L346.3 95.9L347.1 96.9L347.8 97.8L348.5 96.8L349.3 95.0L350.0 96.8L350.0 117.5L54.0 117.5Z" fill="var(--series)" fill-opacity=".1"/>
+          <path d="M54.0 117.5L54.7 120.1L55.5 117.8L56.2 118.8L56.9 124.4L57.7 125.8L58.4 127.1L59.2 130.0L59.9 131.7L60.6 134.9L61.4 133.0L62.1 136.5L62.8 139.1L63.6 139.2L64.3 138.0L65.0 135.6L65.8 133.5L66.5 133.5L67.3 136.3L68.0 137.2L68.7 138.2L69.5 139.4L70.2 142.1L70.9 143.3L71.7 138.4L72.4 135.0L73.1 135.8L73.9 134.4L74.6 129.8L75.4 125.7L76.1 127.9L76.8 127.0L77.6 131.7L78.3 133.9L79.0 141.9L79.8 142.3L80.5 145.5L81.2 146.3L82.0 144.7L82.7 142.1L83.5 150.2L84.2 150.8L84.9 147.7L85.7 163.8L86.4 164.4L87.1 160.5L87.9 160.8L88.6 161.8L89.3 165.7L90.1 166.3L90.8 167.7L91.6 167.2L92.3 168.0L93.0 167.2L93.8 162.3L94.5 162.9L95.2 161.3L96.0 158.9L96.7 160.1L97.4 157.6L98.2 155.4L98.9 151.0L99.7 151.4L100.4 148.5L101.1 141.3L101.9 134.1L102.6 130.7L103.3 123.7L104.1 123.0L104.8 120.2L105.5 117.3L106.3 118.1L107.0 119.0L107.8 117.1L108.5 111.4L109.2 115.6L110.0 113.3L110.7 113.2L111.4 114.7L112.2 115.7L112.9 113.4L113.6 114.2L114.4 107.6L115.1 105.7L115.9 102.8L116.6 103.4L117.3 104.5L118.1 102.2L118.8 93.3L119.5 90.5L120.3 90.9L121.0 90.5L121.7 88.1L122.5 90.8L123.2 86.2L124.0 82.9L124.7 81.4L125.4 79.5L126.2 78.9L126.9 85.9L127.6 86.0L128.4 86.9L129.1 92.8L129.8 95.8L130.6 93.0L131.3 89.6L132.0 83.5L132.8 80.7L133.5 78.6L134.3 78.9L135.0 79.3L135.7 74.6L136.5 71.3L137.2 64.5L137.9 65.2L138.7 62.6L139.4 59.4L140.1 63.6L140.9 65.6L141.6 64.2L142.4 68.0L143.1 64.8L143.8 71.3L144.6 68.4L145.3 75.7L146.0 81.1L146.8 77.0L147.5 75.8L148.2 73.3L149.0 73.8L149.7 75.8L150.5 79.1L151.2 75.3L151.9 69.7L152.7 71.9L153.4 68.7L154.1 64.4L154.9 62.0L155.6 65.6L156.3 64.7L157.1 61.4L157.8 58.5L158.6 55.8L159.3 51.0L160.0 48.1L160.8 48.5L161.5 48.7L162.2 52.1L163.0 53.8L163.7 50.7L164.4 49.3L165.2 51.4L165.9 48.6L166.7 49.7L167.4 55.2L168.1 53.6L168.9 54.0L169.6 54.3L170.3 43.4L171.1 44.1L171.8 47.0L172.5 45.1L173.3 47.3L174.0 44.0L174.8 45.9L175.5 41.4L176.2 42.1L177.0 40.0L177.7 41.1L178.4 41.6L179.2 45.3L179.9 44.2L180.6 40.7L181.4 38.7L182.1 39.3L182.9 32.8L183.6 50.4L184.3 50.8L185.1 56.9L185.8 55.3L186.5 56.9L187.3 52.6L188.0 55.3L188.7 53.7L189.5 55.4L190.2 53.7L191.0 54.9L191.7 49.7L192.4 48.4L193.2 50.4L193.9 41.9L194.6 44.5L195.4 40.0L196.1 43.2L196.8 44.0L197.6 42.5L198.3 39.2L199.1 37.7L199.8 35.6L200.5 39.9L201.3 40.9L202.0 38.0L202.7 40.4L203.5 38.7L204.2 30.4L204.9 31.2L205.7 28.7L206.4 31.5L207.2 29.5L207.9 32.4L208.6 32.6L209.4 32.9L210.1 33.5L210.8 36.9L211.6 43.9L212.3 42.5L213.0 39.2L213.8 31.5L214.5 35.2L215.3 58.6L216.0 61.8L216.7 61.5L217.5 62.4L218.2 62.9L218.9 64.4L219.7 62.3L220.4 61.1L221.1 66.3L221.9 61.1L222.6 62.3L223.4 65.5L224.1 66.5L224.8 65.5L225.6 65.6L226.3 74.1L227.0 66.8L227.8 67.3L228.5 64.2L229.2 65.5L230.0 67.8L230.7 68.8L231.5 61.7L232.2 59.7L232.9 57.3L233.7 55.1L234.4 54.6L235.1 53.6L235.9 55.5L236.6 54.7L237.3 58.6L238.1 59.1L238.8 59.5L239.6 60.8L240.3 62.6L241.0 57.1L241.8 52.5L242.5 50.8L243.2 56.2L244.0 52.9L244.7 53.9L245.4 60.7L246.2 58.9L246.9 57.4L247.7 57.7L248.4 70.5L249.1 64.4L249.9 64.6L250.6 66.0L251.3 62.4L252.1 61.0L252.8 61.1L253.5 49.2L254.3 50.0L255.0 50.3L255.8 47.3L256.5 47.8L257.2 51.9L258.0 53.6L258.7 51.4L259.4 48.8L260.2 49.1L260.9 52.7L261.6 50.2L262.4 51.5L263.1 55.0L263.9 51.6L264.6 49.3L265.3 49.4L266.1 48.0L266.8 41.4L267.5 45.6L268.3 47.1L269.0 48.1L269.7 51.3L270.5 54.8L271.2 55.2L272.0 58.5L272.7 61.0L273.4 63.0L274.2 66.8L274.9 67.9L275.6 66.1L276.4 68.8L277.1 70.7L277.8 68.5L278.6 70.6L279.3 69.1L280.0 72.3L280.8 77.0L281.5 78.6L282.3 74.2L283.0 78.1L283.7 81.6L284.5 75.0L285.2 77.2L285.9 74.9L286.7 75.4L287.4 72.5L288.1 71.1L288.9 71.4L289.6 71.7L290.4 73.6L291.1 75.5L291.8 74.2L292.6 77.1L293.3 77.8L294.0 82.7L294.8 82.2L295.5 78.2L296.2 75.1L297.0 72.6L297.7 71.4L298.5 70.7L299.2 69.5L299.9 66.1L300.7 69.0L301.4 66.7L302.1 63.7L302.9 61.3L303.6 66.2L304.3 67.0L305.1 65.5L305.8 62.9L306.6 65.4L307.3 67.0L308.0 69.2L308.8 68.2L309.5 70.4L310.2 75.6L311.0 76.4L311.7 77.7L312.4 81.4L313.2 80.1L313.9 83.2L314.7 87.9L315.4 86.0L316.1 83.3L316.9 85.7L317.6 87.4L318.3 88.1L319.1 90.3L319.8 88.2L320.5 88.3L321.3 97.7L322.0 90.9L322.8 93.8L323.5 95.4L324.2 91.9L325.0 96.8L325.7 94.4L326.4 97.7L327.2 98.2L327.9 90.5L328.6 90.7L329.4 92.0L330.1 89.8L330.9 88.7L331.6 93.9L332.3 94.2L333.1 93.0L333.8 85.5L334.5 85.8L335.3 83.8L336.0 84.7L336.7 86.6L337.5 90.4L338.2 91.9L339.0 93.1L339.7 95.2L340.4 91.2L341.2 92.0L341.9 93.3L342.6 94.1L343.4 93.7L344.1 97.0L344.8 96.7L345.6 95.7L346.3 95.9L347.1 96.9L347.8 97.8L348.5 96.8L349.3 95.0L350.0 96.8" fill="none" stroke="var(--series)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+          <circle cx="205.7" cy="28.7" r="4" fill="var(--ground)" stroke="var(--series)" stroke-width="2"/>
+          <text x="196.7" y="23.7" text-anchor="end" font-size="13" font-weight="600" fill="var(--ink)">$5,530 on 16 Oct</text>
+          <circle cx="350.0" cy="96.8" r="5.5" fill="var(--series)" stroke="var(--ground)" stroke-width="2"/>
+        </svg>
+      </div>
+    </section>
+    <section class="phone-figures">
+      <div><p class="figure-label">Win rate</p><p class="figure num">45.8%</p></div>
+      <div><p class="figure-label">Slippage</p><p class="figure num">1.8 bps</p></div>
+      <div><p class="figure-label">Efficiency</p><p class="figure num">60.8</p></div>
+    </section>
+    <section class="phone-part">
+      <div class="title-row tight"><h2>165 trades to review</h2><a class="touch-link" href="PhoneBlotter.html">Open</a></div>
+      <a class="rank touch-row" href="PhoneBlotter.html">
+        <tp-icon name="info" size="17" class="i-info"></tp-icon>
+        <span class="strong">Against the market trend</span>
+        <span class="num">102</span>
+        <span class="rank-bar"><span class="rank-fill" style="width: 100%"></span></span>
+      </a>
+      <a class="rank touch-row" href="PhoneBlotter.html">
+        <tp-icon name="flag" size="17" class="i-review"></tp-icon>
+        <span class="strong">Low risk/reward</span>
+        <span class="num">49</span>
+        <span class="rank-bar"><span class="rank-fill" style="width: 48%"></span></span>
+      </a>
+      <a class="rank touch-row" href="PhoneBlotter.html">
+        <tp-icon name="flag" size="17" class="i-review"></tp-icon>
+        <span class="strong">High slippage</span>
+        <span class="num">31</span>
+        <span class="rank-bar"><span class="rank-fill" style="width: 30%"></span></span>
+      </a>
+      <a class="rank touch-row" href="PhoneBlotter.html">
+        <tp-icon name="info" size="17" class="i-info"></tp-icon>
+        <span class="strong">Early exit</span>
+        <span class="num">31</span>
+        <span class="rank-bar"><span class="rank-fill" style="width: 30%"></span></span>
+      </a>
+      <a class="rank touch-row" href="PhoneBlotter.html">
+        <tp-icon name="flag" size="17" class="i-review"></tp-icon>
+        <span class="strong">Repeated counter-trend trades</span>
+        <span class="num">19</span>
+        <span class="rank-bar"><span class="rank-fill" style="width: 19%"></span></span>
+      </a>
+    </section>
+  </main>
+  <nav class="phone-nav" aria-label="Main menu">
+    <a class="phone-nav-item" href="PhoneOverview.html" aria-current="page"><tp-icon name="overview" size="22"></tp-icon><span>Overview</span></a>
+    <a class="phone-nav-item" href="PhoneBlotter.html"><tp-icon name="blotter" size="22"></tp-icon><span>Blotter</span></a>
+    <a class="phone-nav-item" href="Performance.html"><tp-icon name="performance" size="22"></tp-icon><span>Performance</span></a>
+    <a class="phone-nav-item" href="PhoneAssistant.html"><tp-icon name="assistant" size="22"></tp-icon><span>Assistant</span></a>
+  </nav>
+</div>
+</template>
+<script src="prototype.js"></script>
+<script>
+class Page extends Prototype {
+  state = { theme: '' };
+  renderVals() {
+    const s = this.state, p = this.props, set = (x) => () => this.setState(x);
+    const theme = s.theme || p.theme || 'light';
+    const v = { theme, frame: p.frame || 'burgundy', flipTheme: set({ theme: theme === 'dark' ? 'light' : 'dark' }) };
+    return v;
+  }
+}
+show(Page);
+</script>
+</body>
+</html>

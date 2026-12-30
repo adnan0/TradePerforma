@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Import FIX messages</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;display=swap">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../components.css">
+</head>
+<body>
+<template id="page">
+<div class="app tp" data-theme="{{ theme }}" data-frame="{{ frame }}">
+  <nav class="rail" aria-label="Main menu">
+    <a class="brand" href="Main.html">
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+        <rect width="28" height="28" rx="7" fill="#fdf4f8"/>
+        <path d="M6 19.5l5-5.5 4 3.5 7-9" fill="none" stroke="#8a1c4c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="22" cy="8.5" r="2.9" fill="#7a3aa8"/>
+      </svg>
+      <span>TRADE PERFORMER</span>
+    </a>
+    <div class="anchor">
+      <button class="switch" type="button" aria-label="Change the session" aria-expanded="{{ sessionMenu }}" onclick="{{ openSessions }}">
+        <span class="switch-text"><span class="switch-name">Autumn 2026</span><span class="switch-note">Session, 410 trades</span></span>
+        <tp-icon name="updown" size="18"></tp-icon>
+      </button>
+      <tp-if when="sessionMenu">
+        <div class="menu">
+          <p class="menu-label">Sessions</p>
+          <button class="menu-item" type="button" onclick="{{ closeAll }}">
+            <tp-icon name="check" size="17" class="i-info"></tp-icon>
+            <span class="grow strong">Autumn 2026</span>
+            <span class="hint">410 trades</span>
+          </button>
+          <button class="menu-item" type="button" onclick="{{ closeAll }}">
+            <span class="tab-stop"></span>
+            <span class="grow">Summer 2026</span>
+            <span class="hint">Simulated</span>
+          </button>
+          <div class="menu-line"></div>
+          <button class="menu-item" type="button" onclick="{{ askNew }}"><tp-icon name="plus" size="17" class="i-info"></tp-icon>New session</button>
+          <button class="menu-item danger" type="button" onclick="{{ askDelete }}"><tp-icon name="trash" size="17"></tp-icon>Delete this session</button>
+        </div>
+      </tp-if>
+    </div>
+    <div class="nav">
+      <a class="nav-item" href="Main.html"><tp-icon name="overview" size="19"></tp-icon><span>Overview</span></a>
+      <p class="nav-group">Trades</p>
+      <a class="nav-item" href="Blotter.html">
+        <tp-icon name="blotter" size="19"></tp-icon>
+        <span>Blotter</span>
+        <span class="nav-count">410</span>
+      </a>
+      <a class="nav-item" href="Import.html" aria-current="page"><tp-icon name="import" size="19"></tp-icon><span>Import</span></a>
+      <p class="nav-group">Insights</p>
+      <a class="nav-item" href="Performance.html"><tp-icon name="performance" size="19"></tp-icon><span>Performance</span></a>
+      <a class="nav-item" href="Assistant.html"><tp-icon name="assistant" size="19"></tp-icon><span>Assistant</span></a>
+      <a class="nav-item" href="Knowledge.html"><tp-icon name="knowledge" size="19"></tp-icon><span>Knowledge base</span></a>
+      <a class="nav-item" href="Events.html"><tp-icon name="events" size="19"></tp-icon><span>Historical events</span></a>
+    </div>
+    <div class="rail-foot">
+      <span class="avatar" aria-hidden="true">LU</span>
+      <span class="grow"><span class="strong">Local user</span><br><span class="switch-note">Administrator</span></span>
+      <button class="frame-btn" type="button" aria-label="Change between light and dark" onclick="{{ flipTheme }}">
+        <tp-icon name="theme" size="19"></tp-icon>
+      </button>
+    </div>
+  </nav>
+  <main class="sheet">
+    <header class="head">
+      <h1>Import</h1>
+      <span class="badge demo">Demo data, not real results</span>
+      <span class="grow"></span>
+      <a class="ask" href="Assistant.html">
+        <tp-icon name="assistant" size="18"></tp-icon>
+        <span>Ask about your trades</span>
+        <span class="key">Ctrl K</span>
+      </a>
+    </header>
+    <nav class="tabs" aria-label="Kind of import">
+      <a class="tab" href="Import.html">CSV or JSON file</a>
+      <a class="tab" href="ImportFix.html" aria-current="page">FIX messages</a>
+    </nav>
+    <div class="split">
+      <div class="split-main">
+        <section class="block file-row">
+          <span class="file-mark"><tp-icon name="file" size="22"></tp-icon></span>
+          <div class="file-text"><h2>demo_orders.fix</h2><p class="soft">442 messages in FIX 4.4 make 25 orders.</p></div>
+          <button class="btn" type="button">Choose another file</button>
+          <button class="btn" type="button">Paste messages</button>
+        </section>
+        <div class="title-row pad"><h2>Orders</h2><span class="hint">The last 12 of 25</span></div>
+        <div class="scroll">
+          <table class="t edge" aria-label="Orders of the log">
+            <thead>
+              <tr>
+                <th scope="col" style="width: 13%">Order</th>
+                <th scope="col" style="width: 12%">Symbol</th>
+                <th scope="col" style="width: 13%">Side</th>
+                <th scope="col" class="r" style="width: 13%">Ordered</th>
+                <th scope="col" class="r" style="width: 12%">Filled</th>
+                <th scope="col" class="r" style="width: 16%">Average price</th>
+                <th scope="col" class="r" style="width: 8%">Fills</th>
+                <th scope="col" style="width: 13%">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">BL7-2</th>
+                <td>NEE</td>
+                <td>Sell</td>
+                <td class="r">6,300</td>
+                <td class="r">6,300</td>
+                <td class="r">$87.3322</td>
+                <td class="r">21</td>
+                <td><span class="found"><tp-icon name="check" size="16" class="i-good"></tp-icon>Filled</span></td>
+              </tr>
+              <tr>
+                <th scope="row">BL8-1</th>
+                <td>WMT</td>
+                <td>Buy</td>
+                <td class="r">3,800</td>
+                <td class="r">3,800</td>
+                <td class="r">$125.6230</td>
+                <td class="r">30</td>
+                <td><span class="found"><tp-icon name="check" size="16" class="i-good"></tp-icon>Filled</span></td>
+              </tr>
+              <tr>
+                <th scope="row">BL8-2</th>
+                <td>WMT</td>
+                <td>Sell</td>
+                <td class="r">3,800</td>
+                <td class="r">3,800</td>
+                <td class="r">$125.8286</td>
+                <td class="r">16</td>
+                <td><span class="found"><tp-icon name="check" size="16" class="i-good"></tp-icon>Filled</span></td>
+              </tr>
+              <tr>
+                <th scope="row">BL9-1</th>
+                <td>AMD</td>
+                <td>Sell short</td>
+                <td class="r">800</td>
+                <td class="r">800</td>
+                <td class="r">$418.7749</td>
+                <td class="r">30</td>
+                <td><span class="found"><tp-icon name="check" size="16" class="i-good"></tp-icon>Filled</span></td>
+              </tr>
+              <tr>
+                <th scope="row">BL9-2</th>
+                <td>AMD</td>
+                <td>Buy</td>
+                <td class="r">800</td>
+                <td class="r">800</td>
+                <td class="r">$419.4741</td>
+                <td class="r">21</td>
+                <td><span class="found"><tp-icon name="check" size="16" class="i-good"></tp-icon>Filled</span></td>
+              </tr>
+              <tr>
+                <th scope="row">F1</th>
+                <td>AAPL</td>
+                <td>Buy</td>
+                <td class="r">200</td>
+                <td class="r">200</td>
+                <td class="r">$330.3396</td>
+                <td class="r">2</td>
+                <td><span class="found"><tp-icon name="check" size="16" class="i-good"></tp-icon>Filled</span></td>
+              </tr>
+              <tr>
+                <th scope="row">F2</th>
+                <td>AAPL</td>
+                <td>Sell</td>
+                <td class="r">200</td>
+                <td class="r">200</td>
+                <td class="r">$328.8238</td>
+                <td class="r">1</td>
+                <td><span class="found"><tp-icon name="check" size="16" class="i-good"></tp-icon>Filled</span></td>
+              </tr>
+              <tr>
+                <th scope="row">F3</th>
+                <td>AAPL</td>
+                <td>Sell short</td>
+                <td class="r">100</td>
+                <td class="r">100</td>
+                <td class="r">$330.4802</td>
+                <td class="r">1</td>
+                <td><span class="found"><tp-icon name="check" size="16" class="i-good"></tp-icon>Filled</span></td>
+              </tr>
+              <tr>
+                <th scope="row">F4</th>
+                <td>AAPL</td>
+                <td>Buy</td>
+                <td class="r">100</td>
+                <td class="r">100</td>
+                <td class="r">$328.9432</td>
+                <td class="r">1</td>
+                <td><span class="found"><tp-icon name="check" size="16" class="i-good"></tp-icon>Filled</span></td>
+              </tr>
+              <tr>
+                <th scope="row">F5</th>
+                <td>AAPL</td>
+                <td>Buy</td>
+                <td class="r">100,000</td>
+                <td class="r">0</td>
+                <td class="r"><br></td>
+                <td class="r"><br></td>
+                <td><span class="found"><tp-icon name="flag" size="16" class="i-review"></tp-icon>Rejected</span></td>
+              </tr>
+              <tr>
+                <th scope="row">F6</th>
+                <td>DIS</td>
+                <td>Buy</td>
+                <td class="r">300</td>
+                <td class="r">120</td>
+                <td class="r">$131.0232</td>
+                <td class="r">1</td>
+                <td><span class="found"><tp-icon name="info" size="16" class="i-info"></tp-icon>Cancelled</span></td>
+              </tr>
+              <tr>
+                <th scope="row">F7</th>
+                <td>DIS</td>
+                <td>Sell</td>
+                <td class="r">120</td>
+                <td class="r">120</td>
+                <td class="r">$130.7619</td>
+                <td class="r">1</td>
+                <td><span class="found"><tp-icon name="check" size="16" class="i-good"></tp-icon>Filled</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <aside class="panel" aria-label="Result of the check">
+        <section class="panel-part first-part">
+          <h2 class="part-title">Result of the check</h2>
+          <div class="counts">
+            <div class="count">
+              <p class="figure num">440</p>
+              <p class="found"><tp-icon name="check" size="16" class="i-good"></tp-icon>Valid messages</p>
+            </div>
+            <div class="count">
+              <p class="figure num">1</p>
+              <p class="found"><tp-icon name="flag" size="16" class="i-review"></tp-icon>Rejected</p>
+            </div>
+            <div class="count"><p class="figure num">1</p><p class="found"><tp-icon name="info" size="16" class="i-info"></tp-icon>Repeated</p></div>
+            <div class="count">
+              <p class="figure num">25</p>
+              <p class="found"><tp-icon name="blotter" size="16" class="i-info"></tp-icon>Orders</p>
+            </div>
+          </div>
+        </section>
+        <section class="panel-part">
+          <h3 class="part-title">Not used</h3>
+          <div class="finding">
+            <tp-icon name="flag" size="17" class="i-review"></tp-icon>
+            <p><span class="strong">1 message with a wrong checksum.</span> <span class="soft">It was changed or cut off on its way.</span></p>
+          </div>
+          <div class="finding">
+            <tp-icon name="info" size="17" class="i-info"></tp-icon>
+            <p><span class="strong">1 message that was sent twice.</span> <span class="soft">It counts once.</span></p>
+          </div>
+        </section>
+        <section class="panel-part options">
+          <label class="option">
+            <span class="tick">
+              <input class="tick-input" type="checkbox" checked="{{ tick_1 }}" onchange="{{ flip_tick_1 }}">
+              <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+            </span>
+            <span>Mark as demo data<br><span class="hint">Results are then labelled as demo data everywhere.</span></span>
+          </label>
+          <label class="option">
+            <span class="tick">
+              <input class="tick-input" type="checkbox" checked="{{ tick_2 }}" onchange="{{ flip_tick_2 }}">
+              <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+            </span>
+            <span>Import again if this log was imported before</span>
+          </label>
+        </section>
+        <div class="panel-foot">
+          <a class="btn primary full" href="Blotter.html">Import the log</a>
+          <p class="hint">The original messages are kept. You can open them later beside each trade.</p>
+        </div>
+      </aside>
+    </div>
+  </main>
+  <tp-if when="newSession">
+    <div class="veil"></div>
+    <section class="dialog small" role="dialog" aria-modal="true" aria-label="New session">
+      <h2>New session</h2>
+      <div class="dialog-form">
+        <label class="field">
+          <span class="field-label">Session name</span>
+          <span class="input">
+            <input class="bare" type="text" placeholder="Q1 execution review" value="{{ field_1 }}" onchange="{{ edit_field_1 }}">
+          </span>
+          <span class="hint">A session keeps one set of trades and its results together.</span>
+        </label>
+        <label class="option">
+          <span class="tick">
+            <input class="tick-input" type="checkbox" checked="{{ tick_3 }}" onchange="{{ flip_tick_3 }}">
+            <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+          </span>
+          <span>Simulated trading <span class="muted">Marks every result as simulated</span></span>
+        </label>
+        <div class="confirm-buttons">
+          <button class="btn primary" type="button" onclick="{{ closeAll }}">Create session</button>
+          <button class="btn" type="button" onclick="{{ closeAll }}">Cancel</button>
+        </div>
+      </div>
+    </section>
+  </tp-if>
+  <tp-if when="deleteSession">
+    <div class="veil"></div>
+    <section class="dialog small" role="dialog" aria-modal="true" aria-label="Delete the session">
+      <h2>Delete the session Autumn 2026?</h2>
+      <p class="soft">This removes its imports, results, and conversations. It cannot be undone. Your original files are not touched.</p>
+      <div class="confirm-buttons">
+        <button class="btn" type="button" onclick="{{ closeAll }}">Keep the session</button>
+        <button class="btn danger" type="button" onclick="{{ closeAll }}">Delete the session</button>
+      </div>
+    </section>
+  </tp-if>
+</div>
+</template>
+<script src="prototype.js"></script>
+<script>
+class Page extends Prototype {
+  state = { theme: '', menu: '', dialog: '' };
+  renderVals() {
+    const s = this.state, p = this.props, set = (x) => () => this.setState(x);
+    const theme = s.theme || p.theme || 'light';
+    const v = { theme, frame: p.frame || 'burgundy', flipTheme: set({ theme: theme === 'dark' ? 'light' : 'dark' }) };
+    Object.assign(v, {
+      sessionMenu: s.menu === 'session', openSessions: set({ menu: s.menu === 'session' ? '' : 'session' }),
+      runMenu: s.menu === 'run', openRuns: set({ menu: s.menu === 'run' ? '' : 'run' }),
+      newSession: s.dialog === 'new', askNew: set({ menu: '', dialog: 'new' }),
+      deleteSession: s.dialog === 'delete', askDelete: set({ menu: '', dialog: 'delete' }),
+      closeAll: set({ menu: '', dialog: '' })
+    });
+    const typed = {"field_1":""};
+    for (const key of Object.keys(typed)) {
+      v[key] = key in s ? s[key] : typed[key];
+      v['edit_' + key] = (e) => this.setState({ [key]: e.target.value });
+    }
+    const ticks = {"tick_1":true,"tick_2":false,"tick_3":false};
+    for (const key of Object.keys(ticks)) {
+      v[key] = key in s ? s[key] : ticks[key];
+      v['flip_' + key] = set({ [key]: !v[key] });
+    }
+    return v;
+  }
+}
+show(Page);
+</script>
+</body>
+</html>

@@ -1,0 +1,1306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blotter</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;display=swap">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../components.css">
+</head>
+<body>
+<template id="page">
+<div class="app tp" data-theme="{{ theme }}" data-frame="{{ frame }}">
+  <nav class="rail" aria-label="Main menu">
+    <a class="brand" href="Main.html">
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+        <rect width="28" height="28" rx="7" fill="#fdf4f8"/>
+        <path d="M6 19.5l5-5.5 4 3.5 7-9" fill="none" stroke="#8a1c4c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="22" cy="8.5" r="2.9" fill="#7a3aa8"/>
+      </svg>
+      <span>TRADE PERFORMER</span>
+    </a>
+    <div class="anchor">
+      <button class="switch" type="button" aria-label="Change the session" aria-expanded="{{ sessionMenu }}" onclick="{{ openSessions }}">
+        <span class="switch-text"><span class="switch-name">Autumn 2026</span><span class="switch-note">Session, 410 trades</span></span>
+        <tp-icon name="updown" size="18"></tp-icon>
+      </button>
+      <tp-if when="sessionMenu">
+        <div class="menu">
+          <p class="menu-label">Sessions</p>
+          <button class="menu-item" type="button" onclick="{{ closeAll }}">
+            <tp-icon name="check" size="17" class="i-info"></tp-icon>
+            <span class="grow strong">Autumn 2026</span>
+            <span class="hint">410 trades</span>
+          </button>
+          <button class="menu-item" type="button" onclick="{{ closeAll }}">
+            <span class="tab-stop"></span>
+            <span class="grow">Summer 2026</span>
+            <span class="hint">Simulated</span>
+          </button>
+          <div class="menu-line"></div>
+          <button class="menu-item" type="button" onclick="{{ askNew }}"><tp-icon name="plus" size="17" class="i-info"></tp-icon>New session</button>
+          <button class="menu-item danger" type="button" onclick="{{ askDelete }}"><tp-icon name="trash" size="17"></tp-icon>Delete this session</button>
+        </div>
+      </tp-if>
+    </div>
+    <div class="nav">
+      <a class="nav-item" href="Main.html"><tp-icon name="overview" size="19"></tp-icon><span>Overview</span></a>
+      <p class="nav-group">Trades</p>
+      <a class="nav-item" href="Blotter.html" aria-current="page">
+        <tp-icon name="blotter" size="19"></tp-icon>
+        <span>Blotter</span>
+        <span class="nav-count">410</span>
+      </a>
+      <a class="nav-item" href="Import.html"><tp-icon name="import" size="19"></tp-icon><span>Import</span></a>
+      <p class="nav-group">Insights</p>
+      <a class="nav-item" href="Performance.html"><tp-icon name="performance" size="19"></tp-icon><span>Performance</span></a>
+      <a class="nav-item" href="Assistant.html"><tp-icon name="assistant" size="19"></tp-icon><span>Assistant</span></a>
+      <a class="nav-item" href="Knowledge.html"><tp-icon name="knowledge" size="19"></tp-icon><span>Knowledge base</span></a>
+      <a class="nav-item" href="Events.html"><tp-icon name="events" size="19"></tp-icon><span>Historical events</span></a>
+    </div>
+    <div class="rail-foot">
+      <span class="avatar" aria-hidden="true">LU</span>
+      <span class="grow"><span class="strong">Local user</span><br><span class="switch-note">Administrator</span></span>
+      <button class="frame-btn" type="button" aria-label="Change between light and dark" onclick="{{ flipTheme }}">
+        <tp-icon name="theme" size="19"></tp-icon>
+      </button>
+    </div>
+  </nav>
+  <main class="sheet">
+    <header class="head">
+      <h1>Blotter</h1>
+      <span class="badge demo">Demo data, not real results</span>
+      <span class="grow"></span>
+      <div class="anchor">
+        <button class="btn pick" type="button" aria-expanded="{{ runMenu }}" onclick="{{ openRuns }}">
+          <span class="pick-label">Analysis</span>
+          <span class="num">30 Dec, 00:49</span>
+          <tp-icon name="down" size="16"></tp-icon>
+        </button>
+        <tp-if when="runMenu">
+          <div class="menu wide-menu">
+            <p class="menu-label">Analyses of this session</p>
+            <button class="menu-item" type="button" onclick="{{ closeAll }}">
+              <tp-icon name="check" size="17" class="i-info"></tp-icon>
+              <span class="grow num strong">30 Dec, 00:49</span>
+              <span class="hint">All trades</span>
+            </button>
+            <button class="menu-item" type="button" onclick="{{ closeAll }}">
+              <span class="tab-stop"></span>
+              <span class="grow num">29 Dec, 18:20</span>
+              <span class="hint">1 to 30 Nov 2026</span>
+            </button>
+            <button class="menu-item" type="button" onclick="{{ closeAll }}">
+              <span class="tab-stop"></span>
+              <span class="grow num">28 Dec, 21:05</span>
+              <span class="hint">2 trades</span>
+            </button>
+            <div class="menu-line"></div>
+            <a class="menu-item" href="NewAnalysis.html"><tp-icon name="plus" size="17" class="i-info"></tp-icon>New analysis</a>
+          </div>
+        </tp-if>
+      </div>
+      <a class="ask" href="Assistant.html">
+        <tp-icon name="assistant" size="18"></tp-icon>
+        <span>Ask about your trades</span>
+        <span class="key">Ctrl K</span>
+      </a>
+      <a class="btn primary" href="NewTrade.html"><tp-icon name="plus" size="17"></tp-icon>New trade</a>
+    </header>
+    <div class="toolbar">
+      <label class="search">
+        <tp-icon name="search" size="17"></tp-icon>
+        <input class="bare" type="search" placeholder="Symbol" aria-label="Symbol" value="{{ field_1 }}" onchange="{{ edit_field_1 }}">
+      </label>
+      <div class="seg" role="group" aria-label="Status">
+        <button class="seg-item" type="button" aria-pressed="{{ view_all }}" onclick="{{ pick_view_all }}">All <span class="num muted">410</span></button>
+        <button class="seg-item" type="button" aria-pressed="{{ view_review }}" onclick="{{ pick_view_review }}">To review <span class="num muted">165</span></button>
+        <button class="seg-item" type="button" aria-pressed="{{ view_open }}" onclick="{{ pick_view_open }}">Open <span class="num muted">8</span></button>
+      </div>
+      <button class="btn" type="button">Broker<tp-icon name="down" size="16"></tp-icon></button>
+      <button class="btn" type="button">Strategy<tp-icon name="down" size="16"></tp-icon></button>
+      <button class="btn" type="button">Execution<tp-icon name="down" size="16"></tp-icon></button>
+      <button class="btn" type="button">Source<tp-icon name="down" size="16"></tp-icon></button>
+      <span class="grow"></span>
+      <button class="btn quiet" type="button"><tp-icon name="columns" size="17"></tp-icon>Columns</button>
+    </div>
+    <tp-if when="view_all">
+      <tp-if when="anyChosen">
+        <div class="selection">
+          <span class="strong">{{ chosen }} selected</span>
+          <a class="btn row primary" href="Performance.html"><span>Analyse {{ chosen }}</span></a>
+          <button class="btn row quiet" type="button" onclick="{{ clearRows }}">Clear</button>
+        </div>
+      </tp-if>
+      <div class="scroll">
+        <table class="t edge" aria-label="Trades">
+          <thead>
+            <tr>
+              <th scope="col" style="width: 4%">
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ row_all }}" onchange="{{ flip_row_all }}" aria-label="Select all trades on this page">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </th>
+              <th scope="col" style="width: 9%">Symbol</th>
+              <th scope="col" class="r" style="width: 6.5%">Quantity</th>
+              <th scope="col" style="width: 9%">Opened</th>
+              <th scope="col" style="width: 9%">Closed</th>
+              <th scope="col" class="r" style="width: 7.5%">Entry</th>
+              <th scope="col" class="r" style="width: 7.5%">Exit</th>
+              <th scope="col" class="r" style="width: 8.5%">Net P&amp;L</th>
+              <th scope="col" style="width: 17%">Findings</th>
+              <th scope="col" style="width: 7%">Strategy</th>
+              <th scope="col" style="width: 9%">Broker</th>
+              <th scope="col" class="r" style="width: 6%"><br></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ row_0 }}" onchange="{{ flip_row_0 }}" aria-label="Select INTC, 28 Dec 14:35">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">INTC<span class="side-word">Short</span></th>
+              <td class="r">250</td>
+              <td>28 Dec 14:35</td>
+              <td>28 Dec 15:55</td>
+              <td class="r">$57.872</td>
+              <td class="r">$58.2971</td>
+              <td class="r"><span class="strong loss">−$108.72</span></td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon><span>High slippage</span></span></td>
+              <td>MR-2</td>
+              <td>DemoBroker A</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of INTC, 28 Dec 14:35">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ row_1 }}" onchange="{{ flip_row_1 }}" aria-label="Select JBLU, 28 Dec 11:57">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">JBLU<span class="side-word">Long</span></th>
+              <td class="r">2,500</td>
+              <td>28 Dec 11:57</td>
+              <td><span class="muted">Not closed</span></td>
+              <td class="r">$3.326</td>
+              <td class="r"><br></td>
+              <td class="r"><span class="badge">Open</span></td>
+              <td><span class="muted">None</span></td>
+              <td>SWING-4</td>
+              <td>DemoBroker A</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of JBLU, 28 Dec 11:57">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ row_2 }}" onchange="{{ flip_row_2 }}" aria-label="Select GS, 28 Dec 09:55">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">GS<span class="side-word">Long</span></th>
+              <td class="r">40</td>
+              <td>28 Dec 09:55</td>
+              <td>28 Dec 10:30</td>
+              <td class="r">$813.6273</td>
+              <td class="r">$816.4089</td>
+              <td class="r"><span class="strong gain">+$110.28</span></td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon><span>Against the market trend</span></span></td>
+              <td>ORB-1</td>
+              <td>DemoBroker A</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of GS, 28 Dec 09:55">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ row_3 }}" onchange="{{ flip_row_3 }}" aria-label="Select TSLA, 24 Dec 12:15">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">TSLA<span class="side-word">Short</span></th>
+              <td class="r">17</td>
+              <td>24 Dec 12:15</td>
+              <td>24 Dec 12:46</td>
+              <td class="r">$394.5832</td>
+              <td class="r">$393.4216</td>
+              <td class="r"><span class="strong gain">+$18.93</span></td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon><span>Against the market trend</span></span></td>
+              <td>DISC</td>
+              <td>DemoBroker A</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of TSLA, 24 Dec 12:15">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ row_4 }}" onchange="{{ flip_row_4 }}" aria-label="Select NVR, 24 Dec 11:40">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">NVR<span class="side-word">Short</span></th>
+              <td class="r">5</td>
+              <td>24 Dec 11:40</td>
+              <td>24 Dec 12:55</td>
+              <td class="r">$4,876.7813</td>
+              <td class="r">$4,863.7802</td>
+              <td class="r"><span class="strong gain">+$64.27</span></td>
+              <td><span class="muted">None</span></td>
+              <td>MR-2</td>
+              <td>DemoBroker C</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of NVR, 24 Dec 11:40">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ row_5 }}" onchange="{{ flip_row_5 }}" aria-label="Select PDD, 24 Dec 11:35">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">PDD<span class="side-word">Long</span></th>
+              <td class="r">150</td>
+              <td>24 Dec 11:35</td>
+              <td>24 Dec 12:55</td>
+              <td class="r">$90.217</td>
+              <td class="r">$90.1445</td>
+              <td class="r"><span class="strong loss">−$12.64</span></td>
+              <td><span class="muted">None</span></td>
+              <td>MR-2</td>
+              <td>DemoBroker A</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of PDD, 24 Dec 11:35">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ row_6 }}" onchange="{{ flip_row_6 }}" aria-label="Select ARM, 24 Dec 11:20">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">ARM<span class="side-word">Short</span></th>
+              <td class="r">50</td>
+              <td>24 Dec 11:20</td>
+              <td>24 Dec 12:55</td>
+              <td class="r">$185.3441</td>
+              <td class="r">$184.0846</td>
+              <td class="r"><span class="strong gain">+$61.94</span></td>
+              <td><span class="muted">None</span></td>
+              <td>DISC</td>
+              <td>DemoBroker B</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of ARM, 24 Dec 11:20">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ row_7 }}" onchange="{{ flip_row_7 }}" aria-label="Select UBER, 24 Dec 10:20">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">UBER<span class="side-word">Short</span></th>
+              <td class="r">200</td>
+              <td>24 Dec 10:20</td>
+              <td>24 Dec 12:55</td>
+              <td class="r">$61.3389</td>
+              <td class="r">$61.6096</td>
+              <td class="r"><span class="strong loss">−$56.24</span></td>
+              <td><span class="muted">None</span></td>
+              <td>TREND-3</td>
+              <td>DemoBroker B</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of UBER, 24 Dec 10:20">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ row_8 }}" onchange="{{ flip_row_8 }}" aria-label="Select MSFT, 24 Dec 10:15">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">MSFT<span class="side-word">Short</span></th>
+              <td class="r">35</td>
+              <td>24 Dec 10:15</td>
+              <td>24 Dec 12:55</td>
+              <td class="r">$463.8719</td>
+              <td class="r">$465.6626</td>
+              <td class="r"><span class="strong loss">−$64.31</span></td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon><span>High slippage</span></span></td>
+              <td>TREND-3</td>
+              <td>DemoBroker C</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of MSFT, 24 Dec 10:15">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ row_9 }}" onchange="{{ flip_row_9 }}" aria-label="Select UFPT, 24 Dec 09:40">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">UFPT<span class="side-word">Short</span></th>
+              <td class="r">50</td>
+              <td>24 Dec 09:40</td>
+              <td>24 Dec 10:10</td>
+              <td class="r">$317.3752</td>
+              <td class="r">$321.422</td>
+              <td class="r"><span class="strong loss">−$203.74</span></td>
+              <td>
+                <span class="found">
+                  <tp-icon name="flag" size="17" class="i-review"></tp-icon>
+                  <span>Low risk/reward</span>
+                  <span class="more">+1</span>
+                </span>
+              </td>
+              <td>ORB-1</td>
+              <td>DemoBroker B</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of UFPT, 24 Dec 09:40">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ row_10 }}" onchange="{{ flip_row_10 }}" aria-label="Select SFM, 23 Dec 15:15">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">SFM<span class="side-word">Long</span></th>
+              <td class="r">300</td>
+              <td>23 Dec 15:15</td>
+              <td>23 Dec 15:55</td>
+              <td class="r">$48.5263</td>
+              <td class="r">$48.6266</td>
+              <td class="r"><span class="strong gain">+$26.93</span></td>
+              <td>
+                <span class="found">
+                  <tp-icon name="info" size="17" class="i-info"></tp-icon>
+                  <span>Against the market trend</span>
+                  <span class="more">+1</span>
+                </span>
+              </td>
+              <td>MR-2</td>
+              <td>DemoBroker B</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of SFM, 23 Dec 15:15">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ row_11 }}" onchange="{{ flip_row_11 }}" aria-label="Select AMC, 23 Dec 10:35">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">AMC<span class="side-word">Long</span></th>
+              <td class="r">2,000</td>
+              <td>23 Dec 10:35</td>
+              <td>23 Dec 11:10</td>
+              <td class="r">$3.687</td>
+              <td class="r">$3.6542</td>
+              <td class="r"><span class="strong loss">−$80.30</span></td>
+              <td><span class="muted">None</span></td>
+              <td>ORB-1</td>
+              <td>DemoBroker A</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of AMC, 23 Dec 10:35">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ row_12 }}" onchange="{{ flip_row_12 }}" aria-label="Select WGS, 23 Dec 10:25">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">WGS<span class="side-word">Short</span></th>
+              <td class="r">120</td>
+              <td>23 Dec 10:25</td>
+              <td>23 Dec 14:15</td>
+              <td class="r">$52.9477</td>
+              <td class="r">$53.3717</td>
+              <td class="r"><span class="strong loss">−$52.42</span></td>
+              <td><span class="muted">None</span></td>
+              <td>TREND-3</td>
+              <td>DemoBroker A</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of WGS, 23 Dec 10:25">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ row_13 }}" onchange="{{ flip_row_13 }}" aria-label="Select UFPT, 22 Dec 12:55">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">UFPT<span class="side-word">Short</span></th>
+              <td class="r">40</td>
+              <td>22 Dec 12:55</td>
+              <td>22 Dec 14:20</td>
+              <td class="r">$329.7672</td>
+              <td class="r">$331.0252</td>
+              <td class="r"><span class="strong loss">−$51.30</span></td>
+              <td>
+                <span class="found">
+                  <tp-icon name="flag" size="17" class="i-review"></tp-icon>
+                  <span>Low risk/reward</span>
+                  <span class="more">+1</span>
+                </span>
+              </td>
+              <td>MR-2</td>
+              <td>DemoBroker A</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of UFPT, 22 Dec 12:55">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ row_14 }}" onchange="{{ flip_row_14 }}" aria-label="Select SFM, 22 Dec 11:37">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">SFM<span class="side-word">Long</span></th>
+              <td class="r">200</td>
+              <td>22 Dec 11:37</td>
+              <td><span class="muted">Not closed</span></td>
+              <td class="r">$48.7083</td>
+              <td class="r"><br></td>
+              <td class="r"><span class="badge">Open</span></td>
+              <td>
+                <span class="found">
+                  <tp-icon name="flag" size="17" class="i-review"></tp-icon>
+                  <span>High slippage</span>
+                  <span class="more">+1</span>
+                </span>
+              </td>
+              <td>DISC</td>
+              <td>DemoBroker B</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of SFM, 22 Dec 11:37">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ row_15 }}" onchange="{{ flip_row_15 }}" aria-label="Select AAPL, 22 Dec 10:20">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">AAPL<span class="side-word">Short</span></th>
+              <td class="r">100</td>
+              <td>22 Dec 10:20</td>
+              <td>22 Dec 12:25</td>
+              <td class="r">$343.7428</td>
+              <td class="r">$341.2108</td>
+              <td class="r"><span class="strong gain">+$251.44</span></td>
+              <td><span class="muted">None</span></td>
+              <td>TREND-3</td>
+              <td>DemoBroker A</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of AAPL, 22 Dec 10:20">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ row_16 }}" onchange="{{ flip_row_16 }}" aria-label="Select HOOD, 22 Dec 09:55">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">HOOD<span class="side-word">Short</span></th>
+              <td class="r">200</td>
+              <td>22 Dec 09:55</td>
+              <td>22 Dec 10:00</td>
+              <td class="r">$73.3924</td>
+              <td class="r">$74.0367</td>
+              <td class="r"><span class="strong loss">−$130.96</span></td>
+              <td><span class="muted">None</span></td>
+              <td>ORB-1</td>
+              <td>DemoBroker C</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of HOOD, 22 Dec 09:55">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ row_17 }}" onchange="{{ flip_row_17 }}" aria-label="Select NEM, 21 Dec 14:45">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">NEM<span class="side-word">Long</span></th>
+              <td class="r">80</td>
+              <td>21 Dec 14:45</td>
+              <td><span class="muted">Not closed</span></td>
+              <td class="r">$106.6308</td>
+              <td class="r"><br></td>
+              <td class="r"><span class="badge">Open</span></td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon><span>Against the market trend</span></span></td>
+              <td>SWING-4</td>
+              <td>DemoBroker B</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of NEM, 21 Dec 14:45">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ row_18 }}" onchange="{{ flip_row_18 }}" aria-label="Select ANT, 21 Dec 14:22">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">ANT<span class="side-word">Short</span></th>
+              <td class="r">25</td>
+              <td>21 Dec 14:22</td>
+              <td>21 Dec 15:55</td>
+              <td class="r">$144.8758</td>
+              <td class="r">$147.8483</td>
+              <td class="r"><span class="strong loss">−$75.19</span></td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon><span>High slippage</span></span></td>
+              <td>DISC</td>
+              <td>DemoBroker A</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of ANT, 21 Dec 14:22">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ row_19 }}" onchange="{{ flip_row_19 }}" aria-label="Select XOM, 21 Dec 10:00">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">XOM<span class="side-word">Short</span></th>
+              <td class="r">200</td>
+              <td>21 Dec 10:00</td>
+              <td>21 Dec 14:40</td>
+              <td class="r">$154.9706</td>
+              <td class="r">$156.15</td>
+              <td class="r"><span class="strong loss">−$237.98</span></td>
+              <td><span class="muted">None</span></td>
+              <td>TREND-3</td>
+              <td>DemoBroker C</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of XOM, 21 Dec 10:00">Analysis</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <span>1 to 20 of 410 trades</span>
+        <span class="grow"></span>
+        <button class="btn row" type="button">Previous</button>
+        <button class="btn row" type="button">Next</button>
+      </div>
+    </tp-if>
+    <tp-if when="view_review">
+      <div class="scroll">
+        <table class="t edge" aria-label="Trades to review">
+          <thead>
+            <tr>
+              <th scope="col" style="width: 4%">
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ tick_1 }}" onchange="{{ flip_tick_1 }}" aria-label="Select all trades on this page">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </th>
+              <th scope="col" style="width: 9%">Symbol</th>
+              <th scope="col" class="r" style="width: 6.5%">Quantity</th>
+              <th scope="col" style="width: 9%">Opened</th>
+              <th scope="col" style="width: 9%">Closed</th>
+              <th scope="col" class="r" style="width: 7.5%">Entry</th>
+              <th scope="col" class="r" style="width: 7.5%">Exit</th>
+              <th scope="col" class="r" style="width: 8.5%">Net P&amp;L</th>
+              <th scope="col" style="width: 17%">Findings</th>
+              <th scope="col" style="width: 7%">Strategy</th>
+              <th scope="col" style="width: 9%">Broker</th>
+              <th scope="col" class="r" style="width: 6%"><br></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ tick_2 }}" onchange="{{ flip_tick_2 }}" aria-label="Select INTC, 28 Dec 14:35">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">INTC<span class="side-word">Short</span></th>
+              <td class="r">250</td>
+              <td>28 Dec 14:35</td>
+              <td>28 Dec 15:55</td>
+              <td class="r">$57.872</td>
+              <td class="r">$58.2971</td>
+              <td class="r"><span class="strong loss">−$108.72</span></td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon><span>High slippage</span></span></td>
+              <td>MR-2</td>
+              <td>DemoBroker A</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of INTC, 28 Dec 14:35">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ tick_3 }}" onchange="{{ flip_tick_3 }}" aria-label="Select GS, 28 Dec 09:55">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">GS<span class="side-word">Long</span></th>
+              <td class="r">40</td>
+              <td>28 Dec 09:55</td>
+              <td>28 Dec 10:30</td>
+              <td class="r">$813.6273</td>
+              <td class="r">$816.4089</td>
+              <td class="r"><span class="strong gain">+$110.28</span></td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon><span>Against the market trend</span></span></td>
+              <td>ORB-1</td>
+              <td>DemoBroker A</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of GS, 28 Dec 09:55">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ tick_4 }}" onchange="{{ flip_tick_4 }}" aria-label="Select TSLA, 24 Dec 12:15">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">TSLA<span class="side-word">Short</span></th>
+              <td class="r">17</td>
+              <td>24 Dec 12:15</td>
+              <td>24 Dec 12:46</td>
+              <td class="r">$394.5832</td>
+              <td class="r">$393.4216</td>
+              <td class="r"><span class="strong gain">+$18.93</span></td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon><span>Against the market trend</span></span></td>
+              <td>DISC</td>
+              <td>DemoBroker A</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of TSLA, 24 Dec 12:15">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ tick_5 }}" onchange="{{ flip_tick_5 }}" aria-label="Select MSFT, 24 Dec 10:15">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">MSFT<span class="side-word">Short</span></th>
+              <td class="r">35</td>
+              <td>24 Dec 10:15</td>
+              <td>24 Dec 12:55</td>
+              <td class="r">$463.8719</td>
+              <td class="r">$465.6626</td>
+              <td class="r"><span class="strong loss">−$64.31</span></td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon><span>High slippage</span></span></td>
+              <td>TREND-3</td>
+              <td>DemoBroker C</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of MSFT, 24 Dec 10:15">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ tick_6 }}" onchange="{{ flip_tick_6 }}" aria-label="Select UFPT, 24 Dec 09:40">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">UFPT<span class="side-word">Short</span></th>
+              <td class="r">50</td>
+              <td>24 Dec 09:40</td>
+              <td>24 Dec 10:10</td>
+              <td class="r">$317.3752</td>
+              <td class="r">$321.422</td>
+              <td class="r"><span class="strong loss">−$203.74</span></td>
+              <td>
+                <span class="found">
+                  <tp-icon name="flag" size="17" class="i-review"></tp-icon>
+                  <span>Low risk/reward</span>
+                  <span class="more">+1</span>
+                </span>
+              </td>
+              <td>ORB-1</td>
+              <td>DemoBroker B</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of UFPT, 24 Dec 09:40">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ tick_7 }}" onchange="{{ flip_tick_7 }}" aria-label="Select SFM, 23 Dec 15:15">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">SFM<span class="side-word">Long</span></th>
+              <td class="r">300</td>
+              <td>23 Dec 15:15</td>
+              <td>23 Dec 15:55</td>
+              <td class="r">$48.5263</td>
+              <td class="r">$48.6266</td>
+              <td class="r"><span class="strong gain">+$26.93</span></td>
+              <td>
+                <span class="found">
+                  <tp-icon name="info" size="17" class="i-info"></tp-icon>
+                  <span>Against the market trend</span>
+                  <span class="more">+1</span>
+                </span>
+              </td>
+              <td>MR-2</td>
+              <td>DemoBroker B</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of SFM, 23 Dec 15:15">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ tick_8 }}" onchange="{{ flip_tick_8 }}" aria-label="Select UFPT, 22 Dec 12:55">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">UFPT<span class="side-word">Short</span></th>
+              <td class="r">40</td>
+              <td>22 Dec 12:55</td>
+              <td>22 Dec 14:20</td>
+              <td class="r">$329.7672</td>
+              <td class="r">$331.0252</td>
+              <td class="r"><span class="strong loss">−$51.30</span></td>
+              <td>
+                <span class="found">
+                  <tp-icon name="flag" size="17" class="i-review"></tp-icon>
+                  <span>Low risk/reward</span>
+                  <span class="more">+1</span>
+                </span>
+              </td>
+              <td>MR-2</td>
+              <td>DemoBroker A</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of UFPT, 22 Dec 12:55">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ tick_9 }}" onchange="{{ flip_tick_9 }}" aria-label="Select SFM, 22 Dec 11:37">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">SFM<span class="side-word">Long</span></th>
+              <td class="r">200</td>
+              <td>22 Dec 11:37</td>
+              <td><span class="muted">Not closed</span></td>
+              <td class="r">$48.7083</td>
+              <td class="r"><br></td>
+              <td class="r"><span class="badge">Open</span></td>
+              <td>
+                <span class="found">
+                  <tp-icon name="flag" size="17" class="i-review"></tp-icon>
+                  <span>High slippage</span>
+                  <span class="more">+1</span>
+                </span>
+              </td>
+              <td>DISC</td>
+              <td>DemoBroker B</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of SFM, 22 Dec 11:37">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ tick_10 }}" onchange="{{ flip_tick_10 }}" aria-label="Select NEM, 21 Dec 14:45">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">NEM<span class="side-word">Long</span></th>
+              <td class="r">80</td>
+              <td>21 Dec 14:45</td>
+              <td><span class="muted">Not closed</span></td>
+              <td class="r">$106.6308</td>
+              <td class="r"><br></td>
+              <td class="r"><span class="badge">Open</span></td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon><span>Against the market trend</span></span></td>
+              <td>SWING-4</td>
+              <td>DemoBroker B</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of NEM, 21 Dec 14:45">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ tick_11 }}" onchange="{{ flip_tick_11 }}" aria-label="Select ANT, 21 Dec 14:22">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">ANT<span class="side-word">Short</span></th>
+              <td class="r">25</td>
+              <td>21 Dec 14:22</td>
+              <td>21 Dec 15:55</td>
+              <td class="r">$144.8758</td>
+              <td class="r">$147.8483</td>
+              <td class="r"><span class="strong loss">−$75.19</span></td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon><span>High slippage</span></span></td>
+              <td>DISC</td>
+              <td>DemoBroker A</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of ANT, 21 Dec 14:22">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ tick_12 }}" onchange="{{ flip_tick_12 }}" aria-label="Select NEM, 17 Dec 10:25">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">NEM<span class="side-word">Short</span></th>
+              <td class="r">300</td>
+              <td>17 Dec 10:25</td>
+              <td>17 Dec 12:35</td>
+              <td class="r">$103.2015</td>
+              <td class="r">$104.2752</td>
+              <td class="r"><span class="strong loss">−$324.91</span></td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon><span>High slippage</span></span></td>
+              <td>TREND-3</td>
+              <td>DemoBroker B</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of NEM, 17 Dec 10:25">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ tick_13 }}" onchange="{{ flip_tick_13 }}" aria-label="Select WGS, 17 Dec 10:15">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">WGS<span class="side-word">Short</span></th>
+              <td class="r">250</td>
+              <td>17 Dec 10:15</td>
+              <td>17 Dec 10:40</td>
+              <td class="r">$53.0606</td>
+              <td class="r">$52.483</td>
+              <td class="r"><span class="strong gain">+$140.90</span></td>
+              <td>
+                <span class="found">
+                  <tp-icon name="flag" size="17" class="i-review"></tp-icon>
+                  <span>High slippage</span>
+                  <span class="more">+2</span>
+                </span>
+              </td>
+              <td>ORB-1</td>
+              <td>DemoBroker B</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of WGS, 17 Dec 10:15">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ tick_14 }}" onchange="{{ flip_tick_14 }}" aria-label="Select MSFT, 17 Dec 10:10">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">MSFT<span class="side-word">Long</span></th>
+              <td class="r">25</td>
+              <td>17 Dec 10:10</td>
+              <td>17 Dec 11:05</td>
+              <td class="r">$435.7528</td>
+              <td class="r">$438.5738</td>
+              <td class="r"><span class="strong gain">+$69.32</span></td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon><span>Against the market trend</span></span></td>
+              <td>DISC</td>
+              <td>DemoBroker A</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of MSFT, 17 Dec 10:10">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ tick_15 }}" onchange="{{ flip_tick_15 }}" aria-label="Select ANT, 14 Dec 15:20">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">ANT<span class="side-word">Long</span></th>
+              <td class="r">32</td>
+              <td>14 Dec 15:20</td>
+              <td>14 Dec 15:55</td>
+              <td class="r">$127.3137</td>
+              <td class="r">$124.1876</td>
+              <td class="r"><span class="strong loss">−$102.00</span></td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon><span>High slippage</span></span></td>
+              <td>MR-2</td>
+              <td>DemoBroker C</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of ANT, 14 Dec 15:20">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ tick_16 }}" onchange="{{ flip_tick_16 }}" aria-label="Select VST, 14 Dec 12:10">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">VST<span class="side-word">Long</span></th>
+              <td class="r">70</td>
+              <td>14 Dec 12:10</td>
+              <td><span class="muted">Not closed</span></td>
+              <td class="r">$127.8768</td>
+              <td class="r"><br></td>
+              <td class="r"><span class="badge">Open</span></td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon><span>Against the market trend</span></span></td>
+              <td>DISC</td>
+              <td>DemoBroker A</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of VST, 14 Dec 12:10">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ tick_17 }}" onchange="{{ flip_tick_17 }}" aria-label="Select UNH, 11 Dec 15:15">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">UNH<span class="side-word">Long</span></th>
+              <td class="r">10</td>
+              <td>11 Dec 15:15</td>
+              <td>16 Dec 15:10</td>
+              <td class="r">$341.0362</td>
+              <td class="r">$339.6896</td>
+              <td class="r"><span class="strong loss">−$14.23</span></td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon><span>Against the market trend</span></span></td>
+              <td>SWING-4</td>
+              <td>DemoBroker B</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of UNH, 11 Dec 15:15">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ tick_18 }}" onchange="{{ flip_tick_18 }}" aria-label="Select JPM, 11 Dec 09:58">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">JPM<span class="side-word">Long</span></th>
+              <td class="r">70</td>
+              <td>11 Dec 09:58</td>
+              <td>11 Dec 10:10</td>
+              <td class="r">$302.79</td>
+              <td class="r">$304.7118</td>
+              <td class="r"><span class="strong gain">+$132.98</span></td>
+              <td>
+                <span class="found">
+                  <tp-icon name="info" size="17" class="i-info"></tp-icon>
+                  <span>Against the market trend</span>
+                  <span class="more">+1</span>
+                </span>
+              </td>
+              <td>DISC</td>
+              <td>DemoBroker A</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of JPM, 11 Dec 09:58">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ tick_19 }}" onchange="{{ flip_tick_19 }}" aria-label="Select NVDA, 11 Dec 09:35">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">NVDA<span class="side-word">Long</span></th>
+              <td class="r">90</td>
+              <td>11 Dec 09:35</td>
+              <td>11 Dec 10:00</td>
+              <td class="r">$125.7637</td>
+              <td class="r">$124.2843</td>
+              <td class="r"><span class="strong loss">−$134.47</span></td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon><span>Against the market trend</span></span></td>
+              <td>ORB-1</td>
+              <td>DemoBroker C</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of NVDA, 11 Dec 09:35">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ tick_20 }}" onchange="{{ flip_tick_20 }}" aria-label="Select V, 10 Dec 09:40">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">V<span class="side-word">Long</span></th>
+              <td class="r">70</td>
+              <td>10 Dec 09:40</td>
+              <td>10 Dec 09:45</td>
+              <td class="r">$436.6883</td>
+              <td class="r">$434.5914</td>
+              <td class="r"><span class="strong loss">−$148.32</span></td>
+              <td>
+                <span class="found">
+                  <tp-icon name="flag" size="17" class="i-review"></tp-icon>
+                  <span>High slippage</span>
+                  <span class="more">+1</span>
+                </span>
+              </td>
+              <td>ORB-1</td>
+              <td>DemoBroker B</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of V, 10 Dec 09:40">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ tick_21 }}" onchange="{{ flip_tick_21 }}" aria-label="Select CAT, 9 Dec 15:20">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">CAT<span class="side-word">Short</span></th>
+              <td class="r">6</td>
+              <td>9 Dec 15:20</td>
+              <td>18 Dec 15:47</td>
+              <td class="r">$563.3306</td>
+              <td class="r">$572.9327</td>
+              <td class="r"><span class="strong loss">−$58.35</span></td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon><span>High slippage</span></span></td>
+              <td>SWING-4</td>
+              <td>DemoBroker A</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of CAT, 9 Dec 15:20">Analysis</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <span>1 to 20 of 165 trades</span>
+        <span class="grow"></span>
+        <button class="btn row" type="button">Previous</button>
+        <button class="btn row" type="button">Next</button>
+      </div>
+    </tp-if>
+    <tp-if when="view_open">
+      <div class="scroll">
+        <table class="t edge" aria-label="Open trades">
+          <thead>
+            <tr>
+              <th scope="col" style="width: 4%">
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ tick_22 }}" onchange="{{ flip_tick_22 }}" aria-label="Select all trades on this page">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </th>
+              <th scope="col" style="width: 9%">Symbol</th>
+              <th scope="col" class="r" style="width: 6.5%">Quantity</th>
+              <th scope="col" style="width: 9%">Opened</th>
+              <th scope="col" style="width: 9%">Closed</th>
+              <th scope="col" class="r" style="width: 7.5%">Entry</th>
+              <th scope="col" class="r" style="width: 7.5%">Exit</th>
+              <th scope="col" class="r" style="width: 8.5%">Net P&amp;L</th>
+              <th scope="col" style="width: 17%">Findings</th>
+              <th scope="col" style="width: 7%">Strategy</th>
+              <th scope="col" style="width: 9%">Broker</th>
+              <th scope="col" class="r" style="width: 6%"><br></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ tick_23 }}" onchange="{{ flip_tick_23 }}" aria-label="Select JBLU, 28 Dec 11:57">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">JBLU<span class="side-word">Long</span></th>
+              <td class="r">2,500</td>
+              <td>28 Dec 11:57</td>
+              <td><span class="muted">Not closed</span></td>
+              <td class="r">$3.326</td>
+              <td class="r"><br></td>
+              <td class="r"><span class="badge">Open</span></td>
+              <td><span class="muted">None</span></td>
+              <td>SWING-4</td>
+              <td>DemoBroker A</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of JBLU, 28 Dec 11:57">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ tick_24 }}" onchange="{{ flip_tick_24 }}" aria-label="Select SFM, 22 Dec 11:37">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">SFM<span class="side-word">Long</span></th>
+              <td class="r">200</td>
+              <td>22 Dec 11:37</td>
+              <td><span class="muted">Not closed</span></td>
+              <td class="r">$48.7083</td>
+              <td class="r"><br></td>
+              <td class="r"><span class="badge">Open</span></td>
+              <td>
+                <span class="found">
+                  <tp-icon name="flag" size="17" class="i-review"></tp-icon>
+                  <span>High slippage</span>
+                  <span class="more">+1</span>
+                </span>
+              </td>
+              <td>DISC</td>
+              <td>DemoBroker B</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of SFM, 22 Dec 11:37">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ tick_25 }}" onchange="{{ flip_tick_25 }}" aria-label="Select NEM, 21 Dec 14:45">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">NEM<span class="side-word">Long</span></th>
+              <td class="r">80</td>
+              <td>21 Dec 14:45</td>
+              <td><span class="muted">Not closed</span></td>
+              <td class="r">$106.6308</td>
+              <td class="r"><br></td>
+              <td class="r"><span class="badge">Open</span></td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon><span>Against the market trend</span></span></td>
+              <td>SWING-4</td>
+              <td>DemoBroker B</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of NEM, 21 Dec 14:45">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ tick_26 }}" onchange="{{ flip_tick_26 }}" aria-label="Select BRK.B, 18 Dec 15:10">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">BRK.B<span class="side-word">Long</span></th>
+              <td class="r">15</td>
+              <td>18 Dec 15:10</td>
+              <td><span class="muted">Not closed</span></td>
+              <td class="r">$574.7761</td>
+              <td class="r"><br></td>
+              <td class="r"><span class="badge">Open</span></td>
+              <td><span class="muted">None</span></td>
+              <td>DISC</td>
+              <td>DemoBroker A</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of BRK.B, 18 Dec 15:10">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ tick_27 }}" onchange="{{ flip_tick_27 }}" aria-label="Select SHAK, 17 Dec 10:52">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">SHAK<span class="side-word">Long</span></th>
+              <td class="r">130</td>
+              <td>17 Dec 10:52</td>
+              <td><span class="muted">Not closed</span></td>
+              <td class="r">$67.101</td>
+              <td class="r"><br></td>
+              <td class="r"><span class="badge">Open</span></td>
+              <td><span class="muted">None</span></td>
+              <td>SWING-4</td>
+              <td>DemoBroker A</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of SHAK, 17 Dec 10:52">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ tick_28 }}" onchange="{{ flip_tick_28 }}" aria-label="Select KO, 15 Dec 14:07">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">KO<span class="side-word">Short</span></th>
+              <td class="r">100</td>
+              <td>15 Dec 14:07</td>
+              <td><span class="muted">Not closed</span></td>
+              <td class="r">$93.5008</td>
+              <td class="r"><br></td>
+              <td class="r"><span class="badge">Open</span></td>
+              <td><span class="muted">None</span></td>
+              <td>SWING-4</td>
+              <td>DemoBroker B</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of KO, 15 Dec 14:07">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ tick_29 }}" onchange="{{ flip_tick_29 }}" aria-label="Select VST, 14 Dec 12:10">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">VST<span class="side-word">Long</span></th>
+              <td class="r">70</td>
+              <td>14 Dec 12:10</td>
+              <td><span class="muted">Not closed</span></td>
+              <td class="r">$127.8768</td>
+              <td class="r"><br></td>
+              <td class="r"><span class="badge">Open</span></td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon><span>Against the market trend</span></span></td>
+              <td>DISC</td>
+              <td>DemoBroker A</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of VST, 14 Dec 12:10">Analysis</a></td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tick">
+                  <input class="tick-input" type="checkbox" checked="{{ tick_30 }}" onchange="{{ flip_tick_30 }}" aria-label="Select MSFT, 9 Dec 12:46">
+                  <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+                </span>
+              </td>
+              <th scope="row">MSFT<span class="side-word">Long</span></th>
+              <td class="r">20</td>
+              <td>9 Dec 12:46</td>
+              <td><span class="muted">Not closed</span></td>
+              <td class="r">$458.1858</td>
+              <td class="r"><br></td>
+              <td class="r"><span class="badge">Open</span></td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon><span>Against the market trend</span></span></td>
+              <td>SWING-4</td>
+              <td>DemoBroker C</td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of MSFT, 9 Dec 12:46">Analysis</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <span>1 to 8 of 8 trades</span>
+        <span class="grow"></span>
+        <button class="btn row" type="button">Previous</button>
+        <button class="btn row" type="button">Next</button>
+      </div>
+    </tp-if>
+  </main>
+  <tp-if when="newSession">
+    <div class="veil"></div>
+    <section class="dialog small" role="dialog" aria-modal="true" aria-label="New session">
+      <h2>New session</h2>
+      <div class="dialog-form">
+        <label class="field">
+          <span class="field-label">Session name</span>
+          <span class="input">
+            <input class="bare" type="text" placeholder="Q1 execution review" value="{{ field_2 }}" onchange="{{ edit_field_2 }}">
+          </span>
+          <span class="hint">A session keeps one set of trades and its results together.</span>
+        </label>
+        <label class="option">
+          <span class="tick">
+            <input class="tick-input" type="checkbox" checked="{{ tick_31 }}" onchange="{{ flip_tick_31 }}">
+            <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+          </span>
+          <span>Simulated trading <span class="muted">Marks every result as simulated</span></span>
+        </label>
+        <div class="confirm-buttons">
+          <button class="btn primary" type="button" onclick="{{ closeAll }}">Create session</button>
+          <button class="btn" type="button" onclick="{{ closeAll }}">Cancel</button>
+        </div>
+      </div>
+    </section>
+  </tp-if>
+  <tp-if when="deleteSession">
+    <div class="veil"></div>
+    <section class="dialog small" role="dialog" aria-modal="true" aria-label="Delete the session">
+      <h2>Delete the session Autumn 2026?</h2>
+      <p class="soft">This removes its imports, results, and conversations. It cannot be undone. Your original files are not touched.</p>
+      <div class="confirm-buttons">
+        <button class="btn" type="button" onclick="{{ closeAll }}">Keep the session</button>
+        <button class="btn danger" type="button" onclick="{{ closeAll }}">Delete the session</button>
+      </div>
+    </section>
+  </tp-if>
+</div>
+</template>
+<script src="prototype.js"></script>
+<script>
+class Page extends Prototype {
+  state = { theme: '', menu: '', dialog: '', view: 'all' };
+  renderVals() {
+    const s = this.state, p = this.props, set = (x) => () => this.setState(x);
+    const theme = s.theme || p.theme || 'light';
+    const v = { theme, frame: p.frame || 'burgundy', flipTheme: set({ theme: theme === 'dark' ? 'light' : 'dark' }) };
+    Object.assign(v, {
+      sessionMenu: s.menu === 'session', openSessions: set({ menu: s.menu === 'session' ? '' : 'session' }),
+      runMenu: s.menu === 'run', openRuns: set({ menu: s.menu === 'run' ? '' : 'run' }),
+      newSession: s.dialog === 'new', askNew: set({ menu: '', dialog: 'new' }),
+      deleteSession: s.dialog === 'delete', askDelete: set({ menu: '', dialog: 'delete' }),
+      closeAll: set({ menu: '', dialog: '' })
+    });
+    const choices = {"view":["all","review","open"]};
+    for (const group of Object.keys(choices)) for (const x of choices[group]) {
+      v[group + '_' + x] = s[group] === x;
+      v['pick_' + group + '_' + x] = set({ [group]: x });
+    }
+    const typed = {"field_1":"","field_2":""};
+    for (const key of Object.keys(typed)) {
+      v[key] = key in s ? s[key] : typed[key];
+      v['edit_' + key] = (e) => this.setState({ [key]: e.target.value });
+    }
+    const ticks = {"tick_1":false,"tick_2":false,"tick_3":false,"tick_4":false,"tick_5":false,"tick_6":false,"tick_7":false,"tick_8":false,"tick_9":false,"tick_10":false,"tick_11":false,"tick_12":false,"tick_13":false,"tick_14":false,"tick_15":false,"tick_16":false,"tick_17":false,"tick_18":false,"tick_19":false,"tick_20":false,"tick_21":false,"tick_22":false,"tick_23":false,"tick_24":false,"tick_25":false,"tick_26":false,"tick_27":false,"tick_28":false,"tick_29":false,"tick_30":false,"tick_31":false,"row_0":false,"row_1":false,"row_2":true,"row_3":true,"row_4":false,"row_5":false,"row_6":false,"row_7":false,"row_8":false,"row_9":false,"row_10":false,"row_11":false,"row_12":false,"row_13":false,"row_14":false,"row_15":false,"row_16":false,"row_17":false,"row_18":false,"row_19":false};
+    for (const key of Object.keys(ticks)) {
+      v[key] = key in s ? s[key] : ticks[key];
+      v['flip_' + key] = set({ [key]: !v[key] });
+    }
+    const rows = Object.keys(ticks).filter((key) => key.startsWith('row_')), count = rows.filter((key) => v[key]).length, all = (x) => set(Object.fromEntries(rows.map((key) => [key, x])));
+    v.anyChosen = count > 0;
+    v.chosen = count === 1 ? '1 trade' : count + ' trades';
+    v.clearRows = all(false);
+    v.row_all = count === rows.length;
+    v.flip_row_all = all(count < rows.length);
+    return v;
+  }
+}
+show(Page);
+</script>
+</body>
+</html>

@@ -9,6 +9,8 @@ STRATEGY, PLANNED_STOP, PLANNED_TARGET = 20001, 20002, 20003
 # TargetStrategy (847) has three standard values. Those from 1000 upwards are free as well. Stored tickets contain these codes, so they never change.
 VWAP, POV, MINIMISE_IMPACT = "1", "2", "3"
 OTHER, TWAP, SHORTFALL, TARGET_CLOSE, ICEBERG, LIQUIDITY = "1000", "1001", "1002", "1003", "1004", "1005"
+# OrdType (40) of orders that wait before they can be filled: stop, stop limit, market on close, on close, limit on close, market if touched, pegged
+WAITING_TYPES = ("3", "4", "5", "A", "B", "J", "P")
 
 NAMES = {
     "8": "BeginString", "9": "BodyLength", "35": "MsgType", "34": "MsgSeqNum", "49": "SenderCompID", "56": "TargetCompID", "52": "SendingTime",

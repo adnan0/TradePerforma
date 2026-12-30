@@ -33,7 +33,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=9.2", "ruff"]
-mlops = ["mlflow>=3.19,<4"]
+mlops = ["mlflow>=3.19,<4", "scikit-learn>=1.10,<2", "scipy>=1.18,<2"]       # The last two train the order cost model. The app itself does not need them
 
 [tool.setuptools.packages.find]
 where = ["src"]

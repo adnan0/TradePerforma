@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Performance: data and method</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;display=swap">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../components.css">
+</head>
+<body>
+<template id="page">
+<div class="app tp" data-theme="{{ theme }}" data-frame="{{ frame }}">
+  <nav class="rail" aria-label="Main menu">
+    <a class="brand" href="Main.html">
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+        <rect width="28" height="28" rx="7" fill="#fdf4f8"/>
+        <path d="M6 19.5l5-5.5 4 3.5 7-9" fill="none" stroke="#8a1c4c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="22" cy="8.5" r="2.9" fill="#7a3aa8"/>
+      </svg>
+      <span>TRADE PERFORMER</span>
+    </a>
+    <div class="anchor">
+      <button class="switch" type="button" aria-label="Change the session" aria-expanded="{{ sessionMenu }}" onclick="{{ openSessions }}">
+        <span class="switch-text"><span class="switch-name">Autumn 2026</span><span class="switch-note">Session, 410 trades</span></span>
+        <tp-icon name="updown" size="18"></tp-icon>
+      </button>
+      <tp-if when="sessionMenu">
+        <div class="menu">
+          <p class="menu-label">Sessions</p>
+          <button class="menu-item" type="button" onclick="{{ closeAll }}">
+            <tp-icon name="check" size="17" class="i-info"></tp-icon>
+            <span class="grow strong">Autumn 2026</span>
+            <span class="hint">410 trades</span>
+          </button>
+          <button class="menu-item" type="button" onclick="{{ closeAll }}">
+            <span class="tab-stop"></span>
+            <span class="grow">Summer 2026</span>
+            <span class="hint">Simulated</span>
+          </button>
+          <div class="menu-line"></div>
+          <button class="menu-item" type="button" onclick="{{ askNew }}"><tp-icon name="plus" size="17" class="i-info"></tp-icon>New session</button>
+          <button class="menu-item danger" type="button" onclick="{{ askDelete }}"><tp-icon name="trash" size="17"></tp-icon>Delete this session</button>
+        </div>
+      </tp-if>
+    </div>
+    <div class="nav">
+      <a class="nav-item" href="Main.html"><tp-icon name="overview" size="19"></tp-icon><span>Overview</span></a>
+      <p class="nav-group">Trades</p>
+      <a class="nav-item" href="Blotter.html">
+        <tp-icon name="blotter" size="19"></tp-icon>
+        <span>Blotter</span>
+        <span class="nav-count">410</span>
+      </a>
+      <a class="nav-item" href="Import.html"><tp-icon name="import" size="19"></tp-icon><span>Import</span></a>
+      <p class="nav-group">Insights</p>
+      <a class="nav-item" href="Performance.html" aria-current="page"><tp-icon name="performance" size="19"></tp-icon><span>Performance</span></a>
+      <a class="nav-item" href="Assistant.html"><tp-icon name="assistant" size="19"></tp-icon><span>Assistant</span></a>
+      <a class="nav-item" href="Knowledge.html"><tp-icon name="knowledge" size="19"></tp-icon><span>Knowledge base</span></a>
+      <a class="nav-item" href="Events.html"><tp-icon name="events" size="19"></tp-icon><span>Historical events</span></a>
+    </div>
+    <div class="rail-foot">
+      <span class="avatar" aria-hidden="true">LU</span>
+      <span class="grow"><span class="strong">Local user</span><br><span class="switch-note">Administrator</span></span>
+      <button class="frame-btn" type="button" aria-label="Change between light and dark" onclick="{{ flipTheme }}">
+        <tp-icon name="theme" size="19"></tp-icon>
+      </button>
+    </div>
+  </nav>
+  <main class="sheet">
+    <header class="head">
+      <h1>Performance</h1>
+      <span class="badge demo">Demo data, not real results</span>
+      <span class="grow"></span>
+      <a class="btn" href="NewAnalysis.html"><tp-icon name="settings" size="17"></tp-icon>New analysis</a>
+      <div class="anchor">
+        <button class="btn pick" type="button" aria-expanded="{{ runMenu }}" onclick="{{ openRuns }}">
+          <span class="pick-label">Analysis</span>
+          <span class="num">30 Dec, 00:49</span>
+          <tp-icon name="down" size="16"></tp-icon>
+        </button>
+        <tp-if when="runMenu">
+          <div class="menu wide-menu">
+            <p class="menu-label">Analyses of this session</p>
+            <button class="menu-item" type="button" onclick="{{ closeAll }}">
+              <tp-icon name="check" size="17" class="i-info"></tp-icon>
+              <span class="grow num strong">30 Dec, 00:49</span>
+              <span class="hint">All trades</span>
+            </button>
+            <button class="menu-item" type="button" onclick="{{ closeAll }}">
+              <span class="tab-stop"></span>
+              <span class="grow num">29 Dec, 18:20</span>
+              <span class="hint">1 to 30 Nov 2026</span>
+            </button>
+            <button class="menu-item" type="button" onclick="{{ closeAll }}">
+              <span class="tab-stop"></span>
+              <span class="grow num">28 Dec, 21:05</span>
+              <span class="hint">2 trades</span>
+            </button>
+            <div class="menu-line"></div>
+            <a class="menu-item" href="NewAnalysis.html"><tp-icon name="plus" size="17" class="i-info"></tp-icon>New analysis</a>
+          </div>
+        </tp-if>
+      </div>
+      <a class="ask" href="Assistant.html">
+        <tp-icon name="assistant" size="18"></tp-icon>
+        <span>Ask about your trades</span>
+        <span class="key">Ctrl K</span>
+      </a>
+    </header>
+    <div class="toolbar">
+      <span class="badge">402 closed trades</span>
+      <span class="badge">3 Aug to 28 Dec 2026</span>
+      <span class="badge">Net of fees</span>
+      <span class="badge">New York time</span>
+    </div>
+    <section class="band">
+      <div class="cell roomy">
+        <h2 class="part-title">Results</h2>
+        <div class="line"><span class="soft">Net P&amp;L</span><span class="strong gain">+$1,290.76</span></div>
+        <div class="line"><span class="soft">Win rate</span><span class="strong">45.8%</span></div>
+        <div class="line"><span class="soft">Average per trade</span><span class="strong">+$3.21</span></div>
+        <div class="line"><span class="soft">Payoff ratio</span><span class="strong">1.23</span></div>
+        <div class="line"><span class="soft">Largest drawdown</span><span class="strong">$4,329.01</span></div>
+      </div>
+      <div class="cell roomy">
+        <h2 class="part-title">Execution quality</h2>
+        <div class="measure narrow">
+          <span class="soft">Efficiency</span>
+          <span class="strip" role="img" aria-label="60.8 of 100">
+            <span class="strip-track"></span>
+            <span class="strip-dot" style="left: 60.8%"></span>
+          </span>
+          <span class="num strong right">60.8</span>
+        </div>
+        <div class="measure narrow">
+          <span class="soft">Slippage score</span>
+          <span class="strip" role="img" aria-label="84.5 of 100">
+            <span class="strip-track"></span>
+            <span class="strip-dot" style="left: 84.5%"></span>
+          </span>
+          <span class="num strong right">84.5</span>
+        </div>
+        <div class="measure narrow">
+          <span class="soft">Entry timing</span>
+          <span class="strip" role="img" aria-label="49.7 of 100">
+            <span class="strip-track"></span>
+            <span class="strip-dot" style="left: 49.7%"></span>
+          </span>
+          <span class="num strong right">49.7</span>
+        </div>
+        <div class="measure narrow">
+          <span class="soft">Exit timing</span>
+          <span class="strip" role="img" aria-label="48.3 of 100">
+            <span class="strip-track"></span>
+            <span class="strip-dot" style="left: 48.3%"></span>
+          </span>
+          <span class="num strong right">48.3</span>
+        </div>
+        <div class="measure narrow">
+          <span class="soft">With the market trend</span>
+          <span class="strip" role="img" aria-label="68.0 of 100">
+            <span class="strip-track"></span>
+            <span class="strip-dot" style="left: 68.0%"></span>
+          </span>
+          <span class="num strong right">68.0%</span>
+        </div>
+      </div>
+      <div class="cell roomy">
+        <div class="title-row tight">
+          <h2>Slippage</h2>
+          <span class="badge good"><tp-icon name="check" size="15"></tp-icon>Within the normal range</span>
+        </div>
+        <p class="soft">Your fills were <span class="strong ink">1.8 bps</span> worse than the market price just before the order. Orders like these usually cost 2.1 bps, so you paid $1,024.45 less than usual.</p>
+        <div class="range-box">
+          <div class="range" role="img" aria-label="Slippage 1.8 bps, expected 2.1, normal -5.7 to 10.0">
+            <span class="range-zero" style="left: 40.0%"></span>
+            <span class="range-band" style="left: 17.0%; width: 63.0%"></span>
+            <span class="range-expected" style="left: 48.5%"></span>
+            <span class="range-dot" style="left: 47.1%"></span>
+          </div>
+          <div class="range-axis">
+            <span class="range-tick" style="left: 20.0%">−5</span>
+            <span class="range-tick" style="left: 40.0%">0</span>
+            <span class="range-tick" style="left: 60.0%">5</span>
+            <span class="range-tick" style="left: 80.0%">10</span>
+          </div>
+        </div>
+      </div>
+    </section>
+    <nav class="tabs" aria-label="Parts of the analysis">
+      <a class="tab" href="PnlCurve.html">P&amp;L curve</a>
+      <a class="tab" href="Performance.html">Breakdown</a>
+      <a class="tab" href="Findings.html">Findings <span class="muted num">236</span></a>
+      <a class="tab" href="Trades.html">Trades <span class="muted num">410</span></a>
+      <a class="tab" href="DataAndMethod.html" aria-current="page">Data and method</a>
+    </nav>
+    <div class="title-row pad gap-top"><h2>Market data</h2></div>
+    <div class="scroll">
+      <table class="t edge tall plain" aria-label="Market data">
+        <thead>
+          <tr>
+            <th scope="col" style="width: 16%">Prices</th>
+            <th scope="col" style="width: 20%">Period</th>
+            <th scope="col" style="width: 14%">Provider</th>
+            <th scope="col" style="width: 50%">Coverage</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Daily prices</th>
+            <td>3 Aug to 28 Dec 2026</td>
+            <td>Offline sample</td>
+            <td class="long">Public sample (CC0), unofficial prices.</td>
+          </tr>
+          <tr>
+            <th scope="row">One-minute prices</th>
+            <td>3 Aug to 28 Dec 2026</td>
+            <td>Offline sample</td>
+            <td class="long">Public sample (CC0), unofficial prices, regular hours only. On some days there is one price every two or five minutes.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <section class="text-part">
+      <h2 class="part-title">Notices</h2>
+      <ul class="plain-list">
+        <li>8 open trades are listed but are not part of the results.</li>
+        <li>No market trend for CBRS on 1 of 8 dates. The trend needs 60 daily prices from before the trade.</li>
+        <li>No market trend for SPCX on 1 of 6 dates. The trend needs 60 daily prices from before the trade.</li>
+        <li>No market trend for ANT on 7 of 7 dates. The trend needs 60 daily prices from before the trade.</li>
+        <li>These rules have no limit set: loss limit per trade, limit for the value of a position, allowed trading hours.</li>
+      </ul>
+    </section>
+    <section class="text-part">
+      <h2 class="part-title">Expected cost and normal range</h2>
+      <p>The expected cost is calculated in the same way for every US stock and fund, because it does not depend on the symbol. The usual spread comes from the price of the stock, its trading volume, and its daily price range on the 20 trading days before the trade. The model then calculates which part of the spread such an order usually pays, from its value, its type, the broker, and the time of day. A large order also pays for moving the price itself.</p>
+      <p class="gap-small">The model learned this from ten US brokers, August to October 2026: monthly execution reports that brokers must publish. The expected cost is an average of many orders, not a promise for a single one.</p>
+      <p class="hint gap-small">Calculation method: version 1.2</p>
+    </section>
+  </main>
+  <tp-if when="newSession">
+    <div class="veil"></div>
+    <section class="dialog small" role="dialog" aria-modal="true" aria-label="New session">
+      <h2>New session</h2>
+      <div class="dialog-form">
+        <label class="field">
+          <span class="field-label">Session name</span>
+          <span class="input">
+            <input class="bare" type="text" placeholder="Q1 execution review" value="{{ field_1 }}" onchange="{{ edit_field_1 }}">
+          </span>
+          <span class="hint">A session keeps one set of trades and its results together.</span>
+        </label>
+        <label class="option">
+          <span class="tick">
+            <input class="tick-input" type="checkbox" checked="{{ tick_1 }}" onchange="{{ flip_tick_1 }}">
+            <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+          </span>
+          <span>Simulated trading <span class="muted">Marks every result as simulated</span></span>
+        </label>
+        <div class="confirm-buttons">
+          <button class="btn primary" type="button" onclick="{{ closeAll }}">Create session</button>
+          <button class="btn" type="button" onclick="{{ closeAll }}">Cancel</button>
+        </div>
+      </div>
+    </section>
+  </tp-if>
+  <tp-if when="deleteSession">
+    <div class="veil"></div>
+    <section class="dialog small" role="dialog" aria-modal="true" aria-label="Delete the session">
+      <h2>Delete the session Autumn 2026?</h2>
+      <p class="soft">This removes its imports, results, and conversations. It cannot be undone. Your original files are not touched.</p>
+      <div class="confirm-buttons">
+        <button class="btn" type="button" onclick="{{ closeAll }}">Keep the session</button>
+        <button class="btn danger" type="button" onclick="{{ closeAll }}">Delete the session</button>
+      </div>
+    </section>
+  </tp-if>
+</div>
+</template>
+<script src="prototype.js"></script>
+<script>
+class Page extends Prototype {
+  state = { theme: '', menu: '', dialog: '' };
+  renderVals() {
+    const s = this.state, p = this.props, set = (x) => () => this.setState(x);
+    const theme = s.theme || p.theme || 'light';
+    const v = { theme, frame: p.frame || 'burgundy', flipTheme: set({ theme: theme === 'dark' ? 'light' : 'dark' }) };
+    Object.assign(v, {
+      sessionMenu: s.menu === 'session', openSessions: set({ menu: s.menu === 'session' ? '' : 'session' }),
+      runMenu: s.menu === 'run', openRuns: set({ menu: s.menu === 'run' ? '' : 'run' }),
+      newSession: s.dialog === 'new', askNew: set({ menu: '', dialog: 'new' }),
+      deleteSession: s.dialog === 'delete', askDelete: set({ menu: '', dialog: 'delete' }),
+      closeAll: set({ menu: '', dialog: '' })
+    });
+    const typed = {"field_1":""};
+    for (const key of Object.keys(typed)) {
+      v[key] = key in s ? s[key] : typed[key];
+      v['edit_' + key] = (e) => this.setState({ [key]: e.target.value });
+    }
+    const ticks = {"tick_1":false};
+    for (const key of Object.keys(ticks)) {
+      v[key] = key in s ? s[key] : ticks[key];
+      v['flip_' + key] = set({ [key]: !v[key] });
+    }
+    return v;
+  }
+}
+show(Page);
+</script>
+</body>
+</html>

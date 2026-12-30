@@ -1,0 +1,1255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Performance</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;display=swap">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../components.css">
+</head>
+<body>
+<template id="page">
+<div class="app tp" data-theme="{{ theme }}" data-frame="{{ frame }}">
+  <nav class="rail" aria-label="Main menu">
+    <a class="brand" href="Main.html">
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+        <rect width="28" height="28" rx="7" fill="#fdf4f8"/>
+        <path d="M6 19.5l5-5.5 4 3.5 7-9" fill="none" stroke="#8a1c4c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="22" cy="8.5" r="2.9" fill="#7a3aa8"/>
+      </svg>
+      <span>TRADE PERFORMER</span>
+    </a>
+    <div class="anchor">
+      <button class="switch" type="button" aria-label="Change the session" aria-expanded="{{ sessionMenu }}" onclick="{{ openSessions }}">
+        <span class="switch-text"><span class="switch-name">Autumn 2026</span><span class="switch-note">Session, 410 trades</span></span>
+        <tp-icon name="updown" size="18"></tp-icon>
+      </button>
+      <tp-if when="sessionMenu">
+        <div class="menu">
+          <p class="menu-label">Sessions</p>
+          <button class="menu-item" type="button" onclick="{{ closeAll }}">
+            <tp-icon name="check" size="17" class="i-info"></tp-icon>
+            <span class="grow strong">Autumn 2026</span>
+            <span class="hint">410 trades</span>
+          </button>
+          <button class="menu-item" type="button" onclick="{{ closeAll }}">
+            <span class="tab-stop"></span>
+            <span class="grow">Summer 2026</span>
+            <span class="hint">Simulated</span>
+          </button>
+          <div class="menu-line"></div>
+          <button class="menu-item" type="button" onclick="{{ askNew }}"><tp-icon name="plus" size="17" class="i-info"></tp-icon>New session</button>
+          <button class="menu-item danger" type="button" onclick="{{ askDelete }}"><tp-icon name="trash" size="17"></tp-icon>Delete this session</button>
+        </div>
+      </tp-if>
+    </div>
+    <div class="nav">
+      <a class="nav-item" href="Main.html"><tp-icon name="overview" size="19"></tp-icon><span>Overview</span></a>
+      <p class="nav-group">Trades</p>
+      <a class="nav-item" href="Blotter.html">
+        <tp-icon name="blotter" size="19"></tp-icon>
+        <span>Blotter</span>
+        <span class="nav-count">410</span>
+      </a>
+      <a class="nav-item" href="Import.html"><tp-icon name="import" size="19"></tp-icon><span>Import</span></a>
+      <p class="nav-group">Insights</p>
+      <a class="nav-item" href="Performance.html" aria-current="page"><tp-icon name="performance" size="19"></tp-icon><span>Performance</span></a>
+      <a class="nav-item" href="Assistant.html"><tp-icon name="assistant" size="19"></tp-icon><span>Assistant</span></a>
+      <a class="nav-item" href="Knowledge.html"><tp-icon name="knowledge" size="19"></tp-icon><span>Knowledge base</span></a>
+      <a class="nav-item" href="Events.html"><tp-icon name="events" size="19"></tp-icon><span>Historical events</span></a>
+    </div>
+    <div class="rail-foot">
+      <span class="avatar" aria-hidden="true">LU</span>
+      <span class="grow"><span class="strong">Local user</span><br><span class="switch-note">Administrator</span></span>
+      <button class="frame-btn" type="button" aria-label="Change between light and dark" onclick="{{ flipTheme }}">
+        <tp-icon name="theme" size="19"></tp-icon>
+      </button>
+    </div>
+  </nav>
+  <main class="sheet">
+    <header class="head">
+      <h1>Performance</h1>
+      <span class="badge demo">Demo data, not real results</span>
+      <span class="grow"></span>
+      <a class="btn" href="NewAnalysis.html"><tp-icon name="settings" size="17"></tp-icon>New analysis</a>
+      <div class="anchor">
+        <button class="btn pick" type="button" aria-expanded="{{ runMenu }}" onclick="{{ openRuns }}">
+          <span class="pick-label">Analysis</span>
+          <span class="num">30 Dec, 00:49</span>
+          <tp-icon name="down" size="16"></tp-icon>
+        </button>
+        <tp-if when="runMenu">
+          <div class="menu wide-menu">
+            <p class="menu-label">Analyses of this session</p>
+            <button class="menu-item" type="button" onclick="{{ closeAll }}">
+              <tp-icon name="check" size="17" class="i-info"></tp-icon>
+              <span class="grow num strong">30 Dec, 00:49</span>
+              <span class="hint">All trades</span>
+            </button>
+            <button class="menu-item" type="button" onclick="{{ closeAll }}">
+              <span class="tab-stop"></span>
+              <span class="grow num">29 Dec, 18:20</span>
+              <span class="hint">1 to 30 Nov 2026</span>
+            </button>
+            <button class="menu-item" type="button" onclick="{{ closeAll }}">
+              <span class="tab-stop"></span>
+              <span class="grow num">28 Dec, 21:05</span>
+              <span class="hint">2 trades</span>
+            </button>
+            <div class="menu-line"></div>
+            <a class="menu-item" href="NewAnalysis.html"><tp-icon name="plus" size="17" class="i-info"></tp-icon>New analysis</a>
+          </div>
+        </tp-if>
+      </div>
+      <a class="ask" href="Assistant.html">
+        <tp-icon name="assistant" size="18"></tp-icon>
+        <span>Ask about your trades</span>
+        <span class="key">Ctrl K</span>
+      </a>
+    </header>
+    <div class="toolbar">
+      <span class="badge">402 closed trades</span>
+      <span class="badge">3 Aug to 28 Dec 2026</span>
+      <span class="badge">Net of fees</span>
+      <span class="badge">New York time</span>
+    </div>
+    <section class="band">
+      <div class="cell roomy">
+        <h2 class="part-title">Results</h2>
+        <div class="line"><span class="soft">Net P&amp;L</span><span class="strong gain">+$1,290.76</span></div>
+        <div class="line"><span class="soft">Win rate</span><span class="strong">45.8%</span></div>
+        <div class="line"><span class="soft">Average per trade</span><span class="strong">+$3.21</span></div>
+        <div class="line"><span class="soft">Payoff ratio</span><span class="strong">1.23</span></div>
+        <div class="line"><span class="soft">Largest drawdown</span><span class="strong">$4,329.01</span></div>
+      </div>
+      <div class="cell roomy">
+        <h2 class="part-title">Execution quality</h2>
+        <div class="measure narrow">
+          <span class="soft">Efficiency</span>
+          <span class="strip" role="img" aria-label="60.8 of 100">
+            <span class="strip-track"></span>
+            <span class="strip-dot" style="left: 60.8%"></span>
+          </span>
+          <span class="num strong right">60.8</span>
+        </div>
+        <div class="measure narrow">
+          <span class="soft">Slippage score</span>
+          <span class="strip" role="img" aria-label="84.5 of 100">
+            <span class="strip-track"></span>
+            <span class="strip-dot" style="left: 84.5%"></span>
+          </span>
+          <span class="num strong right">84.5</span>
+        </div>
+        <div class="measure narrow">
+          <span class="soft">Entry timing</span>
+          <span class="strip" role="img" aria-label="49.7 of 100">
+            <span class="strip-track"></span>
+            <span class="strip-dot" style="left: 49.7%"></span>
+          </span>
+          <span class="num strong right">49.7</span>
+        </div>
+        <div class="measure narrow">
+          <span class="soft">Exit timing</span>
+          <span class="strip" role="img" aria-label="48.3 of 100">
+            <span class="strip-track"></span>
+            <span class="strip-dot" style="left: 48.3%"></span>
+          </span>
+          <span class="num strong right">48.3</span>
+        </div>
+        <div class="measure narrow">
+          <span class="soft">With the market trend</span>
+          <span class="strip" role="img" aria-label="68.0 of 100">
+            <span class="strip-track"></span>
+            <span class="strip-dot" style="left: 68.0%"></span>
+          </span>
+          <span class="num strong right">68.0%</span>
+        </div>
+      </div>
+      <div class="cell roomy">
+        <div class="title-row tight">
+          <h2>Slippage</h2>
+          <span class="badge good"><tp-icon name="check" size="15"></tp-icon>Within the normal range</span>
+        </div>
+        <p class="soft">Your fills were <span class="strong ink">1.8 bps</span> worse than the market price just before the order. Orders like these usually cost 2.1 bps, so you paid $1,024.45 less than usual.</p>
+        <div class="range-box">
+          <div class="range" role="img" aria-label="Slippage 1.8 bps, expected 2.1, normal -5.7 to 10.0">
+            <span class="range-zero" style="left: 40.0%"></span>
+            <span class="range-band" style="left: 17.0%; width: 63.0%"></span>
+            <span class="range-expected" style="left: 48.5%"></span>
+            <span class="range-dot" style="left: 47.1%"></span>
+          </div>
+          <div class="range-axis">
+            <span class="range-tick" style="left: 20.0%">−5</span>
+            <span class="range-tick" style="left: 40.0%">0</span>
+            <span class="range-tick" style="left: 60.0%">5</span>
+            <span class="range-tick" style="left: 80.0%">10</span>
+          </div>
+        </div>
+      </div>
+    </section>
+    <nav class="tabs" aria-label="Parts of the analysis">
+      <a class="tab" href="PnlCurve.html">P&amp;L curve</a>
+      <a class="tab" href="Performance.html" aria-current="page">Breakdown</a>
+      <a class="tab" href="Findings.html">Findings <span class="muted num">236</span></a>
+      <a class="tab" href="Trades.html">Trades <span class="muted num">410</span></a>
+      <a class="tab" href="DataAndMethod.html">Data and method</a>
+    </nav>
+    <div class="toolbar plain">
+      <div class="seg" role="group" aria-label="Break down by">
+        <button class="seg-item" type="button" aria-pressed="{{ group_strategy }}" onclick="{{ pick_group_strategy }}">Strategy</button>
+        <button class="seg-item" type="button" aria-pressed="{{ group_broker }}" onclick="{{ pick_group_broker }}">Broker</button>
+        <button class="seg-item" type="button" aria-pressed="{{ group_session }}" onclick="{{ pick_group_session }}">Time of day</button>
+        <button class="seg-item" type="button" aria-pressed="{{ group_peak_hour }}" onclick="{{ pick_group_peak_hour }}">Peak hours</button>
+        <button class="seg-item" type="button" aria-pressed="{{ group_regime }}" onclick="{{ pick_group_regime }}">Market trend</button>
+        <button class="seg-item" type="button" aria-pressed="{{ group_execution_type }}" onclick="{{ pick_group_execution_type }}">Manual or algorithm</button>
+        <button class="seg-item" type="button" aria-pressed="{{ group_direction }}" onclick="{{ pick_group_direction }}">Direction</button>
+        <button class="seg-item" type="button" aria-pressed="{{ group_symbol }}" onclick="{{ pick_group_symbol }}">Symbol</button>
+      </div>
+    </div>
+    <tp-if when="group_strategy">
+      <div class="scroll">
+        <table class="t edge tall" aria-label="Results by strategy">
+          <thead>
+            <tr>
+              <th scope="col" style="width: 14%">Strategy</th>
+              <th scope="col" class="r" style="width: 7%">Trades</th>
+              <th scope="col" class="r" style="width: 8%">Win rate</th>
+              <th scope="col" class="r" style="width: 10%">Net P&amp;L</th>
+              <th scope="col" style="width: 14%"><span class="visually-hidden">Net P&amp;L as a bar</span></th>
+              <th scope="col" style="width: 26%">Slippage and the normal range, bps</th>
+              <th scope="col" style="width: 13%">Slippage is</th>
+              <th scope="col" class="r" style="width: 8%">Efficiency</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">TREND-3</th>
+              <td class="r">97</td>
+              <td class="r">56.7%</td>
+              <td class="r"><span class="strong gain">+$8,107.73</span></td>
+              <td>
+                <span class="mini-bar">
+                  <span class="bar-zero" style="left: 27.0%"></span>
+                  <span class="bar" style="left: 27.0%; width: 67.6%; border-radius: 0 4px 4px 0; background: var(--gain-mark)"></span>
+                </span>
+              </td>
+              <td>
+                <div class="range" role="img" aria-label="Slippage 1.7 bps, expected 1.9, normal 0.9 to 3.0">
+                  <span class="range-zero" style="left: 44.6%"></span>
+                  <span class="range-band" style="left: 46.6%; width: 5.2%"></span>
+                  <span class="range-expected" style="left: 49.2%"></span>
+                  <span class="range-dot" style="left: 48.7%"></span>
+                </div>
+              </td>
+              <td><span class="found"><tp-icon name="check" size="16" class="i-good"></tp-icon>Normal</span></td>
+              <td class="r">59.3</td>
+            </tr>
+            <tr>
+              <th scope="row">MR-2</th>
+              <td class="r">86</td>
+              <td class="r">41.9%</td>
+              <td class="r"><span class="strong gain">+$511.75</span></td>
+              <td>
+                <span class="mini-bar">
+                  <span class="bar-zero" style="left: 27.0%"></span>
+                  <span class="bar" style="left: 27.0%; width: 4.3%; border-radius: 0 4px 4px 0; background: var(--gain-mark)"></span>
+                </span>
+              </td>
+              <td>
+                <div class="range" role="img" aria-label="Slippage 2.2 bps, expected 1.6, normal 0.6 to 2.6">
+                  <span class="range-zero" style="left: 44.6%"></span>
+                  <span class="range-band" style="left: 46.0%; width: 4.9%"></span>
+                  <span class="range-expected" style="left: 48.4%"></span>
+                  <span class="range-dot" style="left: 49.8%"></span>
+                </div>
+              </td>
+              <td><span class="found"><tp-icon name="check" size="16" class="i-good"></tp-icon>Normal</span></td>
+              <td class="r">64.4</td>
+            </tr>
+            <tr>
+              <th scope="row">SWING-4</th>
+              <td class="r">43</td>
+              <td class="r">41.9%</td>
+              <td class="r"><span class="strong gain">+$330.31</span></td>
+              <td>
+                <span class="mini-bar">
+                  <span class="bar-zero" style="left: 27.0%"></span>
+                  <span class="bar" style="left: 27.0%; width: 2.8%; border-radius: 0 4px 4px 0; background: var(--gain-mark)"></span>
+                </span>
+              </td>
+              <td>
+                <div class="range" role="img" aria-label="Slippage 4.1 bps, expected 1.8, normal -0.8 to 4.4">
+                  <span class="range-zero" style="left: 44.6%"></span>
+                  <span class="range-band" style="left: 42.7%; width: 12.4%"></span>
+                  <span class="range-expected" style="left: 48.9%"></span>
+                  <span class="range-dot" style="left: 54.5%"></span>
+                </div>
+              </td>
+              <td><span class="found"><tp-icon name="check" size="16" class="i-good"></tp-icon>Normal</span></td>
+              <td class="r">62.9</td>
+            </tr>
+            <tr>
+              <th scope="row">DISC</th>
+              <td class="r">72</td>
+              <td class="r">48.6%</td>
+              <td class="r"><span class="strong loss">−$1,612.58</span></td>
+              <td>
+                <span class="mini-bar">
+                  <span class="bar-zero" style="left: 27.0%"></span>
+                  <span class="bar" style="left: 13.5%; width: 13.4%; border-radius: 4px 0 0 4px; background: var(--loss-mark)"></span>
+                </span>
+              </td>
+              <td>
+                <div class="range" role="img" aria-label="Slippage 0.2 bps, expected 1.7, normal -0.8 to 4.2">
+                  <span class="range-zero" style="left: 44.6%"></span>
+                  <span class="range-band" style="left: 42.6%; width: 12.0%"></span>
+                  <span class="range-expected" style="left: 48.6%"></span>
+                  <span class="range-dot" style="left: 45.0%"></span>
+                </div>
+              </td>
+              <td><span class="found"><tp-icon name="check" size="16" class="i-good"></tp-icon>Normal</span></td>
+              <td class="r">60.9</td>
+            </tr>
+            <tr>
+              <th scope="row">BLOCK-5</th>
+              <td class="r">9</td>
+              <td class="r">44.4%</td>
+              <td class="r"><span class="strong loss">−$2,866.08</span></td>
+              <td>
+                <span class="mini-bar">
+                  <span class="bar-zero" style="left: 27.0%"></span>
+                  <span class="bar" style="left: 3.1%; width: 23.9%; border-radius: 4px 0 0 4px; background: var(--loss-mark)"></span>
+                </span>
+              </td>
+              <td>
+                <div class="range" role="img" aria-label="Slippage 0.8 bps, expected 2.3, normal -15.1 to 19.6">
+                  <span class="range-zero" style="left: 44.6%"></span>
+                  <span class="range-band" style="left: 8.4%; width: 83.2%"></span>
+                  <span class="range-expected" style="left: 50.0%"></span>
+                  <span class="range-dot" style="left: 46.5%"></span>
+                </div>
+              </td>
+              <td><span class="found"><tp-icon name="check" size="16" class="i-good"></tp-icon>Normal</span></td>
+              <td class="r">60.3</td>
+            </tr>
+            <tr>
+              <th scope="row">ORB-1</th>
+              <td class="r">92</td>
+              <td class="r">38.0%</td>
+              <td class="r"><span class="strong loss">−$2,994.16</span></td>
+              <td>
+                <span class="mini-bar">
+                  <span class="bar-zero" style="left: 27.0%"></span>
+                  <span class="bar" style="left: 2.0%; width: 25.0%; border-radius: 4px 0 0 4px; background: var(--loss-mark)"></span>
+                </span>
+              </td>
+              <td>
+                <div class="range" role="img" aria-label="Slippage 4.3 bps, expected 2.6, normal 0.7 to 4.6">
+                  <span class="range-zero" style="left: 44.6%"></span>
+                  <span class="range-band" style="left: 46.2%; width: 9.4%"></span>
+                  <span class="range-expected" style="left: 50.9%"></span>
+                  <span class="range-dot" style="left: 54.9%"></span>
+                </div>
+              </td>
+              <td><span class="found"><tp-icon name="check" size="16" class="i-good"></tp-icon>Normal</span></td>
+              <td class="r">58.0</td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <td><br></td>
+              <td><br></td>
+              <td><br></td>
+              <td><br></td>
+              <td><br></td>
+              <td>
+                <div class="range-axis">
+                  <span class="range-tick" style="left: 20.6%">−10</span>
+                  <span class="range-tick" style="left: 44.6%">0</span>
+                  <span class="range-tick" style="left: 68.6%">10</span>
+                  <span class="range-tick" style="left: 92.6%">20</span>
+                </div>
+              </td>
+              <td><br></td>
+              <td><br></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <div class="under-table">
+        <div class="legend">
+          <span class="legend-item"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="var(--series)"/></svg>Your slippage</span>
+          <span class="legend-item"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="var(--loss-mark)"/></svg>Above normal</span>
+          <span class="legend-item"><svg width="4" height="16" viewBox="0 0 4 16" aria-hidden="true"><rect x="1" width="2" height="16" fill="var(--ink-2)"/></svg>Expected cost</span>
+          <span class="legend-item"><svg width="22" height="12" viewBox="0 0 22 12" aria-hidden="true"><rect width="22" height="12" rx="4" fill="var(--plum-line)"/></svg>Normal range, 9 of 10 ordinary fills</span>
+        </div>
+        <div class="notice">
+          <tp-icon name="info" size="20" class="i-info"></tp-icon>
+          <p><span class="strong">These differences are larger than chance explains.</span> If the same 390 trades were dealt out to these strategies at random, the averages would differ this much in fewer than 1 of 100 cases.</p>
+        </div>
+      </div>
+    </tp-if>
+    <tp-if when="group_broker">
+      <div class="scroll">
+        <table class="t edge tall" aria-label="Results by broker">
+          <thead>
+            <tr>
+              <th scope="col" style="width: 14%">Broker</th>
+              <th scope="col" class="r" style="width: 7%">Trades</th>
+              <th scope="col" class="r" style="width: 8%">Win rate</th>
+              <th scope="col" class="r" style="width: 10%">Net P&amp;L</th>
+              <th scope="col" style="width: 14%"><span class="visually-hidden">Net P&amp;L as a bar</span></th>
+              <th scope="col" style="width: 26%">Slippage and the normal range, bps</th>
+              <th scope="col" style="width: 13%">Slippage is</th>
+              <th scope="col" class="r" style="width: 8%">Efficiency</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">DemoBroker C</th>
+              <td class="r">123</td>
+              <td class="r">49.6%</td>
+              <td class="r"><span class="strong gain">+$1,558.02</span></td>
+              <td>
+                <span class="mini-bar">
+                  <span class="bar-zero" style="left: 41.9%"></span>
+                  <span class="bar" style="left: 41.9%; width: 53.8%; border-radius: 0 4px 4px 0; background: var(--gain-mark)"></span>
+                </span>
+              </td>
+              <td>
+                <div class="range" role="img" aria-label="Slippage -1.2 bps, expected 1.7, normal -13.6 to 16.9">
+                  <span class="range-zero" style="left: 45.5%"></span>
+                  <span class="range-band" style="left: 9.3%; width: 81.4%"></span>
+                  <span class="range-expected" style="left: 50.0%"></span>
+                  <span class="range-dot" style="left: 42.4%"></span>
+                </div>
+              </td>
+              <td><span class="found"><tp-icon name="check" size="16" class="i-good"></tp-icon>Normal</span></td>
+              <td class="r">65.1</td>
+            </tr>
+            <tr>
+              <th scope="row">DemoBroker A</th>
+              <td class="r">165</td>
+              <td class="r">44.8%</td>
+              <td class="r"><span class="strong gain">+$854.17</span></td>
+              <td>
+                <span class="mini-bar">
+                  <span class="bar-zero" style="left: 41.9%"></span>
+                  <span class="bar" style="left: 41.9%; width: 29.5%; border-radius: 0 4px 4px 0; background: var(--gain-mark)"></span>
+                </span>
+              </td>
+              <td>
+                <div class="range" role="img" aria-label="Slippage 3.9 bps, expected 2.7, normal -4.0 to 9.3">
+                  <span class="range-zero" style="left: 45.5%"></span>
+                  <span class="range-band" style="left: 34.9%; width: 35.3%"></span>
+                  <span class="range-expected" style="left: 52.6%"></span>
+                  <span class="range-dot" style="left: 55.9%"></span>
+                </div>
+              </td>
+              <td><span class="found"><tp-icon name="check" size="16" class="i-good"></tp-icon>Normal</span></td>
+              <td class="r">61.9</td>
+            </tr>
+            <tr>
+              <th scope="row">DemoBroker B</th>
+              <td class="r">114</td>
+              <td class="r">43.0%</td>
+              <td class="r"><span class="strong loss">−$1,121.43</span></td>
+              <td>
+                <span class="mini-bar">
+                  <span class="bar-zero" style="left: 41.9%"></span>
+                  <span class="bar" style="left: 3.1%; width: 38.8%; border-radius: 4px 0 0 4px; background: var(--loss-mark)"></span>
+                </span>
+              </td>
+              <td>
+                <div class="range" role="img" aria-label="Slippage 6.2 bps, expected 2.4, normal 1.0 to 3.7">
+                  <span class="range-zero" style="left: 45.5%"></span>
+                  <span class="range-band" style="left: 48.1%; width: 7.4%"></span>
+                  <span class="range-expected" style="left: 51.8%"></span>
+                  <span class="range-dot over" style="left: 62.0%"></span>
+                </div>
+              </td>
+              <td><span class="found"><tp-icon name="flag" size="16" class="i-review"></tp-icon>Above normal</span></td>
+              <td class="r">54.5</td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <td><br></td>
+              <td><br></td>
+              <td><br></td>
+              <td><br></td>
+              <td><br></td>
+              <td>
+                <div class="range-axis">
+                  <span class="range-tick" style="left: 18.8%">−10</span>
+                  <span class="range-tick" style="left: 45.5%">0</span>
+                  <span class="range-tick" style="left: 72.2%">10</span>
+                  <span class="range-tick" style="left: 98.8%">20</span>
+                </div>
+              </td>
+              <td><br></td>
+              <td><br></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <div class="under-table">
+        <div class="legend">
+          <span class="legend-item"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="var(--series)"/></svg>Your slippage</span>
+          <span class="legend-item"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="var(--loss-mark)"/></svg>Above normal</span>
+          <span class="legend-item"><svg width="4" height="16" viewBox="0 0 4 16" aria-hidden="true"><rect x="1" width="2" height="16" fill="var(--ink-2)"/></svg>Expected cost</span>
+          <span class="legend-item"><svg width="22" height="12" viewBox="0 0 22 12" aria-hidden="true"><rect width="22" height="12" rx="4" fill="var(--plum-line)"/></svg>Normal range, 9 of 10 ordinary fills</span>
+        </div>
+        <div class="notice">
+          <tp-icon name="info" size="20" class="i-info"></tp-icon>
+          <p><span class="strong">The difference in P&amp;L may be only chance.</span> If the same 402 trades were dealt out to these brokers at random, the averages would differ at least this much in 74 of 100 cases. The slippage of DemoBroker B is a separate check, and it is above normal.</p>
+        </div>
+      </div>
+    </tp-if>
+    <tp-if when="group_session">
+      <div class="scroll">
+        <table class="t edge tall" aria-label="Results by time of day">
+          <thead>
+            <tr>
+              <th scope="col" style="width: 14%">Time of day</th>
+              <th scope="col" class="r" style="width: 7%">Trades</th>
+              <th scope="col" class="r" style="width: 8%">Win rate</th>
+              <th scope="col" class="r" style="width: 10%">Net P&amp;L</th>
+              <th scope="col" style="width: 14%"><span class="visually-hidden">Net P&amp;L as a bar</span></th>
+              <th scope="col" style="width: 26%">Slippage and the normal range, bps</th>
+              <th scope="col" style="width: 13%">Slippage is</th>
+              <th scope="col" class="r" style="width: 8%">Efficiency</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Pre-market</th>
+              <td class="r">4</td>
+              <td class="r">50.0%</td>
+              <td class="r"><span class="strong gain">+$56.66</span></td>
+              <td>
+                <span class="mini-bar">
+                  <span class="bar-zero" style="left: 36.9%"></span>
+                  <span class="bar" style="left: 36.9%; width: 2.1%; border-radius: 0 4px 4px 0; background: var(--gain-mark)"></span>
+                </span>
+              </td>
+              <td><span class="muted">Not available</span></td>
+              <td><span class="muted">Not available</span></td>
+              <td class="r"><span class="muted">N/A</span></td>
+            </tr>
+            <tr>
+              <th scope="row">Opening</th>
+              <td class="r">166</td>
+              <td class="r">42.8%</td>
+              <td class="r"><span class="strong loss">−$930.29</span></td>
+              <td>
+                <span class="mini-bar">
+                  <span class="bar-zero" style="left: 36.9%"></span>
+                  <span class="bar" style="left: 2.7%; width: 34.1%; border-radius: 4px 0 0 4px; background: var(--loss-mark)"></span>
+                </span>
+              </td>
+              <td>
+                <div class="range" role="img" aria-label="Slippage 3.7 bps, expected 2.0, normal -9.6 to 13.5">
+                  <span class="range-zero" style="left: 43.5%"></span>
+                  <span class="range-band" style="left: 11.6%; width: 76.8%"></span>
+                  <span class="range-expected" style="left: 50.0%"></span>
+                  <span class="range-dot" style="left: 55.7%"></span>
+                </div>
+              </td>
+              <td><span class="found"><tp-icon name="check" size="16" class="i-good"></tp-icon>Normal</span></td>
+              <td class="r">58.3</td>
+            </tr>
+            <tr>
+              <th scope="row">Midday</th>
+              <td class="r">196</td>
+              <td class="r">49.0%</td>
+              <td class="r"><span class="strong gain">+$1,592.14</span></td>
+              <td>
+                <span class="mini-bar">
+                  <span class="bar-zero" style="left: 36.9%"></span>
+                  <span class="bar" style="left: 36.9%; width: 58.4%; border-radius: 0 4px 4px 0; background: var(--gain-mark)"></span>
+                </span>
+              </td>
+              <td>
+                <div class="range" role="img" aria-label="Slippage -1.4 bps, expected 2.4, normal -6.9 to 11.8">
+                  <span class="range-zero" style="left: 43.5%"></span>
+                  <span class="range-band" style="left: 20.5%; width: 62.1%"></span>
+                  <span class="range-expected" style="left: 51.5%"></span>
+                  <span class="range-dot" style="left: 38.9%"></span>
+                </div>
+              </td>
+              <td><span class="found"><tp-icon name="check" size="16" class="i-good"></tp-icon>Normal</span></td>
+              <td class="r">62.2</td>
+            </tr>
+            <tr>
+              <th scope="row">Closing</th>
+              <td class="r">36</td>
+              <td class="r">41.7%</td>
+              <td class="r"><span class="strong gain">+$572.25</span></td>
+              <td>
+                <span class="mini-bar">
+                  <span class="bar-zero" style="left: 36.9%"></span>
+                  <span class="bar" style="left: 36.9%; width: 21.0%; border-radius: 0 4px 4px 0; background: var(--gain-mark)"></span>
+                </span>
+              </td>
+              <td>
+                <div class="range" role="img" aria-label="Slippage 0.8 bps, expected 1.5, normal -1.7 to 4.7">
+                  <span class="range-zero" style="left: 43.5%"></span>
+                  <span class="range-band" style="left: 37.7%; width: 21.3%"></span>
+                  <span class="range-expected" style="left: 48.3%"></span>
+                  <span class="range-dot" style="left: 46.1%"></span>
+                </div>
+              </td>
+              <td><span class="found"><tp-icon name="check" size="16" class="i-good"></tp-icon>Normal</span></td>
+              <td class="r">65.3</td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <td><br></td>
+              <td><br></td>
+              <td><br></td>
+              <td><br></td>
+              <td><br></td>
+              <td>
+                <div class="range-axis">
+                  <span class="range-tick" style="left: 10.2%">−10</span>
+                  <span class="range-tick" style="left: 43.5%">0</span>
+                  <span class="range-tick" style="left: 76.7%">10</span>
+                </div>
+              </td>
+              <td><br></td>
+              <td><br></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <div class="under-table">
+        <div class="legend">
+          <span class="legend-item"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="var(--series)"/></svg>Your slippage</span>
+          <span class="legend-item"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="var(--loss-mark)"/></svg>Above normal</span>
+          <span class="legend-item"><svg width="4" height="16" viewBox="0 0 4 16" aria-hidden="true"><rect x="1" width="2" height="16" fill="var(--ink-2)"/></svg>Expected cost</span>
+          <span class="legend-item"><svg width="22" height="12" viewBox="0 0 22 12" aria-hidden="true"><rect width="22" height="12" rx="4" fill="var(--plum-line)"/></svg>Normal range, 9 of 10 ordinary fills</span>
+        </div>
+        <div class="notice">
+          <tp-icon name="info" size="20" class="i-info"></tp-icon>
+          <p><span class="strong">The difference in P&amp;L may be only chance.</span> If the same 398 trades were dealt out to these times of day at random, the averages would differ at least this much in 80 of 100 cases.</p>
+        </div>
+      </div>
+    </tp-if>
+    <tp-if when="group_peak_hour">
+      <div class="scroll">
+        <table class="t edge tall" aria-label="Results by peak hours">
+          <thead>
+            <tr>
+              <th scope="col" style="width: 14%">Peak hours</th>
+              <th scope="col" class="r" style="width: 7%">Trades</th>
+              <th scope="col" class="r" style="width: 8%">Win rate</th>
+              <th scope="col" class="r" style="width: 10%">Net P&amp;L</th>
+              <th scope="col" style="width: 14%"><span class="visually-hidden">Net P&amp;L as a bar</span></th>
+              <th scope="col" style="width: 26%">Slippage and the normal range, bps</th>
+              <th scope="col" style="width: 13%">Slippage is</th>
+              <th scope="col" class="r" style="width: 8%">Efficiency</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Off-peak hours</th>
+              <td class="r">200</td>
+              <td class="r">49.0%</td>
+              <td class="r"><span class="strong gain">+$1,648.80</span></td>
+              <td>
+                <span class="mini-bar">
+                  <span class="bar-zero" style="left: 17.8%"></span>
+                  <span class="bar" style="left: 17.8%; width: 76.1%; border-radius: 0 4px 4px 0; background: var(--gain-mark)"></span>
+                </span>
+              </td>
+              <td>
+                <div class="range" role="img" aria-label="Slippage -1.4 bps, expected 2.4, normal -6.9 to 11.8">
+                  <span class="range-zero" style="left: 43.4%"></span>
+                  <span class="range-band" style="left: 20.0%; width: 63.2%"></span>
+                  <span class="range-expected" style="left: 51.6%"></span>
+                  <span class="range-dot" style="left: 38.8%"></span>
+                </div>
+              </td>
+              <td><span class="found"><tp-icon name="check" size="16" class="i-good"></tp-icon>Normal</span></td>
+              <td class="r">62.2</td>
+            </tr>
+            <tr>
+              <th scope="row">Peak hours</th>
+              <td class="r">202</td>
+              <td class="r">42.6%</td>
+              <td class="r"><span class="strong loss">−$358.04</span></td>
+              <td>
+                <span class="mini-bar">
+                  <span class="bar-zero" style="left: 17.8%"></span>
+                  <span class="bar" style="left: 1.3%; width: 16.5%; border-radius: 4px 0 0 4px; background: var(--loss-mark)"></span>
+                </span>
+              </td>
+              <td>
+                <div class="range" role="img" aria-label="Slippage 3.6 bps, expected 2.0, normal -9.3 to 13.2">
+                  <span class="range-zero" style="left: 43.4%"></span>
+                  <span class="range-band" style="left: 11.9%; width: 76.2%"></span>
+                  <span class="range-expected" style="left: 50.0%"></span>
+                  <span class="range-dot" style="left: 55.7%"></span>
+                </div>
+              </td>
+              <td><span class="found"><tp-icon name="check" size="16" class="i-good"></tp-icon>Normal</span></td>
+              <td class="r">59.4</td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <td><br></td>
+              <td><br></td>
+              <td><br></td>
+              <td><br></td>
+              <td><br></td>
+              <td>
+                <div class="range-axis">
+                  <span class="range-tick" style="left: 9.5%">−10</span>
+                  <span class="range-tick" style="left: 43.4%">0</span>
+                  <span class="range-tick" style="left: 77.3%">10</span>
+                </div>
+              </td>
+              <td><br></td>
+              <td><br></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <div class="under-table">
+        <div class="legend">
+          <span class="legend-item"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="var(--series)"/></svg>Your slippage</span>
+          <span class="legend-item"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="var(--loss-mark)"/></svg>Above normal</span>
+          <span class="legend-item"><svg width="4" height="16" viewBox="0 0 4 16" aria-hidden="true"><rect x="1" width="2" height="16" fill="var(--ink-2)"/></svg>Expected cost</span>
+          <span class="legend-item"><svg width="22" height="12" viewBox="0 0 22 12" aria-hidden="true"><rect width="22" height="12" rx="4" fill="var(--plum-line)"/></svg>Normal range, 9 of 10 ordinary fills</span>
+        </div>
+        <div class="notice">
+          <tp-icon name="info" size="20" class="i-info"></tp-icon>
+          <p><span class="strong">The difference in P&amp;L may be only chance.</span> If the same 402 trades were dealt out to these two groups at random, the averages would differ at least this much in 64 of 100 cases.</p>
+        </div>
+      </div>
+    </tp-if>
+    <tp-if when="group_regime">
+      <div class="scroll">
+        <table class="t edge tall" aria-label="Results by market trend">
+          <thead>
+            <tr>
+              <th scope="col" style="width: 18%">Market trend</th>
+              <th scope="col" class="r" style="width: 9%">Trades</th>
+              <th scope="col" class="r" style="width: 10%">Win rate</th>
+              <th scope="col" class="r" style="width: 13%">Net P&amp;L</th>
+              <th scope="col" style="width: 26%"><span class="visually-hidden">Net P&amp;L as a bar</span></th>
+              <th scope="col" class="r" style="width: 12%">Average per trade</th>
+              <th scope="col" class="r" style="width: 12%">Payoff ratio</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Bullish</th>
+              <td class="r">134</td>
+              <td class="r">44.8%</td>
+              <td class="r"><span class="strong gain">+$1,796.39</span></td>
+              <td>
+                <span class="mini-bar">
+                  <span class="bar-zero" style="left: 43.6%"></span>
+                  <span class="bar" style="left: 43.6%; width: 52.2%; border-radius: 0 4px 4px 0; background: var(--gain-mark)"></span>
+                </span>
+              </td>
+              <td class="r">+$13.41</td>
+              <td class="r">1.44</td>
+            </tr>
+            <tr>
+              <th scope="row">Neutral</th>
+              <td class="r">78</td>
+              <td class="r">47.4%</td>
+              <td class="r"><span class="strong gain">+$1,038.69</span></td>
+              <td>
+                <span class="mini-bar">
+                  <span class="bar-zero" style="left: 43.6%"></span>
+                  <span class="bar" style="left: 43.6%; width: 30.2%; border-radius: 0 4px 4px 0; background: var(--gain-mark)"></span>
+                </span>
+              </td>
+              <td class="r">+$13.32</td>
+              <td class="r">1.30</td>
+            </tr>
+            <tr>
+              <th scope="row">Not available</th>
+              <td class="r">9</td>
+              <td class="r">33.3%</td>
+              <td class="r"><span class="strong loss">−$153.41</span></td>
+              <td>
+                <span class="mini-bar">
+                  <span class="bar-zero" style="left: 43.6%"></span>
+                  <span class="bar" style="left: 39.2%; width: 4.5%; border-radius: 4px 0 0 4px; background: var(--loss-mark)"></span>
+                </span>
+              </td>
+              <td class="r">−$17.05</td>
+              <td class="r">1.44</td>
+            </tr>
+            <tr>
+              <th scope="row">Bearish</th>
+              <td class="r">181</td>
+              <td class="r">46.4%</td>
+              <td class="r"><span class="strong loss">−$1,390.91</span></td>
+              <td>
+                <span class="mini-bar">
+                  <span class="bar-zero" style="left: 43.6%"></span>
+                  <span class="bar" style="left: 3.2%; width: 40.4%; border-radius: 4px 0 0 4px; background: var(--loss-mark)"></span>
+                </span>
+              </td>
+              <td class="r">−$7.68</td>
+              <td class="r">1.05</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="under-table">
+        <div class="notice">
+          <tp-icon name="info" size="20" class="i-info"></tp-icon>
+          <p><span class="strong">The difference in P&amp;L may be only chance.</span> If the same 393 trades were dealt out to these trends at random, the averages would differ at least this much in 66 of 100 cases.</p>
+        </div>
+      </div>
+    </tp-if>
+    <tp-if when="group_execution_type">
+      <div class="scroll">
+        <table class="t edge tall" aria-label="Results by manual or algorithm">
+          <thead>
+            <tr>
+              <th scope="col" style="width: 14%">Manual or algorithm</th>
+              <th scope="col" class="r" style="width: 7%">Trades</th>
+              <th scope="col" class="r" style="width: 8%">Win rate</th>
+              <th scope="col" class="r" style="width: 10%">Net P&amp;L</th>
+              <th scope="col" style="width: 14%"><span class="visually-hidden">Net P&amp;L as a bar</span></th>
+              <th scope="col" style="width: 26%">Slippage and the normal range, bps</th>
+              <th scope="col" style="width: 13%">Slippage is</th>
+              <th scope="col" class="r" style="width: 8%">Efficiency</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Algorithmic</th>
+              <td class="r">284</td>
+              <td class="r">45.8%</td>
+              <td class="r"><span class="strong gain">+$2,759.24</span></td>
+              <td>
+                <span class="mini-bar">
+                  <span class="bar-zero" style="left: 31.7%"></span>
+                  <span class="bar" style="left: 31.7%; width: 63.2%; border-radius: 0 4px 4px 0; background: var(--gain-mark)"></span>
+                </span>
+              </td>
+              <td>
+                <div class="range" role="img" aria-label="Slippage 1.8 bps, expected 2.2, normal -6.3 to 10.7">
+                  <span class="range-zero" style="left: 39.4%"></span>
+                  <span class="range-band" style="left: 8.5%; width: 83.0%"></span>
+                  <span class="range-expected" style="left: 50.0%"></span>
+                  <span class="range-dot" style="left: 48.3%"></span>
+                </div>
+              </td>
+              <td><span class="found"><tp-icon name="check" size="16" class="i-good"></tp-icon>Normal</span></td>
+              <td class="r">60.5</td>
+            </tr>
+            <tr>
+              <th scope="row">Not recorded</th>
+              <td class="r">3</td>
+              <td class="r">33.3%</td>
+              <td class="r"><span class="strong loss">−$186.21</span></td>
+              <td>
+                <span class="mini-bar">
+                  <span class="bar-zero" style="left: 31.7%"></span>
+                  <span class="bar" style="left: 27.5%; width: 4.3%; border-radius: 4px 0 0 4px; background: var(--loss-mark)"></span>
+                </span>
+              </td>
+              <td>
+                <div class="range" role="img" aria-label="Slippage -0.4 bps, expected 0.3, normal -3.6 to 4.1">
+                  <span class="range-zero" style="left: 39.4%"></span>
+                  <span class="range-band" style="left: 22.1%; width: 37.3%"></span>
+                  <span class="range-expected" style="left: 40.7%"></span>
+                  <span class="range-dot" style="left: 37.5%"></span>
+                </div>
+              </td>
+              <td><span class="found"><tp-icon name="check" size="16" class="i-good"></tp-icon>Normal</span></td>
+              <td class="r">61.4</td>
+            </tr>
+            <tr>
+              <th scope="row">Manual</th>
+              <td class="r">115</td>
+              <td class="r">46.1%</td>
+              <td class="r"><span class="strong loss">−$1,282.28</span></td>
+              <td>
+                <span class="mini-bar">
+                  <span class="bar-zero" style="left: 31.7%"></span>
+                  <span class="bar" style="left: 2.4%; width: 29.4%; border-radius: 4px 0 0 4px; background: var(--loss-mark)"></span>
+                </span>
+              </td>
+              <td>
+                <div class="range" role="img" aria-label="Slippage 1.3 bps, expected 1.7, normal -0.2 to 3.7">
+                  <span class="range-zero" style="left: 39.4%"></span>
+                  <span class="range-band" style="left: 38.2%; width: 19.1%"></span>
+                  <span class="range-expected" style="left: 47.8%"></span>
+                  <span class="range-dot" style="left: 45.6%"></span>
+                </div>
+              </td>
+              <td><span class="found"><tp-icon name="check" size="16" class="i-good"></tp-icon>Normal</span></td>
+              <td class="r">61.7</td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <td><br></td>
+              <td><br></td>
+              <td><br></td>
+              <td><br></td>
+              <td><br></td>
+              <td>
+                <div class="range-axis">
+                  <span class="range-tick" style="left: 15.0%">−5</span>
+                  <span class="range-tick" style="left: 39.4%">0</span>
+                  <span class="range-tick" style="left: 63.8%">5</span>
+                  <span class="range-tick" style="left: 88.2%">10</span>
+                </div>
+              </td>
+              <td><br></td>
+              <td><br></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <div class="under-table">
+        <div class="legend">
+          <span class="legend-item"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="var(--series)"/></svg>Your slippage</span>
+          <span class="legend-item"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="var(--loss-mark)"/></svg>Above normal</span>
+          <span class="legend-item"><svg width="4" height="16" viewBox="0 0 4 16" aria-hidden="true"><rect x="1" width="2" height="16" fill="var(--ink-2)"/></svg>Expected cost</span>
+          <span class="legend-item"><svg width="22" height="12" viewBox="0 0 22 12" aria-hidden="true"><rect width="22" height="12" rx="4" fill="var(--plum-line)"/></svg>Normal range, 9 of 10 ordinary fills</span>
+        </div>
+        <div class="notice">
+          <tp-icon name="info" size="20" class="i-info"></tp-icon>
+          <p><span class="strong">The difference in P&amp;L may be only chance.</span> If the same 399 trades were dealt out to these groups at random, the averages would differ at least this much in 42 of 100 cases.</p>
+        </div>
+      </div>
+    </tp-if>
+    <tp-if when="group_direction">
+      <div class="scroll">
+        <table class="t edge tall" aria-label="Results by direction">
+          <thead>
+            <tr>
+              <th scope="col" style="width: 18%">Direction</th>
+              <th scope="col" class="r" style="width: 9%">Trades</th>
+              <th scope="col" class="r" style="width: 10%">Win rate</th>
+              <th scope="col" class="r" style="width: 13%">Net P&amp;L</th>
+              <th scope="col" style="width: 26%"><span class="visually-hidden">Net P&amp;L as a bar</span></th>
+              <th scope="col" class="r" style="width: 12%">Average per trade</th>
+              <th scope="col" class="r" style="width: 12%">Payoff ratio</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Short</th>
+              <td class="r">211</td>
+              <td class="r">47.9%</td>
+              <td class="r"><span class="strong gain">+$1,867.43</span></td>
+              <td>
+                <span class="mini-bar">
+                  <span class="bar-zero" style="left: 23.6%"></span>
+                  <span class="bar" style="left: 23.6%; width: 70.7%; border-radius: 0 4px 4px 0; background: var(--gain-mark)"></span>
+                </span>
+              </td>
+              <td class="r">+$8.85</td>
+              <td class="r">1.22</td>
+            </tr>
+            <tr>
+              <th scope="row">Long</th>
+              <td class="r">191</td>
+              <td class="r">43.5%</td>
+              <td class="r"><span class="strong loss">−$576.67</span></td>
+              <td>
+                <span class="mini-bar">
+                  <span class="bar-zero" style="left: 23.6%"></span>
+                  <span class="bar" style="left: 1.7%; width: 21.8%; border-radius: 4px 0 0 4px; background: var(--loss-mark)"></span>
+                </span>
+              </td>
+              <td class="r">−$3.02</td>
+              <td class="r">1.26</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="under-table">
+        <div class="notice">
+          <tp-icon name="info" size="20" class="i-info"></tp-icon>
+          <p><span class="strong">The difference in P&amp;L may be only chance.</span> If the same 402 trades were dealt out to these two directions at random, the averages would differ at least this much in 60 of 100 cases.</p>
+        </div>
+      </div>
+    </tp-if>
+    <tp-if when="group_symbol">
+      <div class="scroll">
+        <table class="t edge tall" aria-label="Results by symbol">
+          <thead>
+            <tr>
+              <th scope="col" style="width: 18%">Symbol</th>
+              <th scope="col" class="r" style="width: 9%">Trades</th>
+              <th scope="col" class="r" style="width: 10%">Win rate</th>
+              <th scope="col" class="r" style="width: 13%">Net P&amp;L</th>
+              <th scope="col" style="width: 26%"><span class="visually-hidden">Net P&amp;L as a bar</span></th>
+              <th scope="col" class="r" style="width: 12%">Average per trade</th>
+              <th scope="col" class="r" style="width: 12%">Payoff ratio</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">CBRS</th>
+              <td class="r">8</td>
+              <td class="r">87.5%</td>
+              <td class="r"><span class="strong gain">+$1,410.87</span></td>
+              <td>
+                <span class="mini-bar">
+                  <span class="bar-zero" style="left: 60.9%"></span>
+                  <span class="bar" style="left: 60.9%; width: 36.2%; border-radius: 0 4px 4px 0; background: var(--gain-mark)"></span>
+                </span>
+              </td>
+              <td class="r">+$176.36</td>
+              <td class="r">10.99</td>
+            </tr>
+            <tr>
+              <th scope="row">MSFT</th>
+              <td class="r">7</td>
+              <td class="r">85.7%</td>
+              <td class="r"><span class="strong gain">+$1,359.74</span></td>
+              <td>
+                <span class="mini-bar">
+                  <span class="bar-zero" style="left: 60.9%"></span>
+                  <span class="bar" style="left: 60.9%; width: 34.9%; border-radius: 0 4px 4px 0; background: var(--gain-mark)"></span>
+                </span>
+              </td>
+              <td class="r">+$194.25</td>
+              <td class="r">3.69</td>
+            </tr>
+            <tr>
+              <th scope="row">FCX</th>
+              <td class="r">8</td>
+              <td class="r">50.0%</td>
+              <td class="r"><span class="strong gain">+$960.27</span></td>
+              <td>
+                <span class="mini-bar">
+                  <span class="bar-zero" style="left: 60.9%"></span>
+                  <span class="bar" style="left: 60.9%; width: 24.6%; border-radius: 0 4px 4px 0; background: var(--gain-mark)"></span>
+                </span>
+              </td>
+              <td class="r">+$120.03</td>
+              <td class="r">10.55</td>
+            </tr>
+            <tr>
+              <th scope="row">DIS</th>
+              <td class="r">7</td>
+              <td class="r">42.9%</td>
+              <td class="r"><span class="strong gain">+$775.14</span></td>
+              <td>
+                <span class="mini-bar">
+                  <span class="bar-zero" style="left: 60.9%"></span>
+                  <span class="bar" style="left: 60.9%; width: 19.9%; border-radius: 0 4px 4px 0; background: var(--gain-mark)"></span>
+                </span>
+              </td>
+              <td class="r">+$110.73</td>
+              <td class="r">3.96</td>
+            </tr>
+            <tr>
+              <th scope="row">NVR</th>
+              <td class="r">7</td>
+              <td class="r">71.4%</td>
+              <td class="r"><span class="strong gain">+$728.87</span></td>
+              <td>
+                <span class="mini-bar">
+                  <span class="bar-zero" style="left: 60.9%"></span>
+                  <span class="bar" style="left: 60.9%; width: 18.7%; border-radius: 0 4px 4px 0; background: var(--gain-mark)"></span>
+                </span>
+              </td>
+              <td class="r">+$104.12</td>
+              <td class="r">5.86</td>
+            </tr>
+            <tr>
+              <th scope="row">HD</th>
+              <td class="r">5</td>
+              <td class="r">60.0%</td>
+              <td class="r"><span class="strong gain">+$701.82</span></td>
+              <td>
+                <span class="mini-bar">
+                  <span class="bar-zero" style="left: 60.9%"></span>
+                  <span class="bar" style="left: 60.9%; width: 18.0%; border-radius: 0 4px 4px 0; background: var(--gain-mark)"></span>
+                </span>
+              </td>
+              <td class="r">+$140.36</td>
+              <td class="r">7.01</td>
+            </tr>
+            <tr>
+              <th scope="row">CAKE</th>
+              <td class="r">8</td>
+              <td class="r">50.0%</td>
+              <td class="r"><span class="strong loss">−$592.74</span></td>
+              <td>
+                <span class="mini-bar">
+                  <span class="bar-zero" style="left: 60.9%"></span>
+                  <span class="bar" style="left: 45.7%; width: 15.2%; border-radius: 4px 0 0 4px; background: var(--loss-mark)"></span>
+                </span>
+              </td>
+              <td class="r">−$74.09</td>
+              <td class="r">0.60</td>
+            </tr>
+            <tr>
+              <th scope="row">AMD</th>
+              <td class="r">6</td>
+              <td class="r">33.3%</td>
+              <td class="r"><span class="strong loss">−$605.20</span></td>
+              <td>
+                <span class="mini-bar">
+                  <span class="bar-zero" style="left: 60.9%"></span>
+                  <span class="bar" style="left: 45.4%; width: 15.5%; border-radius: 4px 0 0 4px; background: var(--loss-mark)"></span>
+                </span>
+              </td>
+              <td class="r">−$100.87</td>
+              <td class="r">0.79</td>
+            </tr>
+            <tr>
+              <th scope="row">CRM</th>
+              <td class="r">3</td>
+              <td class="r">0.0%</td>
+              <td class="r"><span class="strong loss">−$670.84</span></td>
+              <td>
+                <span class="mini-bar">
+                  <span class="bar-zero" style="left: 60.9%"></span>
+                  <span class="bar" style="left: 43.7%; width: 17.2%; border-radius: 4px 0 0 4px; background: var(--loss-mark)"></span>
+                </span>
+              </td>
+              <td class="r">−$223.62</td>
+              <td class="r">N/A</td>
+            </tr>
+            <tr>
+              <th scope="row">NEE</th>
+              <td class="r">5</td>
+              <td class="r">0.0%</td>
+              <td class="r"><span class="strong loss">−$1,194.48</span></td>
+              <td>
+                <span class="mini-bar">
+                  <span class="bar-zero" style="left: 60.9%"></span>
+                  <span class="bar" style="left: 30.3%; width: 30.6%; border-radius: 4px 0 0 4px; background: var(--loss-mark)"></span>
+                </span>
+              </td>
+              <td class="r">−$238.90</td>
+              <td class="r">N/A</td>
+            </tr>
+            <tr>
+              <th scope="row">SHAK</th>
+              <td class="r">7</td>
+              <td class="r">28.6%</td>
+              <td class="r"><span class="strong loss">−$1,539.87</span></td>
+              <td>
+                <span class="mini-bar">
+                  <span class="bar-zero" style="left: 60.9%"></span>
+                  <span class="bar" style="left: 21.4%; width: 39.5%; border-radius: 4px 0 0 4px; background: var(--loss-mark)"></span>
+                </span>
+              </td>
+              <td class="r">−$219.98</td>
+              <td class="r">0.65</td>
+            </tr>
+            <tr>
+              <th scope="row">DAL</th>
+              <td class="r">5</td>
+              <td class="r">0.0%</td>
+              <td class="r"><span class="strong loss">−$2,198.90</span></td>
+              <td>
+                <span class="mini-bar">
+                  <span class="bar-zero" style="left: 60.9%"></span>
+                  <span class="bar" style="left: 4.5%; width: 56.4%; border-radius: 4px 0 0 4px; background: var(--loss-mark)"></span>
+                </span>
+              </td>
+              <td class="r">−$439.78</td>
+              <td class="r">N/A</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="under-table">
+        <div class="notice">
+          <tp-icon name="info" size="20" class="i-info"></tp-icon>
+          <p><span class="strong">The 6 best and the 6 worst of 67 symbols.</span> Most symbols have fewer than 10 trades, so their order can change with every new trade.</p>
+        </div>
+      </div>
+    </tp-if>
+  </main>
+  <tp-if when="newSession">
+    <div class="veil"></div>
+    <section class="dialog small" role="dialog" aria-modal="true" aria-label="New session">
+      <h2>New session</h2>
+      <div class="dialog-form">
+        <label class="field">
+          <span class="field-label">Session name</span>
+          <span class="input">
+            <input class="bare" type="text" placeholder="Q1 execution review" value="{{ field_1 }}" onchange="{{ edit_field_1 }}">
+          </span>
+          <span class="hint">A session keeps one set of trades and its results together.</span>
+        </label>
+        <label class="option">
+          <span class="tick">
+            <input class="tick-input" type="checkbox" checked="{{ tick_1 }}" onchange="{{ flip_tick_1 }}">
+            <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+          </span>
+          <span>Simulated trading <span class="muted">Marks every result as simulated</span></span>
+        </label>
+        <div class="confirm-buttons">
+          <button class="btn primary" type="button" onclick="{{ closeAll }}">Create session</button>
+          <button class="btn" type="button" onclick="{{ closeAll }}">Cancel</button>
+        </div>
+      </div>
+    </section>
+  </tp-if>
+  <tp-if when="deleteSession">
+    <div class="veil"></div>
+    <section class="dialog small" role="dialog" aria-modal="true" aria-label="Delete the session">
+      <h2>Delete the session Autumn 2026?</h2>
+      <p class="soft">This removes its imports, results, and conversations. It cannot be undone. Your original files are not touched.</p>
+      <div class="confirm-buttons">
+        <button class="btn" type="button" onclick="{{ closeAll }}">Keep the session</button>
+        <button class="btn danger" type="button" onclick="{{ closeAll }}">Delete the session</button>
+      </div>
+    </section>
+  </tp-if>
+</div>
+</template>
+<script src="prototype.js"></script>
+<script>
+class Page extends Prototype {
+  state = { theme: '', menu: '', dialog: '', group: 'broker' };
+  renderVals() {
+    const s = this.state, p = this.props, set = (x) => () => this.setState(x);
+    const theme = s.theme || p.theme || 'light';
+    const v = { theme, frame: p.frame || 'burgundy', flipTheme: set({ theme: theme === 'dark' ? 'light' : 'dark' }) };
+    Object.assign(v, {
+      sessionMenu: s.menu === 'session', openSessions: set({ menu: s.menu === 'session' ? '' : 'session' }),
+      runMenu: s.menu === 'run', openRuns: set({ menu: s.menu === 'run' ? '' : 'run' }),
+      newSession: s.dialog === 'new', askNew: set({ menu: '', dialog: 'new' }),
+      deleteSession: s.dialog === 'delete', askDelete: set({ menu: '', dialog: 'delete' }),
+      closeAll: set({ menu: '', dialog: '' })
+    });
+    const choices = {"group":["broker","strategy","session","peak_hour","regime","execution_type","direction","symbol"]};
+    for (const group of Object.keys(choices)) for (const x of choices[group]) {
+      v[group + '_' + x] = s[group] === x;
+      v['pick_' + group + '_' + x] = set({ [group]: x });
+    }
+    const typed = {"field_1":""};
+    for (const key of Object.keys(typed)) {
+      v[key] = key in s ? s[key] : typed[key];
+      v['edit_' + key] = (e) => this.setState({ [key]: e.target.value });
+    }
+    const ticks = {"tick_1":false};
+    for (const key of Object.keys(ticks)) {
+      v[key] = key in s ? s[key] : ticks[key];
+      v['flip_' + key] = set({ [key]: !v[key] });
+    }
+    return v;
+  }
+}
+show(Page);
+</script>
+</body>
+</html>

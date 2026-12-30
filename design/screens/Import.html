@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Import a file</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;display=swap">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../components.css">
+</head>
+<body>
+<template id="page">
+<div class="app tp" data-theme="{{ theme }}" data-frame="{{ frame }}">
+  <nav class="rail" aria-label="Main menu">
+    <a class="brand" href="Main.html">
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+        <rect width="28" height="28" rx="7" fill="#fdf4f8"/>
+        <path d="M6 19.5l5-5.5 4 3.5 7-9" fill="none" stroke="#8a1c4c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="22" cy="8.5" r="2.9" fill="#7a3aa8"/>
+      </svg>
+      <span>TRADE PERFORMER</span>
+    </a>
+    <div class="anchor">
+      <button class="switch" type="button" aria-label="Change the session" aria-expanded="{{ sessionMenu }}" onclick="{{ openSessions }}">
+        <span class="switch-text"><span class="switch-name">Autumn 2026</span><span class="switch-note">Session, 410 trades</span></span>
+        <tp-icon name="updown" size="18"></tp-icon>
+      </button>
+      <tp-if when="sessionMenu">
+        <div class="menu">
+          <p class="menu-label">Sessions</p>
+          <button class="menu-item" type="button" onclick="{{ closeAll }}">
+            <tp-icon name="check" size="17" class="i-info"></tp-icon>
+            <span class="grow strong">Autumn 2026</span>
+            <span class="hint">410 trades</span>
+          </button>
+          <button class="menu-item" type="button" onclick="{{ closeAll }}">
+            <span class="tab-stop"></span>
+            <span class="grow">Summer 2026</span>
+            <span class="hint">Simulated</span>
+          </button>
+          <div class="menu-line"></div>
+          <button class="menu-item" type="button" onclick="{{ askNew }}"><tp-icon name="plus" size="17" class="i-info"></tp-icon>New session</button>
+          <button class="menu-item danger" type="button" onclick="{{ askDelete }}"><tp-icon name="trash" size="17"></tp-icon>Delete this session</button>
+        </div>
+      </tp-if>
+    </div>
+    <div class="nav">
+      <a class="nav-item" href="Main.html"><tp-icon name="overview" size="19"></tp-icon><span>Overview</span></a>
+      <p class="nav-group">Trades</p>
+      <a class="nav-item" href="Blotter.html">
+        <tp-icon name="blotter" size="19"></tp-icon>
+        <span>Blotter</span>
+        <span class="nav-count">410</span>
+      </a>
+      <a class="nav-item" href="Import.html" aria-current="page"><tp-icon name="import" size="19"></tp-icon><span>Import</span></a>
+      <p class="nav-group">Insights</p>
+      <a class="nav-item" href="Performance.html"><tp-icon name="performance" size="19"></tp-icon><span>Performance</span></a>
+      <a class="nav-item" href="Assistant.html"><tp-icon name="assistant" size="19"></tp-icon><span>Assistant</span></a>
+      <a class="nav-item" href="Knowledge.html"><tp-icon name="knowledge" size="19"></tp-icon><span>Knowledge base</span></a>
+      <a class="nav-item" href="Events.html"><tp-icon name="events" size="19"></tp-icon><span>Historical events</span></a>
+    </div>
+    <div class="rail-foot">
+      <span class="avatar" aria-hidden="true">LU</span>
+      <span class="grow"><span class="strong">Local user</span><br><span class="switch-note">Administrator</span></span>
+      <button class="frame-btn" type="button" aria-label="Change between light and dark" onclick="{{ flipTheme }}">
+        <tp-icon name="theme" size="19"></tp-icon>
+      </button>
+    </div>
+  </nav>
+  <main class="sheet">
+    <header class="head">
+      <h1>Import</h1>
+      <span class="badge demo">Demo data, not real results</span>
+      <span class="grow"></span>
+      <a class="ask" href="Assistant.html">
+        <tp-icon name="assistant" size="18"></tp-icon>
+        <span>Ask about your trades</span>
+        <span class="key">Ctrl K</span>
+      </a>
+    </header>
+    <nav class="tabs" aria-label="Kind of import">
+      <a class="tab" href="Import.html" aria-current="page">CSV or JSON file</a>
+      <a class="tab" href="ImportFix.html">FIX messages</a>
+    </nav>
+    <div class="split">
+      <div class="split-main">
+        <section class="block file-row">
+          <span class="file-mark"><tp-icon name="file" size="22"></tp-icon></span>
+          <div class="file-text"><h2>demo_with_errors.csv</h2><p class="soft">7 rows, 17 columns. Every column was recognised.</p></div>
+          <button class="btn" type="button">Choose another file</button>
+        </section>
+        <section class="block form-grid file-form">
+          <div class="field">
+            <span class="field-label">One row is</span>
+            <div class="seg" role="group" aria-label="One row is">
+              <button class="seg-item" type="button" aria-pressed="{{ row_fill }}" onclick="{{ pick_row_fill }}">One fill</button>
+              <button class="seg-item" type="button" aria-pressed="{{ row_trade }}" onclick="{{ pick_row_trade }}">One completed trade</button>
+            </div>
+          </div>
+          <label class="field">
+            <span class="field-label">Time zone, for times without an offset</span>
+            <span class="input">
+              <select class="bare pick-list">
+                <option>America/New_York</option>
+                <option>America/Chicago</option>
+                <option>Europe/London</option>
+                <option>UTC</option>
+                <option>Asia/Karachi</option>
+              </select>
+              <tp-icon name="down" size="16"></tp-icon>
+            </span>
+          </label>
+        </section>
+        <div class="title-row pad gap-top"><h2>Columns</h2><button class="text-btn" type="button">Show all 19 fields</button></div>
+        <div class="scroll">
+          <table class="t edge" aria-label="Columns">
+            <thead>
+              <tr>
+                <th scope="col" style="width: 34%">TRADE PERFORMER needs</th>
+                <th scope="col" style="width: 36%">Column in your file</th>
+                <th scope="col" style="width: 30%">First value</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Symbol</th>
+                <td>
+                  <span class="input slim">
+                    <select class="bare pick-list" aria-label="Column for Symbol">
+                      <option>symbol</option>
+                      <option>exec_id</option>
+                      <option>side</option>
+                      <option>quantity</option>
+                      <option>price</option>
+                      <option>executed_at</option>
+                      <option>order_time</option>
+                      <option>order_id</option>
+                      <option>order_type</option>
+                      <option>limit_price</option>
+                      <option>fees</option>
+                      <option>broker</option>
+                      <option>strategy_id</option>
+                      <option>trader</option>
+                      <option>execution_type</option>
+                      <option>planned_stop_price</option>
+                      <option>planned_target_price</option>
+                    </select>
+                    <tp-icon name="down" size="16"></tp-icon>
+                  </span>
+                </td>
+                <td><span class="soft">ARM</span></td>
+              </tr>
+              <tr>
+                <th scope="row">Side</th>
+                <td>
+                  <span class="input slim">
+                    <select class="bare pick-list" aria-label="Column for Side">
+                      <option>side</option>
+                      <option>exec_id</option>
+                      <option>symbol</option>
+                      <option>quantity</option>
+                      <option>price</option>
+                      <option>executed_at</option>
+                      <option>order_time</option>
+                      <option>order_id</option>
+                      <option>order_type</option>
+                      <option>limit_price</option>
+                      <option>fees</option>
+                      <option>broker</option>
+                      <option>strategy_id</option>
+                      <option>trader</option>
+                      <option>execution_type</option>
+                      <option>planned_stop_price</option>
+                      <option>planned_target_price</option>
+                    </select>
+                    <tp-icon name="down" size="16"></tp-icon>
+                  </span>
+                </td>
+                <td><span class="soft">SELL_SHORT</span></td>
+              </tr>
+              <tr>
+                <th scope="row">Quantity</th>
+                <td>
+                  <span class="input slim">
+                    <select class="bare pick-list" aria-label="Column for Quantity">
+                      <option>quantity</option>
+                      <option>exec_id</option>
+                      <option>symbol</option>
+                      <option>side</option>
+                      <option>price</option>
+                      <option>executed_at</option>
+                      <option>order_time</option>
+                      <option>order_id</option>
+                      <option>order_type</option>
+                      <option>limit_price</option>
+                      <option>fees</option>
+                      <option>broker</option>
+                      <option>strategy_id</option>
+                      <option>trader</option>
+                      <option>execution_type</option>
+                      <option>planned_stop_price</option>
+                      <option>planned_target_price</option>
+                    </select>
+                    <tp-icon name="down" size="16"></tp-icon>
+                  </span>
+                </td>
+                <td><span class="soft">28</span></td>
+              </tr>
+              <tr>
+                <th scope="row">Price</th>
+                <td>
+                  <span class="input slim">
+                    <select class="bare pick-list" aria-label="Column for Price">
+                      <option>price</option>
+                      <option>exec_id</option>
+                      <option>symbol</option>
+                      <option>side</option>
+                      <option>quantity</option>
+                      <option>executed_at</option>
+                      <option>order_time</option>
+                      <option>order_id</option>
+                      <option>order_type</option>
+                      <option>limit_price</option>
+                      <option>fees</option>
+                      <option>broker</option>
+                      <option>strategy_id</option>
+                      <option>trader</option>
+                      <option>execution_type</option>
+                      <option>planned_stop_price</option>
+                      <option>planned_target_price</option>
+                    </select>
+                    <tp-icon name="down" size="16"></tp-icon>
+                  </span>
+                </td>
+                <td><span class="soft">226.2664</span></td>
+              </tr>
+              <tr>
+                <th scope="row">Time of the fill</th>
+                <td>
+                  <span class="input slim">
+                    <select class="bare pick-list" aria-label="Column for Time of the fill">
+                      <option>executed_at</option>
+                      <option>exec_id</option>
+                      <option>symbol</option>
+                      <option>side</option>
+                      <option>quantity</option>
+                      <option>price</option>
+                      <option>order_time</option>
+                      <option>order_id</option>
+                      <option>order_type</option>
+                      <option>limit_price</option>
+                      <option>fees</option>
+                      <option>broker</option>
+                      <option>strategy_id</option>
+                      <option>trader</option>
+                      <option>execution_type</option>
+                      <option>planned_stop_price</option>
+                      <option>planned_target_price</option>
+                    </select>
+                    <tp-icon name="down" size="16"></tp-icon>
+                  </span>
+                </td>
+                <td><span class="soft">2026-08-03 09:55:04</span></td>
+              </tr>
+              <tr>
+                <th scope="row">Fees <span class="muted small">optional</span></th>
+                <td>
+                  <span class="input slim">
+                    <select class="bare pick-list" aria-label="Column for Fees">
+                      <option>fees</option>
+                      <option>exec_id</option>
+                      <option>symbol</option>
+                      <option>side</option>
+                      <option>quantity</option>
+                      <option>price</option>
+                      <option>executed_at</option>
+                      <option>order_time</option>
+                      <option>order_id</option>
+                      <option>order_type</option>
+                      <option>limit_price</option>
+                      <option>broker</option>
+                      <option>strategy_id</option>
+                      <option>trader</option>
+                      <option>execution_type</option>
+                      <option>planned_stop_price</option>
+                      <option>planned_target_price</option>
+                    </select>
+                    <tp-icon name="down" size="16"></tp-icon>
+                  </span>
+                </td>
+                <td><span class="soft">0.45</span></td>
+              </tr>
+              <tr>
+                <th scope="row">Broker <span class="muted small">optional</span></th>
+                <td>
+                  <span class="input slim">
+                    <select class="bare pick-list" aria-label="Column for Broker">
+                      <option>broker</option>
+                      <option>exec_id</option>
+                      <option>symbol</option>
+                      <option>side</option>
+                      <option>quantity</option>
+                      <option>price</option>
+                      <option>executed_at</option>
+                      <option>order_time</option>
+                      <option>order_id</option>
+                      <option>order_type</option>
+                      <option>limit_price</option>
+                      <option>fees</option>
+                      <option>strategy_id</option>
+                      <option>trader</option>
+                      <option>execution_type</option>
+                      <option>planned_stop_price</option>
+                      <option>planned_target_price</option>
+                    </select>
+                    <tp-icon name="down" size="16"></tp-icon>
+                  </span>
+                </td>
+                <td><span class="soft">DemoBroker C</span></td>
+              </tr>
+              <tr>
+                <th scope="row">Strategy <span class="muted small">optional</span></th>
+                <td>
+                  <span class="input slim">
+                    <select class="bare pick-list" aria-label="Column for Strategy">
+                      <option>strategy_id</option>
+                      <option>exec_id</option>
+                      <option>symbol</option>
+                      <option>side</option>
+                      <option>quantity</option>
+                      <option>price</option>
+                      <option>executed_at</option>
+                      <option>order_time</option>
+                      <option>order_id</option>
+                      <option>order_type</option>
+                      <option>limit_price</option>
+                      <option>fees</option>
+                      <option>broker</option>
+                      <option>trader</option>
+                      <option>execution_type</option>
+                      <option>planned_stop_price</option>
+                      <option>planned_target_price</option>
+                    </select>
+                    <tp-icon name="down" size="16"></tp-icon>
+                  </span>
+                </td>
+                <td><span class="soft">IMPORT-TEST</span></td>
+              </tr>
+              <tr>
+                <th scope="row">Order time <span class="muted small">optional</span></th>
+                <td>
+                  <span class="input slim">
+                    <select class="bare pick-list" aria-label="Column for Order time">
+                      <option>order_time</option>
+                      <option>exec_id</option>
+                      <option>symbol</option>
+                      <option>side</option>
+                      <option>quantity</option>
+                      <option>price</option>
+                      <option>executed_at</option>
+                      <option>order_id</option>
+                      <option>order_type</option>
+                      <option>limit_price</option>
+                      <option>fees</option>
+                      <option>broker</option>
+                      <option>strategy_id</option>
+                      <option>trader</option>
+                      <option>execution_type</option>
+                      <option>planned_stop_price</option>
+                      <option>planned_target_price</option>
+                    </select>
+                    <tp-icon name="down" size="16"></tp-icon>
+                  </span>
+                </td>
+                <td><span class="soft">2026-08-03 09:55:02</span></td>
+              </tr>
+              <tr>
+                <th scope="row">Execution <span class="muted small">optional</span></th>
+                <td>
+                  <span class="input slim">
+                    <select class="bare pick-list" aria-label="Column for Execution">
+                      <option>execution_type</option>
+                      <option>exec_id</option>
+                      <option>symbol</option>
+                      <option>side</option>
+                      <option>quantity</option>
+                      <option>price</option>
+                      <option>executed_at</option>
+                      <option>order_time</option>
+                      <option>order_id</option>
+                      <option>order_type</option>
+                      <option>limit_price</option>
+                      <option>fees</option>
+                      <option>broker</option>
+                      <option>strategy_id</option>
+                      <option>trader</option>
+                      <option>planned_stop_price</option>
+                      <option>planned_target_price</option>
+                    </select>
+                    <tp-icon name="down" size="16"></tp-icon>
+                  </span>
+                </td>
+                <td><span class="soft">ALGO</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <aside class="panel" aria-label="Result of the check">
+        <section class="panel-part first-part">
+          <h2 class="part-title">Result of the check</h2>
+          <div class="counts">
+            <div class="count">
+              <p class="figure num">2</p>
+              <p class="found"><tp-icon name="check" size="16" class="i-good"></tp-icon>Ready to import</p>
+            </div>
+            <div class="count">
+              <p class="figure num">4</p>
+              <p class="found"><tp-icon name="flag" size="16" class="i-review"></tp-icon>Rejected</p>
+            </div>
+            <div class="count">
+              <p class="figure num">1</p>
+              <p class="found"><tp-icon name="info" size="16" class="i-info"></tp-icon>Already imported</p>
+            </div>
+            <div class="count">
+              <p class="figure num">0</p>
+              <p class="found"><tp-icon name="info" size="16" class="i-info"></tp-icon>Possible duplicates</p>
+            </div>
+          </div>
+        </section>
+        <section class="panel-part">
+          <div class="title-row tight">
+            <h3>Rejected rows</h3>
+            <button class="text-btn" type="button"><tp-icon name="download" size="17"></tp-icon>Download</button>
+          </div>
+          <div class="reject">
+            <span class="badge">Row 3</span>
+            <p><span class="strong">Price: Empty</span><br><span class="soft">A price is required.</span></p>
+          </div>
+          <div class="reject">
+            <span class="badge">Row 4</span>
+            <p><span class="strong">Symbol: AAPL270115C00300000</span><br><span class="soft">This is an option symbol. Only US-listed equities are supported.</span></p>
+          </div>
+          <div class="reject">
+            <span class="badge">Row 5</span>
+            <p><span class="strong">Time of the fill: 2026-08-03</span><br><span class="soft">The value has a date but no time.</span></p>
+          </div>
+          <div class="reject">
+            <span class="badge">Row 6</span>
+            <p><span class="strong">Quantity: −5</span><br><span class="soft">The quantity must be greater than 0.</span></p>
+          </div>
+        </section>
+        <section class="panel-part options">
+          <label class="option">
+            <span class="tick">
+              <input class="tick-input" type="checkbox" checked="{{ tick_1 }}" onchange="{{ flip_tick_1 }}">
+              <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+            </span>
+            <span>A SELL can also open a short position<br><span class="hint">Only if your file does not mark short sales.</span></span>
+          </label>
+          <label class="option">
+            <span class="tick">
+              <input class="tick-input" type="checkbox" checked="{{ tick_2 }}" onchange="{{ flip_tick_2 }}">
+              <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+            </span>
+            <span>Mark as demo data<br><span class="hint">Results are then labelled as demo data everywhere.</span></span>
+          </label>
+        </section>
+        <div class="panel-foot">
+          <a class="btn primary full" href="Blotter.html">Import 2 fills</a>
+          <p class="hint">Nothing is stored until you press this button. The new trades are analysed at once.</p>
+        </div>
+      </aside>
+    </div>
+  </main>
+  <tp-if when="newSession">
+    <div class="veil"></div>
+    <section class="dialog small" role="dialog" aria-modal="true" aria-label="New session">
+      <h2>New session</h2>
+      <div class="dialog-form">
+        <label class="field">
+          <span class="field-label">Session name</span>
+          <span class="input">
+            <input class="bare" type="text" placeholder="Q1 execution review" value="{{ field_1 }}" onchange="{{ edit_field_1 }}">
+          </span>
+          <span class="hint">A session keeps one set of trades and its results together.</span>
+        </label>
+        <label class="option">
+          <span class="tick">
+            <input class="tick-input" type="checkbox" checked="{{ tick_3 }}" onchange="{{ flip_tick_3 }}">
+            <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+          </span>
+          <span>Simulated trading <span class="muted">Marks every result as simulated</span></span>
+        </label>
+        <div class="confirm-buttons">
+          <button class="btn primary" type="button" onclick="{{ closeAll }}">Create session</button>
+          <button class="btn" type="button" onclick="{{ closeAll }}">Cancel</button>
+        </div>
+      </div>
+    </section>
+  </tp-if>
+  <tp-if when="deleteSession">
+    <div class="veil"></div>
+    <section class="dialog small" role="dialog" aria-modal="true" aria-label="Delete the session">
+      <h2>Delete the session Autumn 2026?</h2>
+      <p class="soft">This removes its imports, results, and conversations. It cannot be undone. Your original files are not touched.</p>
+      <div class="confirm-buttons">
+        <button class="btn" type="button" onclick="{{ closeAll }}">Keep the session</button>
+        <button class="btn danger" type="button" onclick="{{ closeAll }}">Delete the session</button>
+      </div>
+    </section>
+  </tp-if>
+</div>
+</template>
+<script src="prototype.js"></script>
+<script>
+class Page extends Prototype {
+  state = { theme: '', menu: '', dialog: '', row: 'fill' };
+  renderVals() {
+    const s = this.state, p = this.props, set = (x) => () => this.setState(x);
+    const theme = s.theme || p.theme || 'light';
+    const v = { theme, frame: p.frame || 'burgundy', flipTheme: set({ theme: theme === 'dark' ? 'light' : 'dark' }) };
+    Object.assign(v, {
+      sessionMenu: s.menu === 'session', openSessions: set({ menu: s.menu === 'session' ? '' : 'session' }),
+      runMenu: s.menu === 'run', openRuns: set({ menu: s.menu === 'run' ? '' : 'run' }),
+      newSession: s.dialog === 'new', askNew: set({ menu: '', dialog: 'new' }),
+      deleteSession: s.dialog === 'delete', askDelete: set({ menu: '', dialog: 'delete' }),
+      closeAll: set({ menu: '', dialog: '' })
+    });
+    const choices = {"row":["fill","trade"]};
+    for (const group of Object.keys(choices)) for (const x of choices[group]) {
+      v[group + '_' + x] = s[group] === x;
+      v['pick_' + group + '_' + x] = set({ [group]: x });
+    }
+    const typed = {"field_1":""};
+    for (const key of Object.keys(typed)) {
+      v[key] = key in s ? s[key] : typed[key];
+      v['edit_' + key] = (e) => this.setState({ [key]: e.target.value });
+    }
+    const ticks = {"tick_1":false,"tick_2":true,"tick_3":false};
+    for (const key of Object.keys(ticks)) {
+      v[key] = key in s ? s[key] : ticks[key];
+      v['flip_' + key] = set({ [key]: !v[key] });
+    }
+    return v;
+  }
+}
+show(Page);
+</script>
+</body>
+</html>

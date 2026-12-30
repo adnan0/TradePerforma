@@ -1,0 +1,310 @@
+{
+ "version": "order-cost-example",
+ "created": "2026-12-29",
+ "period": "August to October 2026",
+ "period_start": "2026-08-01",
+ "period_end": "2026-10-31",
+ "source": "Invented figures for tests",
+ "spread": {
+  "features": [
+   "price",
+   "log_dollar_volume",
+   "log_range_bps"
+  ],
+  "base": 0.0,
+  "trees": [
+   {
+    "feature": [
+     1,
+     1,
+     2,
+     -1,
+     -1,
+     -1,
+     -1
+    ],
+    "threshold": [
+     20.0,
+     16.0,
+     5.5,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "left": [
+     1,
+     3,
+     5,
+     -1,
+     -1,
+     -1,
+     -1
+    ],
+    "right": [
+     2,
+     4,
+     6,
+     -1,
+     -1,
+     -1,
+     -1
+    ],
+    "value": [
+     0.0,
+     0.0,
+     0.0,
+     3.6888794541139363,
+     1.6094379124341003,
+     -0.5108256237659907,
+     -0.10536051565782628
+    ]
+   },
+   {
+    "feature": [
+     0,
+     -1,
+     -1
+    ],
+    "threshold": [
+     5.0,
+     0.0,
+     0.0
+    ],
+    "left": [
+     1,
+     -1,
+     -1
+    ],
+    "right": [
+     2,
+     -1,
+     -1
+    ],
+    "value": [
+     0.0,
+     0.9162907318741551,
+     0.0
+    ]
+   }
+  ]
+ },
+ "cost": {
+  "unit": "half spread",
+  "features": [
+   "broker",
+   "quote_bps",
+   "log_value",
+   "market"
+  ],
+  "base": 0.16666666666666666,
+  "trees": [
+   {
+    "feature": [
+     1,
+     -1,
+     2,
+     -1,
+     -1
+    ],
+    "threshold": [
+     0.75,
+     0.0,
+     10.0,
+     0.0,
+     0.0
+    ],
+    "left": [
+     1,
+     -1,
+     3,
+     -1,
+     -1
+    ],
+    "right": [
+     2,
+     -1,
+     4,
+     -1,
+     -1
+    ],
+    "value": [
+     0.0,
+     0.3333333333333333,
+     0.0,
+     0.16666666666666666,
+     0.6666666666666666
+    ]
+   },
+   {
+    "feature": [
+     0,
+     -1,
+     0,
+     -1,
+     -1
+    ],
+    "threshold": [
+     2,
+     0.0,
+     6,
+     0.0,
+     0.0
+    ],
+    "left": [
+     1,
+     -1,
+     3,
+     -1,
+     -1
+    ],
+    "right": [
+     2,
+     -1,
+     4,
+     -1,
+     -1
+    ],
+    "value": [
+     0.0,
+     -0.16666666666666666,
+     0.0,
+     0.0,
+     0.3333333333333333
+    ]
+   },
+   {
+    "feature": [
+     3,
+     -1,
+     -1
+    ],
+    "threshold": [
+     0.5,
+     0.0,
+     0.0
+    ],
+    "left": [
+     1,
+     -1,
+     -1
+    ],
+    "right": [
+     2,
+     -1,
+     -1
+    ],
+    "value": [
+     0.0,
+     -0.16666666666666666,
+     0.16666666666666666
+    ]
+   }
+  ]
+ },
+ "impact": {
+  "y": 0.5,
+  "from_usd": 100000,
+  "full_from_usd": 1000000
+ },
+ "usual_size_usd": 2000000,
+ "usual_share_of_volume": 0.01,
+ "error_90": {
+  "known": {
+   "bps": 0.2,
+   "of_spread": 0.005,
+   "of_cost": 0.3
+  },
+  "unknown": {
+   "bps": 0.3,
+   "of_spread": 0.005,
+   "of_cost": 0.4
+  },
+  "new": {
+   "bps": 0.3,
+   "of_spread": 0.005,
+   "of_cost": 0.6
+  },
+  "average": {
+   "bps": 0.05,
+   "of_spread": 0.001,
+   "of_cost": 0.1
+  }
+ },
+ "new_below_days": 5,
+ "lowest_range_bps": 10,
+ "sessions": 20,
+ "brokers": {
+  "EX0": {
+   "name": "Northwind",
+   "names": [
+    "northwind"
+   ],
+   "number": 0
+  },
+  "EX1": {
+   "name": "Blue Harbor",
+   "names": [
+    "blue harbor"
+   ],
+   "number": 1
+  },
+  "EX2": {
+   "name": "Cedar Lane",
+   "names": [
+    "cedar lane"
+   ],
+   "number": 2
+  },
+  "EX3": {
+   "name": "Delta Point",
+   "names": [
+    "delta point"
+   ],
+   "number": 3
+  },
+  "EX4": {
+   "name": "Evergreen",
+   "names": [
+    "evergreen"
+   ],
+   "number": 4
+  },
+  "EX5": {
+   "name": "Falcon Ridge",
+   "names": [
+    "falcon ridge"
+   ],
+   "number": 5
+  },
+  "EX6": {
+   "name": "Granite Bay",
+   "names": [
+    "granite bay"
+   ],
+   "number": 6
+  },
+  "EX7": {
+   "name": "Hollow Oak",
+   "names": [
+    "hollow oak"
+   ],
+   "number": 7
+  },
+  "EX8": {
+   "name": "Ironwood",
+   "names": [
+    "ironwood"
+   ],
+   "number": 8
+  },
+  "EX9": {
+   "name": "Juniper Hill",
+   "names": [
+    "juniper hill"
+   ],
+   "number": 9
+  }
+ },
+ "tests": {}
+}

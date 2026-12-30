@@ -27,7 +27,7 @@ DEFAULT_SIDES = {"BUY": Side.BUY, "B": Side.BUY, "BOUGHT": Side.BUY, "SELL": Sid
                  "SELL_SHORT": Side.SELL_SHORT, "SELL SHORT": Side.SELL_SHORT, "SHORT": Side.SELL_SHORT, "SS": Side.SELL_SHORT}
 MANUAL_WORDS, ALGO_WORDS = {"MANUAL", "M", "DISCRETIONARY"}, {"ALGO", "ALGORITHMIC", "A", "AUTO", "AUTOMATED"}
 OCC_OPTION = re.compile(r"^[A-Z]{1,6}\s*\d{6}[CP]\d{8}$")
-SYMBOL = re.compile(r"^[A-Z]{1,6}([./\- ][A-Z]{1,3})?$")
+SYMBOL = re.compile(r"^[A-Z]{1,6}([./\- ][A-Z]{1,3}){0,2}$")           # A warrant of a share class has two suffixes: NE.WS.A
 DATE_ONLY = re.compile(r"^\s*(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}/\d{1,2}/\d{2,4}|\d{8})\s*$")
 
 

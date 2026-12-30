@@ -21,7 +21,7 @@ from .enums import (
     VolatilityState,
 )
 
-FORMULA_VERSION = "1.1"
+FORMULA_VERSION = "1.2"
 ZERO = Decimal(0)
 
 
@@ -48,6 +48,7 @@ class Execution:
     planned_target_price: Decimal | None = None
     pair_id: UUID | None = None                 # Links the two halves of a round-trip row
     sell_may_open_short: bool = False           # Set when the user says the source uses SELL for short sales
+    waits: bool = False                         # The order type waits for a price or a time, for example a stop order. Only FIX messages and tickets tell
     trade_date: date | None = None
     market_session: MarketSession | None = None
     state: ExecutionState = ExecutionState.ACTIVE

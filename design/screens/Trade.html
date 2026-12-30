@@ -1,0 +1,653 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analysis of one trade</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;display=swap">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../components.css">
+</head>
+<body>
+<template id="page">
+<div class="app tp" data-theme="{{ theme }}" data-frame="{{ frame }}">
+  <nav class="rail" aria-label="Main menu">
+    <a class="brand" href="Main.html">
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+        <rect width="28" height="28" rx="7" fill="#fdf4f8"/>
+        <path d="M6 19.5l5-5.5 4 3.5 7-9" fill="none" stroke="#8a1c4c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="22" cy="8.5" r="2.9" fill="#7a3aa8"/>
+      </svg>
+      <span>TRADE PERFORMER</span>
+    </a>
+    <div class="anchor">
+      <button class="switch" type="button" aria-label="Change the session" aria-expanded="{{ sessionMenu }}" onclick="{{ openSessions }}">
+        <span class="switch-text"><span class="switch-name">Autumn 2026</span><span class="switch-note">Session, 410 trades</span></span>
+        <tp-icon name="updown" size="18"></tp-icon>
+      </button>
+      <tp-if when="sessionMenu">
+        <div class="menu">
+          <p class="menu-label">Sessions</p>
+          <button class="menu-item" type="button" onclick="{{ closeAll }}">
+            <tp-icon name="check" size="17" class="i-info"></tp-icon>
+            <span class="grow strong">Autumn 2026</span>
+            <span class="hint">410 trades</span>
+          </button>
+          <button class="menu-item" type="button" onclick="{{ closeAll }}">
+            <span class="tab-stop"></span>
+            <span class="grow">Summer 2026</span>
+            <span class="hint">Simulated</span>
+          </button>
+          <div class="menu-line"></div>
+          <button class="menu-item" type="button" onclick="{{ askNew }}"><tp-icon name="plus" size="17" class="i-info"></tp-icon>New session</button>
+          <button class="menu-item danger" type="button" onclick="{{ askDelete }}"><tp-icon name="trash" size="17"></tp-icon>Delete this session</button>
+        </div>
+      </tp-if>
+    </div>
+    <div class="nav">
+      <a class="nav-item" href="Main.html"><tp-icon name="overview" size="19"></tp-icon><span>Overview</span></a>
+      <p class="nav-group">Trades</p>
+      <a class="nav-item" href="Blotter.html" aria-current="page">
+        <tp-icon name="blotter" size="19"></tp-icon>
+        <span>Blotter</span>
+        <span class="nav-count">410</span>
+      </a>
+      <a class="nav-item" href="Import.html"><tp-icon name="import" size="19"></tp-icon><span>Import</span></a>
+      <p class="nav-group">Insights</p>
+      <a class="nav-item" href="Performance.html"><tp-icon name="performance" size="19"></tp-icon><span>Performance</span></a>
+      <a class="nav-item" href="Assistant.html"><tp-icon name="assistant" size="19"></tp-icon><span>Assistant</span></a>
+      <a class="nav-item" href="Knowledge.html"><tp-icon name="knowledge" size="19"></tp-icon><span>Knowledge base</span></a>
+      <a class="nav-item" href="Events.html"><tp-icon name="events" size="19"></tp-icon><span>Historical events</span></a>
+    </div>
+    <div class="rail-foot">
+      <span class="avatar" aria-hidden="true">LU</span>
+      <span class="grow"><span class="strong">Local user</span><br><span class="switch-note">Administrator</span></span>
+      <button class="frame-btn" type="button" aria-label="Change between light and dark" onclick="{{ flipTheme }}">
+        <tp-icon name="theme" size="19"></tp-icon>
+      </button>
+    </div>
+  </nav>
+  <main class="sheet">
+    <header class="head">
+      <h1>Blotter</h1>
+      <span class="badge demo">Demo data, not real results</span>
+      <span class="grow"></span>
+      <div class="anchor">
+        <button class="btn pick" type="button" aria-expanded="{{ runMenu }}" onclick="{{ openRuns }}">
+          <span class="pick-label">Analysis</span>
+          <span class="num">30 Dec, 00:49</span>
+          <tp-icon name="down" size="16"></tp-icon>
+        </button>
+        <tp-if when="runMenu">
+          <div class="menu wide-menu">
+            <p class="menu-label">Analyses of this session</p>
+            <button class="menu-item" type="button" onclick="{{ closeAll }}">
+              <tp-icon name="check" size="17" class="i-info"></tp-icon>
+              <span class="grow num strong">30 Dec, 00:49</span>
+              <span class="hint">All trades</span>
+            </button>
+            <button class="menu-item" type="button" onclick="{{ closeAll }}">
+              <span class="tab-stop"></span>
+              <span class="grow num">29 Dec, 18:20</span>
+              <span class="hint">1 to 30 Nov 2026</span>
+            </button>
+            <button class="menu-item" type="button" onclick="{{ closeAll }}">
+              <span class="tab-stop"></span>
+              <span class="grow num">28 Dec, 21:05</span>
+              <span class="hint">2 trades</span>
+            </button>
+            <div class="menu-line"></div>
+            <a class="menu-item" href="NewAnalysis.html"><tp-icon name="plus" size="17" class="i-info"></tp-icon>New analysis</a>
+          </div>
+        </tp-if>
+      </div>
+      <a class="ask" href="Assistant.html">
+        <tp-icon name="assistant" size="18"></tp-icon>
+        <span>Ask about your trades</span>
+        <span class="key">Ctrl K</span>
+      </a>
+      <a class="btn primary" href="NewTrade.html"><tp-icon name="plus" size="17"></tp-icon>New trade</a>
+    </header>
+    <div class="toolbar">
+      <label class="search">
+        <tp-icon name="search" size="17"></tp-icon>
+        <input class="bare" type="search" placeholder="Symbol" aria-label="Symbol" value="{{ field_1 }}" onchange="{{ edit_field_1 }}">
+      </label>
+      <div class="seg" role="group" aria-label="Status">
+        <button class="seg-item" type="button" aria-pressed="true">All <span class="num muted">410</span></button>
+        <button class="seg-item" type="button" aria-pressed="false">To review <span class="num muted">165</span></button>
+        <button class="seg-item" type="button" aria-pressed="false">Open <span class="num muted">8</span></button>
+      </div>
+      <button class="btn" type="button">Broker<tp-icon name="down" size="16"></tp-icon></button>
+      <button class="btn" type="button"><tp-icon name="settings" size="17"></tp-icon>More filters</button>
+      <span class="grow"></span>
+    </div>
+    <div class="split">
+      <div class="split-main scroll">
+        <table class="t edge" aria-label="Trades">
+          <thead>
+            <tr>
+              <th scope="col" style="width: 24%">Trade</th>
+              <th scope="col" style="width: 18%">Opened</th>
+              <th scope="col" class="r" style="width: 17%">Net P&amp;L</th>
+              <th scope="col" style="width: 27%">Findings</th>
+              <th scope="col" class="r" style="width: 14%"><br></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">AVGO<span class="side-word">Long 40</span></th>
+              <td>21 Dec 09:35</td>
+              <td class="r"><span class="strong loss">−$115.82</span></td>
+              <td><span class="muted">None</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of AVGO, 21 Dec 09:35">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">BRK.B<span class="side-word">Long 15</span></th>
+              <td>18 Dec 15:10</td>
+              <td class="r"><span class="badge">Open</span></td>
+              <td><span class="muted">None</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of BRK.B, 18 Dec 15:10">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">BA<span class="side-word">Short 80</span></th>
+              <td>18 Dec 11:50</td>
+              <td class="r"><span class="strong loss">−$12.89</span></td>
+              <td><span class="muted">None</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of BA, 18 Dec 11:50">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">DIS<span class="side-word">Long 300</span></th>
+              <td>18 Dec 10:15</td>
+              <td class="r"><span class="strong gain">+$465.37</span></td>
+              <td><span class="muted">None</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of DIS, 18 Dec 10:15">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">ARM<span class="side-word">Long 35</span></th>
+              <td>18 Dec 10:00</td>
+              <td class="r"><span class="strong gain">+$73.36</span></td>
+              <td><span class="muted">None</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of ARM, 18 Dec 10:00">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">WMT<span class="side-word">Short 54</span></th>
+              <td>17 Dec 15:50</td>
+              <td class="r"><span class="strong loss">−$93.34</span></td>
+              <td><span class="muted">None</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of WMT, 17 Dec 15:50">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">XOM<span class="side-word">Short 60</span></th>
+              <td>17 Dec 12:00</td>
+              <td class="r"><span class="strong loss">−$20.18</span></td>
+              <td><span class="muted">None</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of XOM, 17 Dec 12:00">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">SHAK<span class="side-word">Long 130</span></th>
+              <td>17 Dec 10:52</td>
+              <td class="r"><span class="badge">Open</span></td>
+              <td><span class="muted">None</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of SHAK, 17 Dec 10:52">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">NEM<span class="side-word">Short 300</span></th>
+              <td>17 Dec 10:25</td>
+              <td class="r"><span class="strong loss">−$324.91</span></td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon><span>High slippage</span></span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of NEM, 17 Dec 10:25">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row" class="on">WGS<span class="side-word">Short 250</span></th>
+              <td class="on">17 Dec 10:15</td>
+              <td class="r on"><span class="strong gain">+$140.90</span></td>
+              <td class="on">
+                <span class="found">
+                  <tp-icon name="flag" size="17" class="i-review"></tp-icon>
+                  <span>High slippage</span>
+                  <span class="more">+2</span>
+                </span>
+              </td>
+              <td class="r on"><a class="btn row primary" href="Trade.html" aria-label="Analysis of WGS, 17 Dec 10:15">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">MSFT<span class="side-word">Long 25</span></th>
+              <td>17 Dec 10:10</td>
+              <td class="r"><span class="strong gain">+$69.32</span></td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon><span>Against the market trend</span></span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of MSFT, 17 Dec 10:10">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">PLAB<span class="side-word">Short 500</span></th>
+              <td>16 Dec 13:40</td>
+              <td class="r"><span class="strong loss">−$82.60</span></td>
+              <td><span class="muted">None</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of PLAB, 16 Dec 13:40">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">KO<span class="side-word">Short 100</span></th>
+              <td>15 Dec 14:07</td>
+              <td class="r"><span class="badge">Open</span></td>
+              <td><span class="muted">None</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of KO, 15 Dec 14:07">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">DIS<span class="side-word">Long 120</span></th>
+              <td>15 Dec 13:30</td>
+              <td class="r"><span class="strong loss">−$32.90</span></td>
+              <td><span class="muted">None</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of DIS, 15 Dec 13:30">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">WMT<span class="side-word">Long 300</span></th>
+              <td>15 Dec 12:45</td>
+              <td class="r"><span class="strong loss">−$206.59</span></td>
+              <td><span class="muted">None</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of WMT, 15 Dec 12:45">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">CAKE<span class="side-word">Short 300</span></th>
+              <td>15 Dec 12:40</td>
+              <td class="r"><span class="strong gain">+$481.49</span></td>
+              <td><span class="muted">None</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of CAKE, 15 Dec 12:40">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">AAPL<span class="side-word">Short 100</span></th>
+              <td>15 Dec 11:40</td>
+              <td class="r"><span class="strong gain">+$152.30</span></td>
+              <td><span class="muted">None</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of AAPL, 15 Dec 11:40">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">MSFT<span class="side-word">Short 80</span></th>
+              <td>15 Dec 10:25</td>
+              <td class="r"><span class="strong gain">+$218.50</span></td>
+              <td><span class="muted">None</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of MSFT, 15 Dec 10:25">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">AAPL<span class="side-word">Long 200</span></th>
+              <td>15 Dec 10:00</td>
+              <td class="r"><span class="strong loss">−$305.61</span></td>
+              <td><span class="muted">None</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of AAPL, 15 Dec 10:00">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">ANT<span class="side-word">Long 32</span></th>
+              <td>14 Dec 15:20</td>
+              <td class="r"><span class="strong loss">−$102.00</span></td>
+              <td><span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon><span>High slippage</span></span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of ANT, 14 Dec 15:20">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">SPCX<span class="side-word">Long 39</span></th>
+              <td>14 Dec 13:52</td>
+              <td class="r"><span class="strong gain">+$121.86</span></td>
+              <td><span class="muted">None</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of SPCX, 14 Dec 13:52">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">VST<span class="side-word">Long 70</span></th>
+              <td>14 Dec 12:10</td>
+              <td class="r"><span class="badge">Open</span></td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon><span>Against the market trend</span></span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of VST, 14 Dec 12:10">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">DAL<span class="side-word">Long 200</span></th>
+              <td>14 Dec 11:40</td>
+              <td class="r"><span class="strong loss">−$179.49</span></td>
+              <td><span class="muted">None</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of DAL, 14 Dec 11:40">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">JPM<span class="side-word">Short 100</span></th>
+              <td>14 Dec 10:20</td>
+              <td class="r"><span class="strong gain">+$423.43</span></td>
+              <td><span class="muted">None</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of JPM, 14 Dec 10:20">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">UNH<span class="side-word">Long 10</span></th>
+              <td>11 Dec 15:15</td>
+              <td class="r"><span class="strong loss">−$14.23</span></td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon><span>Against the market trend</span></span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of UNH, 11 Dec 15:15">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">FCX<span class="side-word">Short 450</span></th>
+              <td>11 Dec 11:55</td>
+              <td class="r"><span class="strong loss">−$10.00</span></td>
+              <td><span class="muted">None</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of FCX, 11 Dec 11:55">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">AMD<span class="side-word">Short 800</span></th>
+              <td>11 Dec 10:36</td>
+              <td class="r"><span class="strong loss">−$582.93</span></td>
+              <td><span class="muted">None</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of AMD, 11 Dec 10:36">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">JPM<span class="side-word">Long 70</span></th>
+              <td>11 Dec 09:58</td>
+              <td class="r"><span class="strong gain">+$132.98</span></td>
+              <td>
+                <span class="found">
+                  <tp-icon name="info" size="17" class="i-info"></tp-icon>
+                  <span>Against the market trend</span>
+                  <span class="more">+1</span>
+                </span>
+              </td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of JPM, 11 Dec 09:58">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">NVDA<span class="side-word">Long 90</span></th>
+              <td>11 Dec 09:35</td>
+              <td class="r"><span class="strong loss">−$134.47</span></td>
+              <td><span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon><span>Against the market trend</span></span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of NVDA, 11 Dec 09:35">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">NVR<span class="side-word">Short 2</span></th>
+              <td>10 Dec 13:20</td>
+              <td class="r"><span class="strong loss">−$48.51</span></td>
+              <td><span class="muted">None</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of NVR, 10 Dec 13:20">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">PLUG<span class="side-word">Short 3,500</span></th>
+              <td>10 Dec 10:05</td>
+              <td class="r"><span class="strong loss">−$103.60</span></td>
+              <td><span class="muted">None</span></td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of PLUG, 10 Dec 10:05">Analysis</a></td>
+            </tr>
+            <tr>
+              <th scope="row">V<span class="side-word">Long 70</span></th>
+              <td>10 Dec 09:40</td>
+              <td class="r"><span class="strong loss">−$148.32</span></td>
+              <td>
+                <span class="found">
+                  <tp-icon name="flag" size="17" class="i-review"></tp-icon>
+                  <span>High slippage</span>
+                  <span class="more">+1</span>
+                </span>
+              </td>
+              <td class="r"><a class="btn row" href="Trade.html" aria-label="Analysis of V, 10 Dec 09:40">Analysis</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <aside class="panel" aria-label="Analysis of WGS">
+        <div class="panel-head">
+          <div class="grow">
+            <h2 class="panel-title">WGS<span class="side-word">Short 250</span></h2>
+            <p class="soft">17 Dec, 10:15 to 10:40, held 25 min</p>
+          </div>
+          <div class="panel-result"><p class="figure-label">Net P&amp;L</p><p class="panel-figure gain">+$140.90</p></div>
+          <a class="btn quiet square" href="Blotter.html" aria-label="Close the analysis"><tp-icon name="x" size="19"></tp-icon></a>
+        </div>
+        <div class="tabs in-panel" role="tablist">
+          <button class="tab" type="button" role="tab" aria-selected="{{ panel_analysis }}" onclick="{{ pick_panel_analysis }}">Analysis</button>
+          <button class="tab" type="button" role="tab" aria-selected="{{ panel_fills }}" onclick="{{ pick_panel_fills }}">Fills <span class="muted num">5</span></button>
+          <button class="tab" type="button" role="tab" aria-selected="{{ panel_rows }}" onclick="{{ pick_panel_rows }}">File rows <span class="muted num">5</span></button>
+        </div>
+        <tp-if when="panel_analysis">
+          <section class="panel-part first-part">
+            <h3>Findings</h3>
+            <div class="finding">
+              <tp-icon name="flag" size="17" class="i-review"></tp-icon>
+              <p><span class="strong">High slippage.</span> Slippage of 70.2 bps is above the normal range of −28.9 to 52.6 bps for orders like these. They cost $154.00 more than usual.</p>
+            </div>
+            <div class="finding">
+              <tp-icon name="flag" size="17" class="i-review"></tp-icon>
+              <p><span class="strong">Low risk/reward.</span> Planned reward was 0.96 times the planned risk, below the 1.5 minimum.</p>
+            </div>
+            <div class="finding">
+              <tp-icon name="info" size="17" class="i-info"></tp-icon>
+              <p><span class="strong">Early exit.</span> Price moved a further 0.68 per share within 30 minutes of the exit, compared with 0.58 captured.</p>
+            </div>
+            <p class="hint in-order">
+              <tp-icon name="check" size="16" class="i-good"></tp-icon>
+              <span>In order: fill prices, and the market trend (bearish, in the direction of the trade).</span>
+            </p>
+          </section>
+          <section class="panel-part">
+            <div class="title-row tight"><h3>Price around the trade</h3><span class="hint">2-minute prices, New York time</span></div>
+            <svg viewBox="0 0 448 196" style="display: block; width: 100%; height: auto" role="img" aria-label="Price of WGS around the trade, with entry and exit">
+              <line x1="0" x2="396" y1="139.3" y2="139.3" stroke="var(--line)" stroke-width="1"/>
+              <text x="404" y="143.8" font-size="13" fill="var(--ink-3)">52.00</text>
+              <line x1="0" x2="396" y1="107.4" y2="107.4" stroke="var(--line)" stroke-width="1"/>
+              <text x="404" y="111.9" font-size="13" fill="var(--ink-3)">52.50</text>
+              <line x1="0" x2="396" y1="75.5" y2="75.5" stroke="var(--line)" stroke-width="1"/>
+              <text x="404" y="80.0" font-size="13" fill="var(--ink-3)">53.00</text>
+              <line x1="0" x2="396" y1="43.5" y2="43.5" stroke="var(--line)" stroke-width="1"/>
+              <text x="404" y="48.0" font-size="13" fill="var(--ink-3)">53.50</text>
+              <text x="58.5" y="193" text-anchor="middle" font-size="13" fill="var(--ink-3)">10:00</text>
+              <text x="129.1" y="193" text-anchor="middle" font-size="13" fill="var(--ink-3)">10:15</text>
+              <text x="199.7" y="193" text-anchor="middle" font-size="13" fill="var(--ink-3)">10:30</text>
+              <text x="270.3" y="193" text-anchor="middle" font-size="13" fill="var(--ink-3)">10:45</text>
+              <text x="340.9" y="193" text-anchor="middle" font-size="13" fill="var(--ink-3)">11:00</text>
+              <path d="M2.0 27.9L11.4 34.9L20.8 38.4L30.2 54.7L39.7 71.0L49.1 65.6L58.5 67.2L77.3 76.1L86.7 101.7L96.1 82.7L105.6 82.8L115.0 71.3L124.4 55.7L133.8 48.3L143.2 43.8L152.6 54.7L162.0 69.4L171.5 90.8L180.9 88.6L190.3 99.1L199.7 105.8L209.1 111.6L218.5 120.5L228.0 119.9L237.4 120.2L256.2 129.1L265.6 127.2L275.0 126.6L284.4 128.2L293.9 127.5L303.3 110.0L312.7 110.9L322.1 110.6L331.5 132.6L340.9 132.0L350.3 129.8L359.8 150.8L369.2 142.5L378.6 128.2L388.0 145.4L388.0 147.3L378.6 140.6L369.2 146.4L359.8 152.1L350.3 144.8L340.9 132.0L331.5 141.9L322.1 145.1L312.7 141.9L303.3 125.0L293.9 140.0L284.4 140.0L275.0 132.6L265.6 139.3L256.2 129.1L237.4 144.1L228.0 119.9L218.5 128.5L209.1 117.3L199.7 105.8L190.3 104.9L180.9 96.5L171.5 90.8L162.0 79.9L152.6 72.3L143.2 56.9L133.8 55.7L124.4 73.9L115.0 79.9L105.6 90.2L96.1 97.2L86.7 101.7L77.3 91.4L58.5 90.2L49.1 71.3L39.7 87.6L30.2 91.4L20.8 48.0L11.4 46.1L2.0 56.9Z" fill="var(--series)" fill-opacity=".16"/>
+              <path d="M2.0 32.4L11.4 34.9L20.8 43.5L30.2 91.4L39.7 71.0L49.1 71.3L58.5 72.3L77.3 91.4L86.7 101.7L96.1 82.8L105.6 90.2L115.0 73.9L124.4 55.7L133.8 52.2L143.2 53.7L152.6 70.4L162.0 69.4L171.5 90.8L180.9 95.3L190.3 104.9L199.7 105.8L209.1 117.3L218.5 120.5L228.0 119.9L237.4 139.7L256.2 129.1L265.6 127.2L275.0 132.6L284.4 140.0L293.9 127.5L303.3 125.0L312.7 120.8L322.1 139.7L331.5 141.9L340.9 132.0L350.3 144.8L359.8 152.1L369.2 142.5L378.6 140.6L388.0 145.4" fill="none" stroke="var(--series)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+              <line x1="129.4" x2="129.4" y1="71.6" y2="38.8" stroke="var(--ink-3)" stroke-width="1"/>
+              <path d="M129.4 78.6l8 -13h-16z" fill="var(--ink)" stroke="var(--ground)" stroke-width="2" stroke-linejoin="round" paint-order="stroke"/>
+              <text x="129.4" y="34.8" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink)">Entry 10:15</text>
+              <line x1="247.1" x2="247.1" y1="108.5" y2="149.1" stroke="var(--ink-3)" stroke-width="1"/>
+              <path d="M247.1 101.5l8 13h-16z" fill="var(--ink)" stroke="var(--ground)" stroke-width="2" stroke-linejoin="round" paint-order="stroke"/>
+              <text x="247.1" y="162.1" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink)">Exit 10:40</text>
+            </svg>
+          </section>
+          <section class="panel-part">
+            <div class="title-row tight">
+              <h3>Slippage and the normal range</h3>
+              <span class="badge review"><tp-icon name="flag" size="15"></tp-icon>Above normal</span>
+            </div>
+            <p class="soft">Your fills were <span class="strong ink">70.2 bps</span> worse than the market price just before the order. That is $154.00 more than such orders usually cost.</p>
+            <div class="range-box">
+              <div class="range" role="img" aria-label="Slippage 70.2 bps, expected 11.8, normal -28.9 to 52.6">
+                <span class="range-zero" style="left: 34.6%"></span>
+                <span class="range-band" style="left: 12.4%; width: 62.7%"></span>
+                <span class="range-expected" style="left: 43.7%"></span>
+                <span class="range-dot over" style="left: 88.6%"></span>
+              </div>
+              <div class="range-axis">
+                <span class="range-tick" style="left: 3.8%">−40</span>
+                <span class="range-tick" style="left: 34.6%">0</span>
+                <span class="range-tick" style="left: 65.4%">40</span>
+                <span class="range-tick" style="left: 96.2%">80</span>
+              </div>
+            </div>
+            <div class="legend">
+              <span class="legend-item"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="var(--loss-mark)"/></svg>Your slippage, above normal</span>
+              <span class="legend-item"><svg width="4" height="16" viewBox="0 0 4 16" aria-hidden="true"><rect x="1" width="2" height="16" fill="var(--ink-2)"/></svg>Expected cost</span>
+              <span class="legend-item"><svg width="22" height="12" viewBox="0 0 22 12" aria-hidden="true"><rect width="22" height="12" rx="4" fill="var(--plum-line)"/></svg>Normal range, 9 of 10 ordinary fills</span>
+            </div>
+          </section>
+          <section class="panel-part">
+            <h3 class="part-title">Scores, 100 is best</h3>
+            <div class="measure">
+              <span>Entry timing</span>
+              <span class="strip" role="img" aria-label="62.4 of 100">
+                <span class="strip-track"></span>
+                <span class="strip-dot" style="left: 62.4%"></span>
+              </span>
+              <span class="num strong right">62.4</span>
+            </div>
+            <div class="measure">
+              <span>Exit timing</span>
+              <span class="strip" role="img" aria-label="59.7 of 100">
+                <span class="strip-track"></span>
+                <span class="strip-dot" style="left: 59.7%"></span>
+              </span>
+              <span class="num strong right">59.7</span>
+            </div>
+            <div class="measure">
+              <span>Slippage score</span>
+              <span class="strip" role="img" aria-label="28.4 of 100">
+                <span class="strip-track"></span>
+                <span class="strip-dot" style="left: 28.4%"></span>
+              </span>
+              <span class="num strong right">28.4</span>
+            </div>
+            <div class="measure">
+              <span>Efficiency</span>
+              <span class="strip" role="img" aria-label="50.2 of 100">
+                <span class="strip-track"></span>
+                <span class="strip-dot" style="left: 50.2%"></span>
+              </span>
+              <span class="num strong right">50.2</span>
+            </div>
+          </section>
+          <section class="panel-part">
+            <h3 class="part-title">Result</h3>
+            <div class="line"><span class="soft">Average entry</span><span>$53.0606</span></div>
+            <div class="line"><span class="soft">Average exit</span><span>$52.483</span></div>
+            <div class="line"><span class="soft">Gross P&amp;L</span><span>+$144.40</span></div>
+            <div class="line"><span class="soft">Fees</span><span>$3.50</span></div>
+            <div class="line"><span class="soft">Broker, strategy</span><span>DemoBroker B, ORB-1</span></div>
+          </section>
+        </tp-if>
+        <tp-if when="panel_fills">
+          <div class="scroll">
+            <table class="t side" aria-label="Fills">
+              <thead>
+                <tr>
+                  <th scope="col" style="width: 19%">Time</th>
+                  <th scope="col" style="width: 21%">Fill</th>
+                  <th scope="col" class="r" style="width: 16%">Quantity</th>
+                  <th scope="col" class="r" style="width: 21%">Price</th>
+                  <th scope="col" class="r" style="width: 23%">Fees</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">10:15:04</th><td>Sell short</td><td class="r">25</td><td class="r">$53.0846</td><td class="r">$0.44</td></tr>
+                <tr><th scope="row">10:15:06</th><td>Sell short</td><td class="r">25</td><td class="r">$53.0746</td><td class="r">$0.44</td></tr>
+                <tr><th scope="row">10:15:07</th><td>Sell short</td><td class="r">25</td><td class="r">$53.0646</td><td class="r">$0.44</td></tr>
+                <tr><th scope="row">10:15:08</th><td>Sell short</td><td class="r">175</td><td class="r">$53.0546</td><td class="r">$0.96</td></tr>
+                <tr><th scope="row">10:40:04</th><td>Buy</td><td class="r">250</td><td class="r">$52.4830</td><td class="r">$1.22</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <section class="panel-part first-part">
+            <p class="hint">Times are in New York. The entry was filled in four parts, all from one order that was sent at 10:15:01.</p>
+          </section>
+        </tp-if>
+        <tp-if when="panel_rows">
+          <section class="panel-part first-part">
+            <p class="hint row-hint">Exactly as they stand in demo_executions.csv.</p>
+            <span class="input">
+              <select class="bare pick-list" aria-label="Row of the file">
+                <option>Row 1034</option>
+                <option>Row 1035</option>
+                <option>Row 1036</option>
+                <option>Row 1037</option>
+                <option>Row 1038</option>
+              </select>
+              <tp-icon name="down" size="16"></tp-icon>
+            </span>
+          </section>
+          <div class="fix-list">
+            <div class="fix-row two"><span class="soft">Symbol</span><span class="fix-value">WGS</span></div>
+            <div class="fix-row two"><span class="soft">Side</span><span class="fix-value">SELL_SHORT</span></div>
+            <div class="fix-row two"><span class="soft">Quantity</span><span class="fix-value">25</span></div>
+            <div class="fix-row two"><span class="soft">Price</span><span class="fix-value">53.0846</span></div>
+            <div class="fix-row two"><span class="soft">Executed at</span><span class="fix-value">2026-12-17 10:15:04</span></div>
+            <div class="fix-row two"><span class="soft">Order ID</span><span class="fix-value">DO0768</span></div>
+            <div class="fix-row two"><span class="soft">Exec ID</span><span class="fix-value">DX0768-1</span></div>
+            <div class="fix-row two"><span class="soft">Order time</span><span class="fix-value">2026-12-17 10:15:01</span></div>
+            <div class="fix-row two"><span class="soft">Order type</span><span class="fix-value">LIMIT</span></div>
+            <div class="fix-row two"><span class="soft">Limit price</span><span class="fix-value">52.93</span></div>
+            <div class="fix-row two"><span class="soft">Fees</span><span class="fix-value">0.44</span></div>
+            <div class="fix-row two"><span class="soft">Broker</span><span class="fix-value">DemoBroker B</span></div>
+            <div class="fix-row two"><span class="soft">Strategy ID</span><span class="fix-value">ORB-1</span></div>
+            <div class="fix-row two"><span class="soft">Trader</span><span class="fix-value">Demo Trader</span></div>
+            <div class="fix-row two"><span class="soft">Execution type</span><span class="fix-value">ALGO</span></div>
+            <div class="fix-row two"><span class="soft">Planned stop price</span><span class="fix-value">54.20</span></div>
+            <div class="fix-row two"><span class="soft">Planned target price</span><span class="fix-value">51.97</span></div>
+          </div>
+        </tp-if>
+        <div class="panel-foot">
+          <a class="ask wide-ask" href="Assistant.html"><tp-icon name="assistant" size="18"></tp-icon><span>Ask about this trade</span></a>
+        </div>
+      </aside>
+    </div>
+  </main>
+  <tp-if when="newSession">
+    <div class="veil"></div>
+    <section class="dialog small" role="dialog" aria-modal="true" aria-label="New session">
+      <h2>New session</h2>
+      <div class="dialog-form">
+        <label class="field">
+          <span class="field-label">Session name</span>
+          <span class="input">
+            <input class="bare" type="text" placeholder="Q1 execution review" value="{{ field_2 }}" onchange="{{ edit_field_2 }}">
+          </span>
+          <span class="hint">A session keeps one set of trades and its results together.</span>
+        </label>
+        <label class="option">
+          <span class="tick">
+            <input class="tick-input" type="checkbox" checked="{{ tick_1 }}" onchange="{{ flip_tick_1 }}">
+            <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+          </span>
+          <span>Simulated trading <span class="muted">Marks every result as simulated</span></span>
+        </label>
+        <div class="confirm-buttons">
+          <button class="btn primary" type="button" onclick="{{ closeAll }}">Create session</button>
+          <button class="btn" type="button" onclick="{{ closeAll }}">Cancel</button>
+        </div>
+      </div>
+    </section>
+  </tp-if>
+  <tp-if when="deleteSession">
+    <div class="veil"></div>
+    <section class="dialog small" role="dialog" aria-modal="true" aria-label="Delete the session">
+      <h2>Delete the session Autumn 2026?</h2>
+      <p class="soft">This removes its imports, results, and conversations. It cannot be undone. Your original files are not touched.</p>
+      <div class="confirm-buttons">
+        <button class="btn" type="button" onclick="{{ closeAll }}">Keep the session</button>
+        <button class="btn danger" type="button" onclick="{{ closeAll }}">Delete the session</button>
+      </div>
+    </section>
+  </tp-if>
+</div>
+</template>
+<script src="prototype.js"></script>
+<script>
+class Page extends Prototype {
+  state = { theme: '', menu: '', dialog: '', panel: 'analysis' };
+  renderVals() {
+    const s = this.state, p = this.props, set = (x) => () => this.setState(x);
+    const theme = s.theme || p.theme || 'light';
+    const v = { theme, frame: p.frame || 'burgundy', flipTheme: set({ theme: theme === 'dark' ? 'light' : 'dark' }) };
+    Object.assign(v, {
+      sessionMenu: s.menu === 'session', openSessions: set({ menu: s.menu === 'session' ? '' : 'session' }),
+      runMenu: s.menu === 'run', openRuns: set({ menu: s.menu === 'run' ? '' : 'run' }),
+      newSession: s.dialog === 'new', askNew: set({ menu: '', dialog: 'new' }),
+      deleteSession: s.dialog === 'delete', askDelete: set({ menu: '', dialog: 'delete' }),
+      closeAll: set({ menu: '', dialog: '' })
+    });
+    const choices = {"panel":["analysis","fills","rows"]};
+    for (const group of Object.keys(choices)) for (const x of choices[group]) {
+      v[group + '_' + x] = s[group] === x;
+      v['pick_' + group + '_' + x] = set({ [group]: x });
+    }
+    const typed = {"field_1":"","field_2":""};
+    for (const key of Object.keys(typed)) {
+      v[key] = key in s ? s[key] : typed[key];
+      v['edit_' + key] = (e) => this.setState({ [key]: e.target.value });
+    }
+    const ticks = {"tick_1":false};
+    for (const key of Object.keys(ticks)) {
+      v[key] = key in s ? s[key] : ticks[key];
+      v['flip_' + key] = set({ [key]: !v[key] });
+    }
+    return v;
+  }
+}
+show(Page);
+</script>
+</body>
+</html>

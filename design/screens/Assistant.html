@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assistant</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;display=swap">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../components.css">
+</head>
+<body>
+<template id="page">
+<div class="app tp" data-theme="{{ theme }}" data-frame="{{ frame }}">
+  <nav class="rail" aria-label="Main menu">
+    <a class="brand" href="Main.html">
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+        <rect width="28" height="28" rx="7" fill="#fdf4f8"/>
+        <path d="M6 19.5l5-5.5 4 3.5 7-9" fill="none" stroke="#8a1c4c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="22" cy="8.5" r="2.9" fill="#7a3aa8"/>
+      </svg>
+      <span>TRADE PERFORMER</span>
+    </a>
+    <div class="anchor">
+      <button class="switch" type="button" aria-label="Change the session" aria-expanded="{{ sessionMenu }}" onclick="{{ openSessions }}">
+        <span class="switch-text"><span class="switch-name">Autumn 2026</span><span class="switch-note">Session, 410 trades</span></span>
+        <tp-icon name="updown" size="18"></tp-icon>
+      </button>
+      <tp-if when="sessionMenu">
+        <div class="menu">
+          <p class="menu-label">Sessions</p>
+          <button class="menu-item" type="button" onclick="{{ closeAll }}">
+            <tp-icon name="check" size="17" class="i-info"></tp-icon>
+            <span class="grow strong">Autumn 2026</span>
+            <span class="hint">410 trades</span>
+          </button>
+          <button class="menu-item" type="button" onclick="{{ closeAll }}">
+            <span class="tab-stop"></span>
+            <span class="grow">Summer 2026</span>
+            <span class="hint">Simulated</span>
+          </button>
+          <div class="menu-line"></div>
+          <button class="menu-item" type="button" onclick="{{ askNew }}"><tp-icon name="plus" size="17" class="i-info"></tp-icon>New session</button>
+          <button class="menu-item danger" type="button" onclick="{{ askDelete }}"><tp-icon name="trash" size="17"></tp-icon>Delete this session</button>
+        </div>
+      </tp-if>
+    </div>
+    <div class="nav">
+      <a class="nav-item" href="Main.html"><tp-icon name="overview" size="19"></tp-icon><span>Overview</span></a>
+      <p class="nav-group">Trades</p>
+      <a class="nav-item" href="Blotter.html">
+        <tp-icon name="blotter" size="19"></tp-icon>
+        <span>Blotter</span>
+        <span class="nav-count">410</span>
+      </a>
+      <a class="nav-item" href="Import.html"><tp-icon name="import" size="19"></tp-icon><span>Import</span></a>
+      <p class="nav-group">Insights</p>
+      <a class="nav-item" href="Performance.html"><tp-icon name="performance" size="19"></tp-icon><span>Performance</span></a>
+      <a class="nav-item" href="Assistant.html" aria-current="page"><tp-icon name="assistant" size="19"></tp-icon><span>Assistant</span></a>
+      <a class="nav-item" href="Knowledge.html"><tp-icon name="knowledge" size="19"></tp-icon><span>Knowledge base</span></a>
+      <a class="nav-item" href="Events.html"><tp-icon name="events" size="19"></tp-icon><span>Historical events</span></a>
+    </div>
+    <div class="rail-foot">
+      <span class="avatar" aria-hidden="true">LU</span>
+      <span class="grow"><span class="strong">Local user</span><br><span class="switch-note">Administrator</span></span>
+      <button class="frame-btn" type="button" aria-label="Change between light and dark" onclick="{{ flipTheme }}">
+        <tp-icon name="theme" size="19"></tp-icon>
+      </button>
+    </div>
+  </nav>
+  <main class="sheet">
+    <header class="head">
+      <h1>Assistant</h1>
+      <span class="badge demo">Demo data, not real results</span>
+      <span class="grow"></span>
+      <button class="btn" type="button"><tp-icon name="plus" size="17"></tp-icon>New conversation</button>
+      <div class="anchor">
+        <button class="btn pick" type="button" aria-expanded="{{ runMenu }}" onclick="{{ openRuns }}">
+          <span class="pick-label">Analysis</span>
+          <span class="num">30 Dec, 00:49</span>
+          <tp-icon name="down" size="16"></tp-icon>
+        </button>
+        <tp-if when="runMenu">
+          <div class="menu wide-menu">
+            <p class="menu-label">Analyses of this session</p>
+            <button class="menu-item" type="button" onclick="{{ closeAll }}">
+              <tp-icon name="check" size="17" class="i-info"></tp-icon>
+              <span class="grow num strong">30 Dec, 00:49</span>
+              <span class="hint">All trades</span>
+            </button>
+            <button class="menu-item" type="button" onclick="{{ closeAll }}">
+              <span class="tab-stop"></span>
+              <span class="grow num">29 Dec, 18:20</span>
+              <span class="hint">1 to 30 Nov 2026</span>
+            </button>
+            <button class="menu-item" type="button" onclick="{{ closeAll }}">
+              <span class="tab-stop"></span>
+              <span class="grow num">28 Dec, 21:05</span>
+              <span class="hint">2 trades</span>
+            </button>
+            <div class="menu-line"></div>
+            <a class="menu-item" href="NewAnalysis.html"><tp-icon name="plus" size="17" class="i-info"></tp-icon>New analysis</a>
+          </div>
+        </tp-if>
+      </div>
+    </header>
+    <div class="split">
+      <div class="split-main chat">
+        <div class="chat-flow">
+          <p class="bubble">What does a $25,000 market order in BOOT usually cost?</p>
+          <div class="answer">
+            <p><span class="strong">About $24.56, or 9.8 bps,</span> measured against the midpoint between bid and ask, without commissions and fees. The time of day matters most: just after the open, the same order costs several times as much.</p>
+            <div class="stack">
+              <p class="hint">Usual cost by time of day, New York time</p>
+              <div class="time-bars" role="img" aria-label="Usual cost by New York time: 09:31 $84.63, 10:00 $32.83, 12:30 $18.71, 15:30 $16.20, 15:55 $15.64">
+                <span class="time-bar">
+                  <span class="strong">$84.63</span>
+                  <span class="time-fill" style="height: 72px"></span>
+                  <span class="time-label">09:31</span>
+                </span>
+                <span class="time-bar">
+                  <span class="strong">$32.83</span>
+                  <span class="time-fill" style="height: 28px"></span>
+                  <span class="time-label">10:00</span>
+                </span>
+                <span class="time-bar">
+                  <span class="strong">$18.71</span>
+                  <span class="time-fill" style="height: 16px"></span>
+                  <span class="time-label">12:30</span>
+                </span>
+                <span class="time-bar">
+                  <span class="strong">$16.20</span>
+                  <span class="time-fill" style="height: 14px"></span>
+                  <span class="time-label">15:30</span>
+                </span>
+                <span class="time-bar">
+                  <span class="strong">$15.64</span>
+                  <span class="time-fill" style="height: 13px"></span>
+                  <span class="time-label">15:55</span>
+                </span>
+              </div>
+            </div>
+            <p class="verified"><tp-icon name="shield" size="18" class="i-good"></tp-icon><span>Figures verified</span></p>
+          </div>
+          <p class="bubble">Is my slippage normal at each broker?</p>
+          <div class="answer">
+            <p><span class="strong">DemoBroker B is above its normal range.</span> Its fills were 6.2 bps worse than the market price just before the order. For orders like these, 1.0 to 3.7 bps is normal. In total they cost $1,662.10 more than usual.</p>
+            <div class="scroll">
+              <table class="t plain boxed" aria-label="Slippage by broker">
+                <thead>
+                  <tr>
+                    <th scope="col" style="width: 28%">Broker</th>
+                    <th scope="col" class="r" style="width: 14%">Trades</th>
+                    <th scope="col" class="r" style="width: 18%">Slippage</th>
+                    <th scope="col" class="r" style="width: 22%">Normal range</th>
+                    <th scope="col" style="width: 18%">Slippage is</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th scope="row">DemoBroker B</th>
+                    <td class="r">101</td>
+                    <td class="r">6.2 bps</td>
+                    <td class="r">1.0 to 3.7</td>
+                    <td><span class="found"><tp-icon name="flag" size="16" class="i-review"></tp-icon>Above normal</span></td>
+                  </tr>
+                  <tr>
+                    <th scope="row">DemoBroker A</th>
+                    <td class="r">145</td>
+                    <td class="r">3.9 bps</td>
+                    <td class="r">−4.0 to 9.3</td>
+                    <td><span class="found"><tp-icon name="check" size="16" class="i-good"></tp-icon>Normal</span></td>
+                  </tr>
+                  <tr>
+                    <th scope="row">DemoBroker C</th>
+                    <td class="r">110</td>
+                    <td class="r">−1.2 bps</td>
+                    <td class="r">−13.6 to 16.9</td>
+                    <td><span class="found"><tp-icon name="check" size="16" class="i-good"></tp-icon>Normal</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p>DemoBroker A and DemoBroker C are within their normal ranges. Fills at DemoBroker C were on average 1.2 bps better than the market price.</p>
+            <p>Before you move orders, collect more of them. Samples become small when brokers are compared one by one <a class="cite" href="#source-1" aria-label="Source 1">1</a>, and slippage from the arrival price is a noisy measure on its own <a class="cite" href="#source-2" aria-label="Source 2">2</a>.</p>
+            <p class="verified"><tp-icon name="shield" size="18" class="i-good"></tp-icon><span>Figures and sources verified</span></p>
+          </div>
+          <div class="follow">
+            <a class="btn" href="Assistant.html">Which trades at DemoBroker B cost the most?</a>
+            <a class="btn" href="Assistant.html">Is it the time of day?</a>
+          </div>
+        </div>
+        <div class="composer">
+          <textarea class="composer-field bare" rows="2" aria-label="Your question" placeholder="Ask about your results, or about execution in general"></textarea>
+          <div class="composer-row">
+            <span class="hint">Up to 2,000 characters</span>
+            <button class="send plum" type="button" aria-label="Send"><tp-icon name="up" size="20"></tp-icon></button>
+          </div>
+        </div>
+      </div>
+      <aside class="panel evidence" aria-label="Behind this answer">
+        <section class="panel-part first-part">
+          <h2>Behind this answer</h2>
+          <p class="soft">Each figure comes from your results. Each statement about the market comes from a source.</p>
+        </section>
+        <section class="panel-part">
+          <h3 class="part-title">Your results</h3>
+          <div class="line"><span class="soft">Analysis</span><span class="strong">30 Dec, 00:49</span></div>
+          <div class="line"><span class="soft">Trades with a slippage</span><span class="strong">378</span></div>
+          <div class="line"><span class="soft">Trades with an expected cost</span><span class="strong">356</span></div>
+          <div class="line"><span class="soft">Result</span><span class="strong">Net of fees</span></div>
+          <a class="more-link" href="Performance.html">Open the breakdown by broker</a>
+        </section>
+        <section class="panel-part">
+          <h3 class="part-title">Sources</h3>
+          <div class="source" id="source-1">
+            <span class="cite">1</span>
+            <p><a href="https://arxiv.org/abs/1904.01566">Bayesian Trading Cost Analysis and Ranking of Broker Algorithms</a><br><span class="small muted">Markov, V. (2019). arXiv:1904.01566, p. 1</span></p>
+          </div>
+          <div class="source" id="source-2">
+            <span class="cite">2</span>
+            <p><a href="https://arxiv.org/abs/1904.01566">Bayesian Trading Cost Analysis and Ranking of Broker Algorithms</a><br><span class="small muted">Markov, V. (2019). arXiv:1904.01566, p. 3</span></p>
+          </div>
+        </section>
+        <section class="panel-part">
+          <h3 class="part-title">Usage</h3>
+          <div class="line"><span class="soft">Today</span><span class="strong">$0.11 <span class="muted">of $0.50</span></span></div>
+          <span class="strip meter" role="img" aria-label="22 of 100 percent of today's limit">
+            <span class="strip-track"></span>
+            <span class="meter-fill" style="width: 22%"></span>
+          </span>
+          <p class="hint">The daily limit starts again at midnight UTC.</p>
+        </section>
+      </aside>
+    </div>
+  </main>
+  <tp-if when="newSession">
+    <div class="veil"></div>
+    <section class="dialog small" role="dialog" aria-modal="true" aria-label="New session">
+      <h2>New session</h2>
+      <div class="dialog-form">
+        <label class="field">
+          <span class="field-label">Session name</span>
+          <span class="input">
+            <input class="bare" type="text" placeholder="Q1 execution review" value="{{ field_1 }}" onchange="{{ edit_field_1 }}">
+          </span>
+          <span class="hint">A session keeps one set of trades and its results together.</span>
+        </label>
+        <label class="option">
+          <span class="tick">
+            <input class="tick-input" type="checkbox" checked="{{ tick_1 }}" onchange="{{ flip_tick_1 }}">
+            <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+          </span>
+          <span>Simulated trading <span class="muted">Marks every result as simulated</span></span>
+        </label>
+        <div class="confirm-buttons">
+          <button class="btn primary" type="button" onclick="{{ closeAll }}">Create session</button>
+          <button class="btn" type="button" onclick="{{ closeAll }}">Cancel</button>
+        </div>
+      </div>
+    </section>
+  </tp-if>
+  <tp-if when="deleteSession">
+    <div class="veil"></div>
+    <section class="dialog small" role="dialog" aria-modal="true" aria-label="Delete the session">
+      <h2>Delete the session Autumn 2026?</h2>
+      <p class="soft">This removes its imports, results, and conversations. It cannot be undone. Your original files are not touched.</p>
+      <div class="confirm-buttons">
+        <button class="btn" type="button" onclick="{{ closeAll }}">Keep the session</button>
+        <button class="btn danger" type="button" onclick="{{ closeAll }}">Delete the session</button>
+      </div>
+    </section>
+  </tp-if>
+</div>
+</template>
+<script src="prototype.js"></script>
+<script>
+class Page extends Prototype {
+  state = { theme: '', menu: '', dialog: '' };
+  renderVals() {
+    const s = this.state, p = this.props, set = (x) => () => this.setState(x);
+    const theme = s.theme || p.theme || 'light';
+    const v = { theme, frame: p.frame || 'burgundy', flipTheme: set({ theme: theme === 'dark' ? 'light' : 'dark' }) };
+    Object.assign(v, {
+      sessionMenu: s.menu === 'session', openSessions: set({ menu: s.menu === 'session' ? '' : 'session' }),
+      runMenu: s.menu === 'run', openRuns: set({ menu: s.menu === 'run' ? '' : 'run' }),
+      newSession: s.dialog === 'new', askNew: set({ menu: '', dialog: 'new' }),
+      deleteSession: s.dialog === 'delete', askDelete: set({ menu: '', dialog: 'delete' }),
+      closeAll: set({ menu: '', dialog: '' })
+    });
+    const typed = {"field_1":""};
+    for (const key of Object.keys(typed)) {
+      v[key] = key in s ? s[key] : typed[key];
+      v['edit_' + key] = (e) => this.setState({ [key]: e.target.value });
+    }
+    const ticks = {"tick_1":false};
+    for (const key of Object.keys(ticks)) {
+      v[key] = key in s ? s[key] : ticks[key];
+      v['flip_' + key] = set({ [key]: !v[key] });
+    }
+    return v;
+  }
+}
+show(Page);
+</script>
+</body>
+</html>

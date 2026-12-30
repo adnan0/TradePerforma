@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>First visit</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;display=swap">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../components.css">
+</head>
+<body>
+<template id="page">
+<div class="app tp" data-theme="{{ theme }}" data-frame="{{ frame }}">
+  <nav class="rail" aria-label="Main menu">
+    <a class="brand" href="Main.html">
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+        <rect width="28" height="28" rx="7" fill="#fdf4f8"/>
+        <path d="M6 19.5l5-5.5 4 3.5 7-9" fill="none" stroke="#8a1c4c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="22" cy="8.5" r="2.9" fill="#7a3aa8"/>
+      </svg>
+      <span>TRADE PERFORMER</span>
+    </a>
+    <div class="nav">
+      <a class="nav-item" href="Main.html" aria-current="page"><tp-icon name="overview" size="19"></tp-icon><span>Overview</span></a>
+      <p class="nav-group">Trades</p>
+      <a class="nav-item" href="Blotter.html"><tp-icon name="blotter" size="19"></tp-icon><span>Blotter</span></a>
+      <a class="nav-item" href="Import.html"><tp-icon name="import" size="19"></tp-icon><span>Import</span></a>
+      <p class="nav-group">Insights</p>
+      <a class="nav-item" href="Performance.html"><tp-icon name="performance" size="19"></tp-icon><span>Performance</span></a>
+      <a class="nav-item" href="Assistant.html"><tp-icon name="assistant" size="19"></tp-icon><span>Assistant</span></a>
+      <a class="nav-item" href="Knowledge.html"><tp-icon name="knowledge" size="19"></tp-icon><span>Knowledge base</span></a>
+      <a class="nav-item" href="Events.html"><tp-icon name="events" size="19"></tp-icon><span>Historical events</span></a>
+    </div>
+    <div class="rail-foot">
+      <span class="avatar" aria-hidden="true">LU</span>
+      <span class="grow"><span class="strong">Local user</span><br><span class="switch-note">Administrator</span></span>
+      <button class="frame-btn" type="button" aria-label="Change between light and dark" onclick="{{ flipTheme }}">
+        <tp-icon name="theme" size="19"></tp-icon>
+      </button>
+    </div>
+  </nav>
+  <main class="sheet">
+    <div class="split welcome">
+      <section class="split-main welcome-form">
+        <h1>Create your first session</h1>
+        <p class="lead">Import the trades you have made. TRADE PERFORMER measures how well they were executed, shows which ones to look at, and answers your questions with figures you can check.</p>
+        <div class="stack session-form">
+          <label class="field">
+            <span class="field-label">Session name</span>
+            <span class="input focus tall-input"><input class="bare" type="text" value="{{ field_1 }}" onchange="{{ edit_field_1 }}"></span>
+            <span class="hint">A session keeps one set of trades and its results together, for example a month, an account, or a strategy.</span>
+          </label>
+          <label class="option">
+            <span class="tick">
+              <input class="tick-input" type="checkbox" checked="{{ tick_1 }}" onchange="{{ flip_tick_1 }}">
+              <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+            </span>
+            <span>Simulated trading <span class="muted">Marks every result as simulated</span></span>
+          </label>
+          <a class="btn primary big" href="Import.html">Create session</a>
+        </div>
+      </section>
+      <aside class="welcome-side">
+        <svg class="rise" viewBox="0 0 420 250" role="img" aria-label="A rising line that ends in a dot">
+          <path d="M10 206 128 104 216 160 372 40" fill="none" stroke="var(--deep-line)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="384" cy="31" r="24" fill="var(--deep-ink)"/>
+        </svg>
+        <ol class="steps">
+          <li class="step">
+            <span class="step-icon"><tp-icon name="import" size="21"></tp-icon></span>
+            <div><h3>Import</h3><p>A CSV, JSON, or FIX file, or trades that you enter by hand. You see every row before it is stored.</p></div>
+          </li>
+          <li class="step">
+            <span class="step-icon"><tp-icon name="performance" size="21"></tp-icon></span>
+            <div><h3>Measure</h3><p>P&amp;L, slippage, timing, and drawdown, by strategy, broker, and time of day.</p></div>
+          </li>
+          <li class="step">
+            <span class="step-icon"><tp-icon name="assistant" size="21"></tp-icon></span>
+            <div><h3>Ask</h3><p>Plain answers, in which every figure is checked against your results.</p></div>
+          </li>
+        </ol>
+      </aside>
+    </div>
+  </main>
+</div>
+</template>
+<script src="prototype.js"></script>
+<script>
+class Page extends Prototype {
+  state = { theme: '' };
+  renderVals() {
+    const s = this.state, p = this.props, set = (x) => () => this.setState(x);
+    const theme = s.theme || p.theme || 'light';
+    const v = { theme, frame: p.frame || 'burgundy', flipTheme: set({ theme: theme === 'dark' ? 'light' : 'dark' }) };
+    const typed = {"field_1":"Autumn 2026"};
+    for (const key of Object.keys(typed)) {
+      v[key] = key in s ? s[key] : typed[key];
+      v['edit_' + key] = (e) => this.setState({ [key]: e.target.value });
+    }
+    const ticks = {"tick_1":false};
+    for (const key of Object.keys(ticks)) {
+      v[key] = key in s ? s[key] : ticks[key];
+      v['flip_' + key] = set({ [key]: !v[key] });
+    }
+    return v;
+  }
+}
+show(Page);
+</script>
+</body>
+</html>

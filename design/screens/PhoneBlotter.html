@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blotter</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;display=swap">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../components.css">
+</head>
+<body>
+<template id="page">
+<div class="phone tp" data-theme="{{ theme }}" data-frame="{{ frame }}">
+  <header class="phone-top">
+    <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+      <rect width="28" height="28" rx="7" fill="#fdf4f8"/>
+      <path d="M6 19.5l5-5.5 4 3.5 7-9" fill="none" stroke="#8a1c4c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="22" cy="8.5" r="2.9" fill="#7a3aa8"/>
+    </svg>
+    <div class="grow"><h1 class="phone-title">Blotter</h1><p class="switch-note">Autumn 2026, demo data</p></div>
+    <a class="frame-btn touch" href="NewTrade.html" aria-label="New trade"><tp-icon name="plus" size="23"></tp-icon></a>
+    <button class="frame-btn touch" type="button" aria-label="Menu"><tp-icon name="menu" size="22"></tp-icon></button>
+  </header>
+  <main class="phone-sheet">
+    <div class="phone-tools">
+      <label class="search grow">
+        <tp-icon name="search" size="17"></tp-icon>
+        <input class="bare" type="search" placeholder="Symbol" aria-label="Symbol" value="{{ field_1 }}" onchange="{{ edit_field_1 }}">
+      </label>
+      <button class="btn touch-btn" type="button"><tp-icon name="settings" size="18"></tp-icon>Filters</button>
+    </div>
+    <div class="phone-tools under">
+      <div class="seg" role="group" aria-label="Status">
+        <button class="seg-item" type="button" aria-pressed="false">All 410</button>
+        <button class="seg-item" type="button" aria-pressed="true">To review 165</button>
+        <button class="seg-item" type="button" aria-pressed="false">Open 8</button>
+      </div>
+    </div>
+    <a class="trade-card" href="PhoneTrade.html">
+      <span><span class="strong">INTC</span><span class="side-word">Short 250</span></span>
+      <span class="num strong right loss">−$108.72</span>
+      <span class="found soft"><tp-icon name="flag" size="17" class="i-review"></tp-icon>High slippage</span>
+      <span class="small muted num right">28 Dec 14:35</span>
+    </a>
+    <a class="trade-card" href="PhoneTrade.html">
+      <span><span class="strong">GS</span><span class="side-word">Long 40</span></span>
+      <span class="num strong right gain">+$110.28</span>
+      <span class="found soft"><tp-icon name="info" size="17" class="i-info"></tp-icon>Against the market trend</span>
+      <span class="small muted num right">28 Dec 09:55</span>
+    </a>
+    <a class="trade-card" href="PhoneTrade.html">
+      <span><span class="strong">TSLA</span><span class="side-word">Short 17</span></span>
+      <span class="num strong right gain">+$18.93</span>
+      <span class="found soft"><tp-icon name="info" size="17" class="i-info"></tp-icon>Against the market trend</span>
+      <span class="small muted num right">24 Dec 12:15</span>
+    </a>
+    <a class="trade-card" href="PhoneTrade.html">
+      <span><span class="strong">MSFT</span><span class="side-word">Short 35</span></span>
+      <span class="num strong right loss">−$64.31</span>
+      <span class="found soft"><tp-icon name="flag" size="17" class="i-review"></tp-icon>High slippage</span>
+      <span class="small muted num right">24 Dec 10:15</span>
+    </a>
+    <a class="trade-card" href="PhoneTrade.html">
+      <span><span class="strong">UFPT</span><span class="side-word">Short 50</span></span>
+      <span class="num strong right loss">−$203.74</span>
+      <span class="found soft"><tp-icon name="flag" size="17" class="i-review"></tp-icon>Low risk/reward<span class="more">+1</span></span>
+      <span class="small muted num right">24 Dec 09:40</span>
+    </a>
+    <a class="trade-card" href="PhoneTrade.html">
+      <span><span class="strong">SFM</span><span class="side-word">Long 300</span></span>
+      <span class="num strong right gain">+$26.93</span>
+      <span class="found soft"><tp-icon name="info" size="17" class="i-info"></tp-icon>Against the market trend<span class="more">+1</span></span>
+      <span class="small muted num right">23 Dec 15:15</span>
+    </a>
+    <a class="trade-card" href="PhoneTrade.html">
+      <span><span class="strong">UFPT</span><span class="side-word">Short 40</span></span>
+      <span class="num strong right loss">−$51.30</span>
+      <span class="found soft"><tp-icon name="flag" size="17" class="i-review"></tp-icon>Low risk/reward<span class="more">+1</span></span>
+      <span class="small muted num right">22 Dec 12:55</span>
+    </a>
+    <a class="trade-card" href="PhoneTrade.html">
+      <span><span class="strong">SFM</span><span class="side-word">Long 200</span></span>
+      <span class="num strong right">Open</span>
+      <span class="found soft"><tp-icon name="flag" size="17" class="i-review"></tp-icon>High slippage<span class="more">+1</span></span>
+      <span class="small muted num right">22 Dec 11:37</span>
+    </a>
+  </main>
+  <nav class="phone-nav" aria-label="Main menu">
+    <a class="phone-nav-item" href="PhoneOverview.html"><tp-icon name="overview" size="22"></tp-icon><span>Overview</span></a>
+    <a class="phone-nav-item" href="PhoneBlotter.html" aria-current="page"><tp-icon name="blotter" size="22"></tp-icon><span>Blotter</span></a>
+    <a class="phone-nav-item" href="Performance.html"><tp-icon name="performance" size="22"></tp-icon><span>Performance</span></a>
+    <a class="phone-nav-item" href="PhoneAssistant.html"><tp-icon name="assistant" size="22"></tp-icon><span>Assistant</span></a>
+  </nav>
+</div>
+</template>
+<script src="prototype.js"></script>
+<script>
+class Page extends Prototype {
+  state = { theme: '' };
+  renderVals() {
+    const s = this.state, p = this.props, set = (x) => () => this.setState(x);
+    const theme = s.theme || p.theme || 'light';
+    const v = { theme, frame: p.frame || 'burgundy', flipTheme: set({ theme: theme === 'dark' ? 'light' : 'dark' }) };
+    const typed = {"field_1":""};
+    for (const key of Object.keys(typed)) {
+      v[key] = key in s ? s[key] : typed[key];
+      v['edit_' + key] = (e) => this.setState({ [key]: e.target.value });
+    }
+    return v;
+  }
+}
+show(Page);
+</script>
+</body>
+</html>

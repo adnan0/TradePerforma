@@ -106,6 +106,9 @@ class FindingType(StrEnum):
     PREMATURE_EXIT = "PREMATURE_EXIT"
     FALSE_SIGNAL_PATTERN = "FALSE_SIGNAL_PATTERN"
     POSSIBLE_DRIFT = "POSSIBLE_DRIFT"
+    OFF_MARKET_PRICE = "OFF_MARKET_PRICE"
+    HIGH_SLIPPAGE = "HIGH_SLIPPAGE"
+    NO_OPENING_TRADE = "NO_OPENING_TRADE"               # Only in the blotter, because a run has no result for such a sell
 
 
 class Severity(StrEnum):

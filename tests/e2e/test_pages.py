@@ -1,39 +1,51 @@
 """Open the real pages with Streamlit's test runner. The database is the test database."""
 import ast
 import re
+import tomllib
 from dataclasses import replace
 from datetime import datetime, time
 from decimal import Decimal
 from zlib import crc32
 
 import pytest
+from sqlalchemy import delete, select
 from streamlit.testing.v1 import AppTest
 
-from trade_performer.application.use_cases.trade_ticket import Leg, Ticket
+from trade_performer.application.use_cases.trade_ticket import LIMIT, Leg, Ticket
 from trade_performer.domain import fix_tags as tags
 from trade_performer.domain.algorithms import ALGORITHMS
 from trade_performer.domain.enums import Side
 from trade_performer.infrastructure.config import settings as settings_module
 from trade_performer.infrastructure.config.settings import ROOT
+from trade_performer.infrastructure.ingestion.fix_writer import fix_message
+from trade_performer.infrastructure.market_data.sources import PACK
 from trade_performer.infrastructure.persistence import repository as repo
 from trade_performer.infrastructure.persistence import tables as t
 from trade_performer.ui import common
+from trade_performer.ui.costs import NAMES, VERDICTS
 
 pytestmark = pytest.mark.db
-SAMPLES = ROOT / "data" / "samples"
+SAMPLES = ROOT / "tests" / "fixtures" / "samples"       # Fixed examples from January to March 2025, because their results are known
 PAGES = {p.stem[3:]: str(p) for p in (ROOT / "views").glob("*.py")}
 
 
 @pytest.fixture
-def app(db, monkeypatch, tmp_path):
+def folders():
+    """Prices and order cost model of the app: a small invented model, so its figures never change."""
+    return SAMPLES / "market", ROOT / "tests" / "fixtures" / "order_cost"
+
+
+@pytest.fixture
+def app(db, monkeypatch, tmp_path, folders):
     monkeypatch.setenv("DATABASE_URL", db.engine.url.render_as_string(hide_password=False))
     monkeypatch.setenv("FAISS_INDEX_PATH", str(tmp_path))
-    monkeypatch.setenv("MARKET_SAMPLE_DIR", str(SAMPLES / "market"))
+    monkeypatch.setenv("MARKET_SAMPLE_DIR", str(folders[0]))
+    monkeypatch.setenv("ORDER_COST_PATH", str(folders[1]))
     monkeypatch.setenv("APP_ROLE", "user")
     settings_module.get_settings.cache_clear()
     common.get_app.clear()
     app = common.get_app()
-    assert [x.provider for x in app.router.sources] == ["Offline sample"]
+    assert [x.provider for x in app.router.sources] == (["Offline sample"] if folders[0] != NOT_INSTALLED else [])
     yield app
     settings_module.get_settings.cache_clear()
     common.get_app.clear()
@@ -62,6 +74,20 @@ def find(widgets, label):
 
 def tiles(at):
     return {m.label: m.value for m in at.metric}
+
+
+def import_csv(content):
+    """The steps of a user on the Import page, with a file in New York time that has no errors."""
+    at, rows = open_page("Data_Import"), f"{len(content.splitlines()) - 1:,}"
+    at.file_uploader[0].upload("demo_executions.csv", content, "text/csv").run()
+    assert not at.exception
+    next(x for x in at.selectbox if x.label.startswith("Timezone")).select("America/New_York").run()
+    next(b for b in at.button if b.label == "Validate file").click().run()
+    assert at.metric[0].value == rows and at.metric[1].value == "0"
+    next(b for b in at.button if b.label == "Import trades").click().run(timeout=90)
+    assert not at.exception and f"Imported {rows} rows" in at.success[0].value
+    found = next(x.value for x in at.dataframe if "Finding" in x.value)                             # Every trade is analysed as soon as it is there
+    assert re.search(rf"\d+ trades analysed\. {found.groupby(['Symbol', 'Opened']).ngroups} have findings", texts(at)) and found["Details"].str.len().min() > 20
 
 
 def at_time(hour, minute, second=0):
@@ -114,26 +140,84 @@ def test_empty_pages_explain_what_to_do(app, session_id):
 
 
 def test_import_analyse_and_ask(app, session_id):
-    content = (SAMPLES / "demo_executions.csv").read_bytes()
-    rows = str(len(content.splitlines()) - 1)
-    at = open_page("Data_Import")
-    at.file_uploader[0].upload("demo_executions.csv", content, "text/csv").run()
-    assert not at.exception
-    next(x for x in at.selectbox if x.label.startswith("Timezone")).select("America/New_York").run()
-    next(b for b in at.button if b.label == "Validate file").click().run()
-    assert at.metric[0].value == rows and at.metric[1].value == "0"
-    next(b for b in at.button if b.label == "Import trades").click().run()
-    assert not at.exception and f"Imported {rows} rows" in at.success[0].value
-
+    import_csv((SAMPLES / "demo_executions.csv").read_bytes())
     at = open_page("Analysis")
     next(b for b in at.button if b.label == "Run analysis").click().run()
     assert not at.exception
     tiles = {m.label: m.value for m in at.metric}
     assert tiles["Win rate"].endswith("%") and tiles["Arrival slippage"].endswith("bps") and "N/A" not in tiles.values()
-    assert "Demo data" in texts(at)
+    assert "Demo data" in texts(at) and "Slippage and the normal range" in [x.value for x in at.subheader]
+    assert "than the market price just before the order. Orders like these usually cost" in texts(at) and "Expected cost from ten US brokers" in texts(at)
+    trades = next(x.value for x in at.dataframe if "Slippage is" in x.value)
+    assert set(trades["Slippage is"].dropna()) <= {"Normal", "Above normal", "Better than normal"} and trades["Expected (bps)"].notna().any()
+    assert "with random groups" in texts(at) or "at random" in texts(at)                                # The first breakdown is by strategy, and all three have enough trades
+    find(at.selectbox, "Break down by").select("Peak and off-peak hours").run()
+    assert not at.exception and "A trade belongs to the time of its first entry" in texts(at)
+    groups = at.dataframe[0].value.set_index("Group")
+    with app.db.session() as s:                         # The table shows the difference for the trades that are compared, not that of two averages over different trades
+        stored = {x.group_value: float(x.value) for x in s.scalars(select(t.ExecutionMetric).where(
+            t.ExecutionMetric.metric_name == "excess_slippage_bps", t.ExecutionMetric.group_by == "peak_hour"))}
+    assert groups["Above expected (bps)"].to_dict() == {common.value_text(k): round(v, 2) for k, v in stored.items()} and len(stored) == 2
 
-    at = open_page("Assistant")
-    assert not at.exception and "LLM_PROVIDER" in texts(at) and not at.chat_input
+
+PRICES, NOT_INSTALLED = ROOT / "data" / "samples" / "market", ROOT / "tests" / "no-such-folder"
+
+
+@pytest.mark.parametrize("folders", [
+    pytest.param((PRICES, ROOT / "data" / "models" / "order_cost"), id="installed", marks=pytest.mark.skipif(not (PRICES / PACK).is_file(), reason="The offline prices are not installed")),
+    pytest.param((NOT_INSTALLED, NOT_INSTALLED), id="new copy")])
+def test_the_demo_file_of_the_readme_on_every_page(app, session_id):
+    """The first steps of a new user, without internet. Git has neither the prices nor the trained model, and the pages must work without them."""
+    import_csv((ROOT / "data" / "samples" / "demo_executions.csv").read_bytes())
+    at, has_prices = open_page("Analysis"), bool(app.router.sources)
+    next(b for b in at.button if b.label == "Run analysis").click().run(timeout=120)
+    unknown = {name for name, value in tiles(at).items() if value == "N/A"}
+    assert not at.exception and "Demo data" in texts(at) and unknown == (set() if has_prices else {"Efficiency score", "Arrival slippage", "Entry timing", "Exit timing", "Trend alignment"})
+    assert ("the offline prices are not installed" in texts(at)) is not has_prices and ("No market trend for" in texts(at)) <= has_prices
+    assert ("Expected cost from ten US brokers" in texts(at)) is (app.order_cost is not None)
+    choice = find(at.selectbox, "Break down by")
+    assert len(choice.options) == 9
+    for name in choice.options:
+        find(at.selectbox, "Break down by").select(name).run()
+        groups, costs = at.dataframe[0].value, name in ("Strategy", "Broker", "Time of day", "Peak and off-peak hours", "Manual and algorithmic")
+        assert not at.exception and ("Slippage (bps)" in groups) is costs, name
+        assert list(groups["Group"]) == ["Not available"] if name == "Market trend" and not has_prices else len(groups) >= 2, name
+        assert not costs or groups["Slippage (bps)"].notna().any() == has_prices, name
+        assert ("Above expected (bps)" in groups) is (costs and app.order_cost is not None), name
+        assert ("The chart shows the 6 best and the 6 worst" in texts(at)) is (len(groups) > 12), name
+    assert name == "Symbol" and len(groups) >= 60
+    at = open_page("Blotter")
+    assert not at.exception and at.dataframe[0].value is not None
+
+
+@pytest.mark.parametrize("folders", [(SAMPLES / "market", ROOT / "tests" / "no-such-folder")])
+def test_without_the_trained_model_the_page_says_what_is_missing(app, session_id):
+    """The trained model is not in the repository, so this is what a new copy of the project shows."""
+    app.tickets.save(session_id, ticket())
+    run = app.run_analysis.execute(session_id)
+    at = open_page("Analysis", run_id=run.run_id)
+    assert app.order_cost is None and not at.exception and "the order cost model was not installed" in texts(at)
+    assert not {"Expected (bps)", "Above expected (bps)", "Slippage is"} & {column for x in at.dataframe for column in x.value} and tiles(at)["Efficiency score"] != "N/A"
+
+
+def test_a_run_from_before_the_expected_cost_says_so(app, session_id):
+    app.tickets.save(session_id, ticket())
+    run_id = app.run_analysis.execute(session_id).run_id
+    with app.db.session() as s:
+        s.execute(delete(t.ExecutionMetric).where(t.ExecutionMetric.metric_name.in_(NAMES + ("group_difference_chance",))))
+    at = open_page("Analysis", run_id=run_id)
+    assert not at.exception and "This run was calculated before the app knew expected costs" in texts(at)
+
+
+def test_the_panel_compares_slippage_with_the_expected_cost(app, session_id):
+    first = app.tickets.save(session_id, ticket())
+    at = open_page("Blotter", session_id=session_id, blotter_open=str(first))
+    assert not at.exception and "The fills of this trade were" in texts(at) and any(words in texts(at) for _, words, _, _ in VERDICTS.values())
+    assert "Calculated from the 20 trading days before the trade" in texts(at) and "which give a usual spread of 1.2 bps" in texts(at)      # Twice the 0.6 of the test model
+    waiting = ticket("MSFT", "391.00", "389.00")                                                     # A limit below the market price of about 391.60 has to wait
+    at = open_page("Blotter", session_id=session_id, blotter_open=str(app.tickets.save(
+        session_id, replace(waiting, entry=replace(waiting.entry, order_type=LIMIT, limit_price=Decimal(391))))))
+    assert not at.exception and "The fills of this trade were" not in texts(at) and "waited" in texts(at)
 
 
 def test_the_assistant_page_shows_its_cost_and_stops_at_the_limit(app, session_id, api, monkeypatch):
@@ -144,6 +228,7 @@ def test_the_assistant_page_shows_its_cost_and_stops_at_the_limit(app, session_i
     api.usage, api.plan_stop = {"input_tokens": 5000, "output_tokens": 500}, "max_tokens"          # 0.03 for each request
     at = open_page("Assistant")
     assert not at.exception and r"today: \$0.00 of \$0.05" in at.sidebar.caption[0].value
+    assert r"What does a \$10,000 order in NVDA usually cost?" in [b.label for b in at.button]
     at.chat_input[0].set_value("What is my win rate?").run()
     assert not at.exception and r"today: \$0.06 of \$0.05" in at.sidebar.caption[0].value and len(api.requests) == 2
     at.chat_input[0].set_value("And now?").run()
@@ -192,6 +277,49 @@ def test_a_trade_is_entered_by_hand_and_analysed(app, session_id):
     assert not at.exception and not at.error and tiles(at) == {"Gross P&L": "+$20.00", "Holding time": "45 min 5 s"}
     row = app.blotter.rows(session_id)[0]
     assert row.key == at.session_state.blotter_open and row.trade.execution_type.value == "ALGO" and [x.name for x in row.algorithms] == ["POV", "TWAP"]
+    assert "Within the market prices from 30 minutes before to 30 minutes after each fill" in texts(at) and "**Slippage**: The source has no order time" in texts(at)
+
+
+def test_a_new_trade_has_its_findings_in_the_table_and_in_the_panel(app, session_id):
+    good, wrong, unknown = (str(app.tickets.save(session_id, x)) for x in (ticket(), ticket("MSFT", "10", "10"), ticket("ZZZZ")))
+    at = open_page("Blotter", session_id=session_id, blotter_open=wrong)
+    assert not at.exception and "Off-market price" in texts(at) and "MSFT: bought at 10.00 on 2025-03-07 at 10:00, 97." in texts(at)
+    shown = at.dataframe[0].value.set_index("Symbol")["Findings"]
+    assert shown["MSFT"].startswith("Off-market price") and "Off-market" not in shown["AAPL"] and shown["ZZZZ"] == "Prices missing"
+    assert f"3 trades, {sum(x not in ('None', 'Prices missing') for x in shown)} with findings" in texts(at)
+    find(at.multiselect, "Findings").select("Off-market price").run()
+    assert not at.exception and list(at.dataframe[0].value["Symbol"]) == ["MSFT"]
+    at = open_page("Blotter", session_id=session_id, blotter_open=unknown)
+    assert "Market prices are missing, so only a part of the rules could be applied." in texts(at) and "The prices are looked up again after " in texts(at)
+    at = open_page("Blotter", session_id=session_id, blotter_open=good)
+    assert not at.exception and "**Fill prices**" in texts(at) and "Prices are looked up" not in texts(at) and "No rule was triggered" not in texts(at)
+
+
+def test_a_sell_that_closes_nothing_says_why(app, session_id):
+    app.tickets.save(session_id, ticket(leave=None))
+    sold = app.tickets.save(session_id, replace(ticket(leave=None), side=Side.SELL, broker="Other Broker", entry=Leg(Decimal("238.30"), at_time(10, 45))))
+    at = open_page("Blotter", session_id=session_id, blotter_open=str(sold))
+    assert not at.exception and not at.metric and "The open position in AAPL has broker My Broker, and this sell has broker Other Broker." in texts(at)
+    assert "delete the ticket below and enter it again" in texts(at)
+
+
+def test_a_fix_log_is_analysed_after_the_import(app, session_id):
+    at = open_page("Data_Import")
+    order = ((37, 1), (11, 1), (55, "AAPL"), (54, 1), (38, 10), (60, "20250307-15:00:05"))
+    message = fix_message((35, 8), (49, "B"), (56, "C"), (34, 1), (52, "20250307-15:00:05"), (17, 1), (150, "F"), (32, 10), (31, "23.81"), *order)
+    at.text_area[0].set_value(message).run()
+    find(at.button, "Import log").click().run()
+    assert not at.exception and "Stored 1 messages and 1 fills" in at.success[0].value and "1 trade analysed. 1 has findings." in texts(at)
+    assert "Off-market price" in set(next(x.value for x in at.dataframe if "Finding" in x.value)["Finding"])
+
+
+def test_performance_says_when_newer_trades_are_not_part_of_the_run(app, session_id):
+    app.tickets.save(session_id, ticket())
+    run = app.run_analysis.execute(session_id)
+    note = "Trades were added after this analysis"
+    assert note not in texts(open_page("Analysis", run_id=run.run_id))
+    app.tickets.save(session_id, ticket("MSFT", "391.60", "389.00"))
+    assert note in texts(open_page("Analysis", run_id=run.run_id))
 
 
 def test_each_algorithm_shows_its_own_fields(app, session_id):
@@ -318,6 +446,12 @@ def test_only_administrators_see_the_list_of_sources(app):
 def test_streamlit_does_not_build_its_own_menu():
     """Streamlit lists every file of a folder called `pages`, which would ignore the switch for Historical Events."""
     assert not (ROOT / "pages").exists() and len(PAGES) == 7
+
+
+def test_a_long_text_in_a_table_can_use_a_second_line():
+    """Streamlit needs rows above 4 rem for it, and cuts the text without a word when they are lower."""
+    theme = tomllib.loads((ROOT / ".streamlit" / "config.toml").read_text(encoding="utf-8"))["theme"]
+    assert common.TALL_ROW > 4 * theme["baseFontSize"]
 
 
 def test_screens_use_the_words_of_the_industry():

@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Historical events</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;display=swap">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../components.css">
+</head>
+<body>
+<template id="page">
+<div class="app tp" data-theme="{{ theme }}" data-frame="{{ frame }}">
+  <nav class="rail" aria-label="Main menu">
+    <a class="brand" href="Main.html">
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+        <rect width="28" height="28" rx="7" fill="#fdf4f8"/>
+        <path d="M6 19.5l5-5.5 4 3.5 7-9" fill="none" stroke="#8a1c4c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="22" cy="8.5" r="2.9" fill="#7a3aa8"/>
+      </svg>
+      <span>TRADE PERFORMER</span>
+    </a>
+    <div class="anchor">
+      <button class="switch" type="button" aria-label="Change the session" aria-expanded="{{ sessionMenu }}" onclick="{{ openSessions }}">
+        <span class="switch-text"><span class="switch-name">Autumn 2026</span><span class="switch-note">Session, 410 trades</span></span>
+        <tp-icon name="updown" size="18"></tp-icon>
+      </button>
+      <tp-if when="sessionMenu">
+        <div class="menu">
+          <p class="menu-label">Sessions</p>
+          <button class="menu-item" type="button" onclick="{{ closeAll }}">
+            <tp-icon name="check" size="17" class="i-info"></tp-icon>
+            <span class="grow strong">Autumn 2026</span>
+            <span class="hint">410 trades</span>
+          </button>
+          <button class="menu-item" type="button" onclick="{{ closeAll }}">
+            <span class="tab-stop"></span>
+            <span class="grow">Summer 2026</span>
+            <span class="hint">Simulated</span>
+          </button>
+          <div class="menu-line"></div>
+          <button class="menu-item" type="button" onclick="{{ askNew }}"><tp-icon name="plus" size="17" class="i-info"></tp-icon>New session</button>
+          <button class="menu-item danger" type="button" onclick="{{ askDelete }}"><tp-icon name="trash" size="17"></tp-icon>Delete this session</button>
+        </div>
+      </tp-if>
+    </div>
+    <div class="nav">
+      <a class="nav-item" href="Main.html"><tp-icon name="overview" size="19"></tp-icon><span>Overview</span></a>
+      <p class="nav-group">Trades</p>
+      <a class="nav-item" href="Blotter.html">
+        <tp-icon name="blotter" size="19"></tp-icon>
+        <span>Blotter</span>
+        <span class="nav-count">410</span>
+      </a>
+      <a class="nav-item" href="Import.html"><tp-icon name="import" size="19"></tp-icon><span>Import</span></a>
+      <p class="nav-group">Insights</p>
+      <a class="nav-item" href="Performance.html"><tp-icon name="performance" size="19"></tp-icon><span>Performance</span></a>
+      <a class="nav-item" href="Assistant.html"><tp-icon name="assistant" size="19"></tp-icon><span>Assistant</span></a>
+      <a class="nav-item" href="Knowledge.html"><tp-icon name="knowledge" size="19"></tp-icon><span>Knowledge base</span></a>
+      <a class="nav-item" href="Events.html" aria-current="page"><tp-icon name="events" size="19"></tp-icon><span>Historical events</span></a>
+    </div>
+    <div class="rail-foot">
+      <span class="avatar" aria-hidden="true">LU</span>
+      <span class="grow"><span class="strong">Local user</span><br><span class="switch-note">Administrator</span></span>
+      <button class="frame-btn" type="button" aria-label="Change between light and dark" onclick="{{ flipTheme }}">
+        <tp-icon name="theme" size="19"></tp-icon>
+      </button>
+    </div>
+  </nav>
+  <main class="sheet">
+    <header class="head">
+      <h1>Historical events</h1>
+      <span class="badge demo">Demo data, not real results</span>
+      <span class="grow"></span>
+      <div class="anchor">
+        <button class="btn pick" type="button" aria-expanded="{{ runMenu }}" onclick="{{ openRuns }}">
+          <span class="pick-label">Analysis</span>
+          <span class="num">30 Dec, 00:49</span>
+          <tp-icon name="down" size="16"></tp-icon>
+        </button>
+        <tp-if when="runMenu">
+          <div class="menu wide-menu">
+            <p class="menu-label">Analyses of this session</p>
+            <button class="menu-item" type="button" onclick="{{ closeAll }}">
+              <tp-icon name="check" size="17" class="i-info"></tp-icon>
+              <span class="grow num strong">30 Dec, 00:49</span>
+              <span class="hint">All trades</span>
+            </button>
+            <button class="menu-item" type="button" onclick="{{ closeAll }}">
+              <span class="tab-stop"></span>
+              <span class="grow num">29 Dec, 18:20</span>
+              <span class="hint">1 to 30 Nov 2026</span>
+            </button>
+            <button class="menu-item" type="button" onclick="{{ closeAll }}">
+              <span class="tab-stop"></span>
+              <span class="grow num">28 Dec, 21:05</span>
+              <span class="hint">2 trades</span>
+            </button>
+            <div class="menu-line"></div>
+            <a class="menu-item" href="NewAnalysis.html"><tp-icon name="plus" size="17" class="i-info"></tp-icon>New analysis</a>
+          </div>
+        </tp-if>
+      </div>
+      <a class="ask" href="Assistant.html">
+        <tp-icon name="assistant" size="18"></tp-icon>
+        <span>Ask about your trades</span>
+        <span class="key">Ctrl K</span>
+      </a>
+    </header>
+    <div class="toolbar">
+      <label class="btn named">
+        <span class="pick-label">Event</span>
+        <select class="bare pick-list"><option>COVID-19 market crash, 2020</option></select>
+        <tp-icon name="down" size="16"></tp-icon>
+      </label>
+      <label class="btn named">
+        <span class="pick-label">Symbol</span>
+        <select class="bare pick-list">
+          <option>MSFT</option>
+          <option>AAPL</option>
+          <option>NVDA</option>
+          <option>JPM</option>
+          <option>XOM</option>
+        </select>
+        <tp-icon name="down" size="16"></tp-icon>
+      </label>
+      <a class="btn primary" href="Events.html">Compare</a>
+    </div>
+    <section class="block">
+      <h2>MSFT in the two periods</h2>
+      <p class="soft measure-text">The market crash of early 2020: very large price moves, deep losses, and little liquidity. During the event, MSFT moved about three times as much from day to day. The largest fall was of a similar size. <a href="https://www.deccanherald.com/business/say-goodbye-to-the-shortest-bear-market-in-sp-500-history-874985.html">Open source</a></p>
+    </section>
+    <div class="scroll">
+      <table class="t edge tall" aria-label="Market conditions in the two periods">
+        <thead>
+          <tr>
+            <th scope="col" style="width: 26%">Measure</th>
+            <th scope="col" class="r" style="width: 20%">Event, 19 Feb to 23 Mar 2020</th>
+            <th scope="col" class="r" style="width: 22%">Your period, 3 Aug to 28 Dec 2026</th>
+            <th scope="col" style="width: 32%">Size compared</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Total return</th>
+            <td class="r">−27.37%</td>
+            <td class="r">−0.21%</td>
+            <td>
+              <span class="pair"><span class="pair-bar event" style="width: 91.2%"></span><span class="pair-bar" style="width: 0.8%"></span></span>
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">Volatility, yearly rate</th>
+            <td class="r">98.77%</td>
+            <td class="r">29.90%</td>
+            <td>
+              <span class="pair"><span class="pair-bar event" style="width: 94.1%"></span><span class="pair-bar" style="width: 28.5%"></span></span>
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">Largest fall from a peak</th>
+            <td class="r">27.69%</td>
+            <td class="r">24.02%</td>
+            <td>
+              <span class="pair"><span class="pair-bar event" style="width: 92.3%"></span><span class="pair-bar" style="width: 80.1%"></span></span>
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">Volume against the 60 days before</th>
+            <td class="r">2.76×</td>
+            <td class="r">0.62×</td>
+            <td>
+              <span class="pair"><span class="pair-bar event" style="width: 92.0%"></span><span class="pair-bar" style="width: 20.7%"></span></span>
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">Trading days</th>
+            <td class="r">24</td>
+            <td class="r">103</td>
+            <td>
+              <span class="pair"><span class="pair-bar event" style="width: 21.4%"></span><span class="pair-bar" style="width: 92.0%"></span></span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="under-table">
+      <div class="legend">
+        <span class="legend-item"><span class="swatch event"></span>Event</span>
+        <span class="legend-item"><span class="swatch"></span>Your period</span>
+      </div>
+    </div>
+    <section class="band top-line last">
+      <div class="cell side">
+        <h2 class="part-title">Your results in this analysis</h2>
+        <div class="line"><span class="soft">Net P&amp;L</span><span class="strong gain">+$1,290.76</span></div>
+        <div class="line"><span class="soft">Win rate</span><span class="strong">45.8%</span></div>
+        <div class="line"><span class="soft">Average per trade</span><span class="strong">+$3.21</span></div>
+        <div class="line"><span class="soft">Largest drawdown</span><span class="strong">$4,329.01</span></div>
+      </div>
+      <div class="cell wide">
+        <h2 class="part-title">What this comparison cannot say</h2>
+        <ul class="plain-list">
+          <li>An earlier event does not predict future prices or explain your results.</li>
+          <li>Market structure, liquidity, and the company itself may have changed since the event.</li>
+          <li>You have no trades during the event in this analysis. The comparison uses market data only.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+  <tp-if when="newSession">
+    <div class="veil"></div>
+    <section class="dialog small" role="dialog" aria-modal="true" aria-label="New session">
+      <h2>New session</h2>
+      <div class="dialog-form">
+        <label class="field">
+          <span class="field-label">Session name</span>
+          <span class="input">
+            <input class="bare" type="text" placeholder="Q1 execution review" value="{{ field_1 }}" onchange="{{ edit_field_1 }}">
+          </span>
+          <span class="hint">A session keeps one set of trades and its results together.</span>
+        </label>
+        <label class="option">
+          <span class="tick">
+            <input class="tick-input" type="checkbox" checked="{{ tick_1 }}" onchange="{{ flip_tick_1 }}">
+            <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+          </span>
+          <span>Simulated trading <span class="muted">Marks every result as simulated</span></span>
+        </label>
+        <div class="confirm-buttons">
+          <button class="btn primary" type="button" onclick="{{ closeAll }}">Create session</button>
+          <button class="btn" type="button" onclick="{{ closeAll }}">Cancel</button>
+        </div>
+      </div>
+    </section>
+  </tp-if>
+  <tp-if when="deleteSession">
+    <div class="veil"></div>
+    <section class="dialog small" role="dialog" aria-modal="true" aria-label="Delete the session">
+      <h2>Delete the session Autumn 2026?</h2>
+      <p class="soft">This removes its imports, results, and conversations. It cannot be undone. Your original files are not touched.</p>
+      <div class="confirm-buttons">
+        <button class="btn" type="button" onclick="{{ closeAll }}">Keep the session</button>
+        <button class="btn danger" type="button" onclick="{{ closeAll }}">Delete the session</button>
+      </div>
+    </section>
+  </tp-if>
+</div>
+</template>
+<script src="prototype.js"></script>
+<script>
+class Page extends Prototype {
+  state = { theme: '', menu: '', dialog: '' };
+  renderVals() {
+    const s = this.state, p = this.props, set = (x) => () => this.setState(x);
+    const theme = s.theme || p.theme || 'light';
+    const v = { theme, frame: p.frame || 'burgundy', flipTheme: set({ theme: theme === 'dark' ? 'light' : 'dark' }) };
+    Object.assign(v, {
+      sessionMenu: s.menu === 'session', openSessions: set({ menu: s.menu === 'session' ? '' : 'session' }),
+      runMenu: s.menu === 'run', openRuns: set({ menu: s.menu === 'run' ? '' : 'run' }),
+      newSession: s.dialog === 'new', askNew: set({ menu: '', dialog: 'new' }),
+      deleteSession: s.dialog === 'delete', askDelete: set({ menu: '', dialog: 'delete' }),
+      closeAll: set({ menu: '', dialog: '' })
+    });
+    const typed = {"field_1":""};
+    for (const key of Object.keys(typed)) {
+      v[key] = key in s ? s[key] : typed[key];
+      v['edit_' + key] = (e) => this.setState({ [key]: e.target.value });
+    }
+    const ticks = {"tick_1":false};
+    for (const key of Object.keys(ticks)) {
+      v[key] = key in s ? s[key] : ticks[key];
+      v['flip_' + key] = set({ [key]: !v[key] });
+    }
+    return v;
+  }
+}
+show(Page);
+</script>
+</body>
+</html>

@@ -6,6 +6,7 @@ import streamlit as st
 from trade_performer.domain.enums import FixStatus, ImportProfile, RecordStatus, SourceFormat
 from trade_performer.domain.policies.validation import EXECUTION_FIELDS, OPTIONAL_FIELDS, ROUND_TRIP_FIELDS, RowRules
 from trade_performer.infrastructure.ingestion.tabular import suggest_mapping
+from trade_performer.ui.checked import show_new_findings
 from trade_performer.ui.common import (
     get_app,
     local_time,
@@ -99,6 +100,7 @@ def show_preview(preview, synthetic: bool) -> None:
             done = app.import_trades.commit(session_id, preview, accept_candidates=accept, confirm_repeat=repeat, is_synthetic=synthetic)
         st.session_state.pop("preview")
         st.success(f"Imported {done.accepted:,} rows. {done.rejected:,} were rejected and {done.duplicates:,} were duplicates.")
+        show_new_findings(app, session_id, done.import_id)
         page_link("views/06_Blotter.py", "See the trades in the blotter", ":material/arrow_forward:")
         page_link("views/02_Analysis.py", "Run the analysis", ":material/arrow_forward:")
 
@@ -133,6 +135,7 @@ def fix_tab() -> None:
         with st.spinner("Importing…"):
             done = app.import_fix.execute(session_id, file.name if file else "pasted.fix", content, confirm_repeat=repeat, is_synthetic=synthetic)
         st.success(f"Stored {len(done.messages):,} messages and {sum(len(o.active) for o in done.orders):,} fills.")
+        show_new_findings(app, session_id, done.import_id)
         page_link("views/06_Blotter.py", "See the trades in the blotter", ":material/arrow_forward:")
         page_link("views/02_Analysis.py", "Run the analysis", ":material/arrow_forward:")
 

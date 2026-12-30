@@ -1,6 +1,7 @@
 """Check that every number and citation in a draft answer comes from this question's tool results (TIP Section 6.7)."""
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Iterable
 from decimal import ROUND_HALF_EVEN, ROUND_HALF_UP, Decimal
@@ -10,6 +11,7 @@ from .state import ToolResult
 
 CITATION = re.compile(r"\[(S\d+)\]")
 NUMBER = re.compile(r"(?<![A-Za-z0-9_.\-/])[-−–+]?\$?\d[\d,]*(?:\.\d+)?(?![A-Za-z0-9_]*[A-Za-z]\d)")
+TIME = re.compile(r"(?<![\d:.])([01]?\d|2[0-3]):([0-5]\d)(?:\s*([ap])\.?\s?m\b\.?)?", re.IGNORECASE)
 LIST_MARKER = re.compile(r"(?m)^\s*\d+[.)]\s+")
 WORDS = {w: i for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve".split())}
 WORD_NUMBER = re.compile(rf"\b({'|'.join(list(WORDS)[2:])})\b", re.IGNORECASE)
@@ -20,8 +22,14 @@ def _decimals(text: str) -> Iterable[Decimal]:
         yield Decimal(m.replace("−", "-").replace("–", "-").replace("$", "").replace(",", "").lstrip("+"))
 
 
+def _minute(time: re.Match) -> int:
+    """The minute of the day, so that 3:50 p.m. and 15:50 are the same time."""
+    hour, minute, half = int(time[1]), int(time[2]), (time[3] or "").lower()
+    return (hour % 12 + 12 * (half == "p") if half else hour) * 60 + minute
+
+
 def known_numbers(values: Any) -> set[Decimal]:
-    """Every number inside a tool result, including those within text such as dates and research passages."""
+    """Every number inside a tool result, including those within text such as dates, research passages, and number words ("ten brokers")."""
     found: set[Decimal] = set()
     if isinstance(values, dict):
         for k, v in values.items():
@@ -35,7 +43,7 @@ def known_numbers(values: Any) -> set[Decimal]:
         found.add(Decimal(str(values)))
     else:
         text = str(values)
-        found |= set(_decimals(text)) | {Decimal(x) for x in re.findall(r"\d+(?:\.\d+)?", text)}
+        found |= set(_decimals(text)) | {Decimal(x) for x in re.findall(r"\d+(?:\.\d+)?", text)} | {Decimal(WORDS[w.lower()]) for w in WORD_NUMBER.findall(text)}
     return found
 
 
@@ -61,7 +69,8 @@ def check(draft: str, question: str, results: Iterable[ToolResult], citations: I
     for cited in dict.fromkeys(CITATION.findall(draft)):
         if cited not in allowed:
             problems.append(f"Citation [{cited}] does not refer to a passage retrieved for this question.")
-    text = LIST_MARKER.sub("", CITATION.sub("", draft))
+    times = {_minute(x) for x in TIME.finditer(json.dumps([question, [(r.arguments, r.data) for r in results]], default=str))}
+    text = TIME.sub(lambda x: " " if _minute(x) in times else x[0], LIST_MARKER.sub("", CITATION.sub("", draft)))
     shown = list(_decimals(text)) + [Decimal(WORDS[w.lower()]) for w in WORD_NUMBER.findall(text)]
     for number in dict.fromkeys(shown):
         if not _matches(number, known):

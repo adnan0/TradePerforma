@@ -4,16 +4,20 @@ from decimal import Decimal as D
 import pytest
 from helpers import fill, utc
 
+from trade_performer.application.use_cases.trade_ticket import Leg, Ticket, TradeTickets
 from trade_performer.domain.config import AnalysisConfig, SessionConfig
-from trade_performer.domain.enums import FindingType, ImportProfile, MarketSession, PnlBasis, RecordStatus, Regime
+from trade_performer.domain.enums import FindingType, ImportProfile, MarketSession, PnlBasis, RecordStatus, Regime, Side
 from trade_performer.domain.models import Bar, DailyBar
 from trade_performer.domain.policies.duplicates import DuplicateChecker
 from trade_performer.domain.policies.validation import RowRules, validate_row
 from trade_performer.domain.services.execution_quality import BarSeries, assess_trade, planned_risk_reward
 from trade_performer.domain.services.findings import FindingContext, evaluate
+from trade_performer.domain.services.fix_lifecycle import LifecycleReconstructor
 from trade_performer.domain.services.regime import classify_regime
 from trade_performer.domain.services.sessions import SessionClock
 from trade_performer.domain.services.trade_builder import build_trades
+from trade_performer.infrastructure.ingestion.fix_parser import parse_message
+from trade_performer.infrastructure.ingestion.fix_writer import fix_message
 from trade_performer.infrastructure.ingestion.tabular import UnsupportedFormat, read_csv, read_json, suggest_mapping
 
 NY = RowRules(ImportProfile.EXECUTION, "America/New_York")
@@ -116,6 +120,7 @@ def test_scoring_example(clock, config):
     x = fill("TESTA", "SELL", 200, "50.98", utc(14, 18), clock=clock, order_id="2", order_time=utc(14, 18))
     q = assess_trade(build_trades([e, x]).trades[0], bars_for_example(), clock, config)
     assert round(q.slippage_bps.value, 3) == D("4.951") and round(q.slippage_score.value, 2) == D("80.20")
+    assert q.slippage_score.warnings == ("FIXED_SCALE",)                                # Without the order cost model, formula set 1.2 scores as before: 25 bps are 0 points
     assert (q.entry_timing.value, q.exit_timing.value) == (D("67.5"), D("45")) and round(q.efficiency_score.value, 2) == D("64.23")
 
 
@@ -149,9 +154,10 @@ def test_regime_labels():
 
 
 def test_regime_needs_history_and_flags_a_split():
-    assert regime([100 + i for i in range(59)]).label is Regime.UNAVAILABLE
+    short = regime([100 + i for i in range(59)])
+    assert short.label is Regime.UNAVAILABLE and short.reason == "The trend needs 60 daily prices from before the trade"
     split = [200.0 + i for i in range(60)] + [100.0 + i for i in range(60)]
-    assert regime(split).reason == "SUSPECTED_SPLIT" and regime(split, split_adjusted=True).label is not Regime.UNAVAILABLE
+    assert "looks like a stock split" in regime(split).reason and regime(split, split_adjusted=True).label is not Regime.UNAVAILABLE
 
 
 def test_regime_ignores_the_trade_date_itself():
@@ -250,6 +256,27 @@ def test_session_limits_agree_with_classify(clock):
         for i, b in enumerate(times):
             for a in (*times[max(0, i - 2):i + 3], b - timedelta(minutes=30), b + timedelta(minutes=29)):
                 assert clock.same_session(a, b) == same(a, b), (a, b)
+
+
+@pytest.mark.parametrize("text,symbol", [
+    ("AAPL", "AAPL"), ("BRK.B", "BRK.B"), ("BRK/B", "BRK.B"), ("ABR.PRD", "ABR.PRD"), ("AIIA.RT", "AIIA.RT"), ("XYZ.WI", "XYZ.WI"),
+    ("NE.WS.A", "NE.WS.A"), ("NE/WS/A", "NE.WS.A"), ("ne-ws-a", "NE.WS.A"), ("NE WS A", "NE.WS.A")])
+def test_every_kind_of_listed_symbol_is_accepted_from_every_source(clock, text, symbol):
+    """A share, a share class, a preferred share, a right, a share that is not issued yet, and a warrant of a class: in a file, in a ticket, and in a FIX log."""
+    [row], _ = validate_row({**ROW, "symbol": text}, NY)
+    tickets, ticket = TradeTickets(None, None, "America/New_York"), Ticket(text, Side.BUY, D(10), Leg(D(50), datetime(2026, 12, 14, 9, 35)))
+    assert row.symbol == symbol and tickets.check(ticket) == []
+    log = fix_message((35, 8), (49, "B"), (56, "C"), (34, 1), (52, "20261214-14:35:00"), (37, 1), (11, 1), (17, 1), (150, "F"), (55, text), (54, 1), (32, 10), (31, 50),
+                      (60, "20261214-14:35:00"))
+    for messages in (tickets.messages(ticket), [log]):
+        [order] = LifecycleReconstructor(clock).run([parse_message(m, i) for i, m in enumerate(messages, 1)]).orders
+        assert [e.symbol for e in order.executions] == [symbol]
+
+
+@pytest.mark.parametrize("text", ["NE.WS.A.B", "BRK..B", "BRK.", ".B", "ABCDEFG", "BRK.ABCD", "7203"])
+def test_what_is_not_written_like_a_us_symbol_is_refused(text):
+    executions, errors = validate_row({**ROW, "symbol": text}, NY)
+    assert not executions and [e.code for e in errors] == ["INVALID_VALUE"]
 
 
 @pytest.mark.parametrize("text", ["BRK.B", "BRK/B", "BRK-B", "brk b", " Brk.b "])

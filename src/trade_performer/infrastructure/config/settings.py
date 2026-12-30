@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     app_role: str = "user"
     app_timezone: str = "America/New_York"
     analysis_defaults_path: Path = Path("config/analysis_defaults.yaml")
+    order_cost_path: Path = Path("data/models/order_cost")
     historical_event_comparison_enabled: bool = False
     upload_max_mb: int = 25
     log_level: str = "INFO"

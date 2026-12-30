@@ -14,11 +14,20 @@ from ..models import Execution
 PRE_OPEN = time(4, 0)
 POST_CLOSE = time(20, 0)        # At or after this time an execution belongs to the next trade date
 CALENDAR_START = "1999-01-01"   # Covers the earliest event in the catalogue
+FULL_DAY, LAST_HOUR = 390, 60   # Minutes of a normal regular session, and of its last part
+MINUTE = timedelta(minutes=1)
 
 
 @lru_cache(maxsize=4)
 def _calendar(name: str):
     return xcals.get_calendar(name, start=CALENDAR_START)
+
+
+@lru_cache(maxsize=16)
+def day_positions(minutes: int) -> tuple[int, ...]:
+    """For each minute of a regular session of this length, the minute of a full day (0 to 389) that it is like. The hour before the close always counts as the
+    last hour of a full day, so that a day that ends at 13:00 has a busy close as well."""
+    return tuple(FULL_DAY - (minutes - m) if minutes - m <= LAST_HOUR else min(m, FULL_DAY - LAST_HOUR - 1) for m in range(minutes))
 
 
 class SessionClock:
@@ -38,6 +47,13 @@ class SessionClock:
                 if self._cal.is_session(stamp) else None
             )
         return self._hours[day]
+
+    def position(self, instant: datetime) -> int | None:
+        """The minute of a full trading day that this moment is like, for figures that depend on the time of day. None outside regular hours."""
+        hours = self.hours(instant.astimezone(self.tz).date())
+        if hours is None or not hours[0] <= instant < hours[1]:
+            return None
+        return day_positions((hours[1] - hours[0]) // MINUTE)[(instant - hours[0]) // MINUTE]
 
     def next_session(self, day: date) -> date:
         return self._cal.date_to_session((day + timedelta(days=1)).isoformat(), direction="next").date()

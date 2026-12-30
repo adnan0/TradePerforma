@@ -1,2 +1,4 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+# A script writes the demo files, and a test compares them byte by byte, so Git must not change their line endings
+data/samples/** -text

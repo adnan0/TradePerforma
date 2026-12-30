@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Colours, type, and controls</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;display=swap">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../components.css">
+</head>
+<body>
+<template id="page">
+<div class="board tp" data-theme="{{ theme }}" data-frame="{{ frame }}">
+  <div class="board-head">
+    <svg width="44" height="44" viewBox="0 0 28 28" aria-hidden="true">
+      <rect width="28" height="28" rx="7" fill="#4b1230"/>
+      <path d="M6 19.5l5-5.5 4 3.5 7-9" fill="none" stroke="#fdf4f8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="22" cy="8.5" r="2.9" fill="#c39ae6"/>
+    </svg>
+    <div>
+      <h1 class="board-title">Colours, type, and controls</h1>
+      <p class="soft">Burgundy holds the page, purple marks what you can act on, and green and red are kept for results. Each colour has a light and a dark value.</p>
+    </div>
+  </div>
+  <div class="colour-groups">
+    <section>
+      <h2 class="part-title">Burgundy: the frame of every page</h2>
+      <div class="colour-row">
+        <div class="colour">
+          <span class="colour-pair" aria-hidden="true"><span style="background: #4b1230"></span><span style="background: #30091e"></span></span>
+          <p class="strong">Frame</p>
+          <p class="hint num">#4b1230 light</p>
+          <p class="hint num">#30091e dark</p>
+        </div>
+        <div class="colour">
+          <span class="colour-pair" aria-hidden="true"><span style="background: #61203f"></span><span style="background: #47172f"></span></span>
+          <p class="strong">Raised</p>
+          <p class="hint num">#61203f light</p>
+          <p class="hint num">#47172f dark</p>
+        </div>
+        <div class="colour">
+          <span class="colour-pair" aria-hidden="true"><span style="background: #e2bfcf"></span><span style="background: #d5afc0"></span></span>
+          <p class="strong">Menu text</p>
+          <p class="hint num">#e2bfcf light</p>
+          <p class="hint num">#d5afc0 dark</p>
+        </div>
+        <div class="colour">
+          <span class="colour-pair" aria-hidden="true"><span style="background: #8a1c4c"></span><span style="background: #ef9fc0"></span></span>
+          <p class="strong">Demo label</p>
+          <p class="hint num">#8a1c4c light</p>
+          <p class="hint num">#ef9fc0 dark</p>
+        </div>
+      </div>
+    </section>
+    <section>
+      <h2 class="part-title">Purple: what you can act on</h2>
+      <div class="colour-row">
+        <div class="colour">
+          <span class="colour-pair" aria-hidden="true"><span style="background: #7a3aa8"></span><span style="background: #c39ae6"></span></span>
+          <p class="strong">Buttons, links</p>
+          <p class="hint num">#7a3aa8 light</p>
+          <p class="hint num">#c39ae6 dark</p>
+        </div>
+        <div class="colour">
+          <span class="colour-pair" aria-hidden="true"><span style="background: #f4ebfa"></span><span style="background: #2f1f3c"></span></span>
+          <p class="strong">Selected</p>
+          <p class="hint num">#f4ebfa light</p>
+          <p class="hint num">#2f1f3c dark</p>
+        </div>
+        <div class="colour">
+          <span class="colour-pair" aria-hidden="true"><span style="background: #7a3aa8"></span><span style="background: #a873d6"></span></span>
+          <p class="strong">Chart line</p>
+          <p class="hint num">#7a3aa8 light</p>
+          <p class="hint num">#a873d6 dark</p>
+        </div>
+        <div class="colour">
+          <span class="colour-pair" aria-hidden="true"><span style="background: #371a4d"></span><span style="background: #2d1740"></span></span>
+          <p class="strong">Assistant</p>
+          <p class="hint num">#371a4d light</p>
+          <p class="hint num">#2d1740 dark</p>
+        </div>
+      </div>
+    </section>
+    <section>
+      <h2 class="part-title">Results: always with a sign or an icon</h2>
+      <div class="colour-row">
+        <div class="colour">
+          <span class="colour-pair" aria-hidden="true"><span style="background: #0a7657"></span><span style="background: #4cc79f"></span></span>
+          <p class="strong">Gain</p>
+          <p class="hint num">#0a7657 light</p>
+          <p class="hint num">#4cc79f dark</p>
+        </div>
+        <div class="colour">
+          <span class="colour-pair" aria-hidden="true"><span style="background: #b92c15"></span><span style="background: #f58c74"></span></span>
+          <p class="strong">Loss</p>
+          <p class="hint num">#b92c15 light</p>
+          <p class="hint num">#f58c74 dark</p>
+        </div>
+        <div class="colour">
+          <span class="colour-pair" aria-hidden="true"><span style="background: #c4780a"></span><span style="background: #d8922a"></span></span>
+          <p class="strong">To review</p>
+          <p class="hint num">#c4780a light</p>
+          <p class="hint num">#d8922a dark</p>
+        </div>
+        <div class="colour">
+          <span class="colour-pair" aria-hidden="true"><span style="background: #e6dbee"></span><span style="background: #3a2a45"></span></span>
+          <p class="strong">Track</p>
+          <p class="hint num">#e6dbee light</p>
+          <p class="hint num">#3a2a45 dark</p>
+        </div>
+      </div>
+    </section>
+    <section>
+      <h2 class="part-title">Text and lines</h2>
+      <div class="colour-row">
+        <div class="colour">
+          <span class="colour-pair" aria-hidden="true"><span style="background: #20151f"></span><span style="background: #f4edf5"></span></span>
+          <p class="strong">Text</p>
+          <p class="hint num">#20151f light</p>
+          <p class="hint num">#f4edf5 dark</p>
+        </div>
+        <div class="colour">
+          <span class="colour-pair" aria-hidden="true"><span style="background: #5a4c5b"></span><span style="background: #beb0c1"></span></span>
+          <p class="strong">Second text</p>
+          <p class="hint num">#5a4c5b light</p>
+          <p class="hint num">#beb0c1 dark</p>
+        </div>
+        <div class="colour">
+          <span class="colour-pair" aria-hidden="true"><span style="background: #716373"></span><span style="background: #9d8ea1"></span></span>
+          <p class="strong">Labels</p>
+          <p class="hint num">#716373 light</p>
+          <p class="hint num">#9d8ea1 dark</p>
+        </div>
+        <div class="colour">
+          <span class="colour-pair" aria-hidden="true"><span style="background: #d6cbd9"></span><span style="background: #4a3a50"></span></span>
+          <p class="strong">Borders</p>
+          <p class="hint num">#d6cbd9 light</p>
+          <p class="hint num">#4a3a50 dark</p>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="board-columns">
+    <section>
+      <h2>Hanken Grotesk</h2>
+      <p class="soft type-note">One typeface. All digits have the same width in tables, so amounts line up.</p>
+      <div class="type-row"><p class="hero-figure">+$1,290.76</p><p class="hint">Main figure, 54/60, semibold</p></div>
+      <div class="type-row"><p class="figure">$4,329.01</p><p class="hint">Figure, 26/34, semibold</p></div>
+      <div class="type-row"><p class="type-title">Trades to review</p><p class="hint">Page title, 22/28, semibold</p></div>
+      <div class="type-row"><p class="type-section">Net P&amp;L by strategy</p><p class="hint">Section, 16/24, semibold</p></div>
+      <div class="type-row"><p>Your fills were 1.8 bps worse than the market price.</p><p class="hint">Text, 14/20, regular</p></div>
+      <div class="type-row"><p class="small muted">Within the normal range</p><p class="hint">Label, 13/18, the smallest size</p></div>
+    </section>
+    <section class="controls">
+      <h2>Controls</h2>
+      <div class="control-row">
+        <button class="btn primary" type="button"><tp-icon name="plus" size="17"></tp-icon>New trade</button>
+        <button class="btn" type="button">Broker<tp-icon name="down" size="16"></tp-icon></button>
+        <button class="btn quiet" type="button">Clear</button>
+        <button class="btn off" type="button" disabled>Not available</button>
+        <button class="btn focus-ring" type="button">Keyboard focus</button>
+      </div>
+      <div class="control-row">
+        <div class="seg" role="group" aria-label="Side">
+          <button class="seg-item" type="button" aria-pressed="true">Buy</button>
+          <button class="seg-item" type="button" aria-pressed="false">Sell</button>
+          <button class="seg-item" type="button" aria-pressed="false">Sell short</button>
+        </div>
+        <label class="option">
+          <span class="tick">
+            <input class="tick-input" type="checkbox" checked="{{ tick_1 }}" onchange="{{ flip_tick_1 }}">
+            <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+          </span>
+          <span>Selected</span>
+        </label>
+        <label class="option">
+          <span class="tick">
+            <input class="tick-input" type="checkbox" checked="{{ tick_2 }}" onchange="{{ flip_tick_2 }}">
+            <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+          </span>
+          <span>Not selected</span>
+        </label>
+        <button class="toggle" type="button" role="switch" aria-checked="true" aria-label="Switched on"><span class="toggle-dot"></span></button>
+      </div>
+      <div class="form-grid control-fields">
+        <label class="field">
+          <span class="field-label">Quantity</span>
+          <span class="input"><input class="bare" type="text" value="{{ field_1 }}" onchange="{{ edit_field_1 }}"></span>
+        </label>
+        <label class="field">
+          <span class="field-label">Fill price</span>
+          <span class="input focus"><input class="bare" type="text" value="{{ field_2 }}" onchange="{{ edit_field_2 }}"></span>
+        </label>
+        <label class="field">
+          <span class="field-label">Broker</span>
+          <span class="input">
+            <select class="bare pick-list"><option>DemoBroker A</option><option>DemoBroker B</option><option>DemoBroker C</option></select>
+            <tp-icon name="down" size="16"></tp-icon>
+          </span>
+        </label>
+      </div>
+      <h2>Signals</h2>
+      <div class="control-row">
+        <span class="found"><tp-icon name="flag" size="17" class="i-review"></tp-icon>High slippage, to review</span>
+        <span class="found"><tp-icon name="info" size="17" class="i-info"></tp-icon>Early exit, for information</span>
+        <span class="found"><tp-icon name="check" size="17" class="i-good"></tp-icon>In order</span>
+      </div>
+      <div class="control-row">
+        <span class="badge review"><tp-icon name="flag" size="15"></tp-icon>Above normal</span>
+        <span class="badge good"><tp-icon name="check" size="15"></tp-icon>Within the normal range</span>
+        <span class="badge">Open</span>
+        <span class="badge demo">Demo data, not real results</span>
+      </div>
+      <h2>A dot on a line</h2>
+      <p class="soft type-note">Taken from the logo. Every score and every cost is shown as a dot on its scale.</p>
+      <div class="measure board-measure">
+        <span>Efficiency</span>
+        <span class="strip" role="img" aria-label="60.8 of 100">
+          <span class="strip-track"></span>
+          <span class="strip-dot" style="left: 60.8%"></span>
+        </span>
+        <span class="num strong right">60.8</span>
+      </div>
+      <div class="board-range">
+        <div class="range" role="img" aria-label="Slippage 6.2 bps, expected 2.4, normal 1.0 to 3.7">
+          <span class="range-zero" style="left: 37.5%"></span>
+          <span class="range-band" style="left: 43.5%; width: 17.4%"></span>
+          <span class="range-expected" style="left: 52.2%"></span>
+          <span class="range-dot over" style="left: 76.1%"></span>
+        </div>
+        <div class="range-axis">
+          <span class="range-tick" style="left: 6.3%">−5</span>
+          <span class="range-tick" style="left: 37.5%">0</span>
+          <span class="range-tick" style="left: 68.8%">5</span>
+        </div>
+      </div>
+      <div class="legend">
+        <span class="legend-item"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="var(--loss-mark)"/></svg>Your slippage, above normal</span>
+        <span class="legend-item"><svg width="4" height="16" viewBox="0 0 4 16" aria-hidden="true"><rect x="1" width="2" height="16" fill="var(--ink-2)"/></svg>Expected cost</span>
+        <span class="legend-item"><svg width="22" height="12" viewBox="0 0 22 12" aria-hidden="true"><rect width="22" height="12" rx="4" fill="var(--plum-line)"/></svg>Normal range, 9 of 10 ordinary fills</span>
+      </div>
+    </section>
+  </div>
+</div>
+</template>
+<script src="prototype.js"></script>
+<script>
+class Page extends Prototype {
+  state = { theme: '' };
+  renderVals() {
+    const s = this.state, p = this.props, set = (x) => () => this.setState(x);
+    const theme = s.theme || p.theme || 'light';
+    const v = { theme, frame: p.frame || 'burgundy', flipTheme: set({ theme: theme === 'dark' ? 'light' : 'dark' }) };
+    const typed = {"field_1":"1,000","field_2":"125.7637"};
+    for (const key of Object.keys(typed)) {
+      v[key] = key in s ? s[key] : typed[key];
+      v['edit_' + key] = (e) => this.setState({ [key]: e.target.value });
+    }
+    const ticks = {"tick_1":true,"tick_2":false};
+    for (const key of Object.keys(ticks)) {
+      v[key] = key in s ? s[key] : ticks[key];
+      v['flip_' + key] = set({ [key]: !v[key] });
+    }
+    return v;
+  }
+}
+show(Page);
+</script>
+</body>
+</html>

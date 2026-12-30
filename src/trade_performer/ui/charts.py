@@ -61,6 +61,33 @@ def group_bars(data: pd.DataFrame, title: str) -> alt.LayerChart:
     return _finish(alt.layer(bars, *text), max(70, 38 * len(data) + 40))
 
 
+def cost_ranges(data: pd.DataFrame) -> alt.LayerChart:
+    """Slippage beside what is normal for the same orders, one row for each group. Band: where 9 of 10 ordinary fills lie. Line: expected cost. Dot: slippage.
+    The words beside a row say the same as the colour of its dot. One row alone has only its value, above the dot, because the page says the rest."""
+    c, one = chart_colors(), len(data) == 1
+    y = alt.Y("group:N", title=None, sort=list(data["group"]), axis=None if one else alt.Axis(ticks=False, domain=False, labelLimit=220))
+    low, high = min(0, data["low"].min(), data["slippage"].min()), max(0, data["high"].max(), data["slippage"].max())
+    width = high - low or 1
+    data = data.assign(end=data[["high", "slippage"]].max(axis=1))
+    scale = alt.Scale(domain=[low - width * 0.06, high + width * (0.06 if one else 0.55)], nice=False)      # Room for the words on the right
+    axis = alt.Axis(tickCount=5, labelExpr="datum.label + ' bps'")
+    tooltip = [*([] if one else [alt.Tooltip("group:N", title="Group")]), alt.Tooltip("slippage:Q", title="Slippage (bps)", format=".2f"),
+               alt.Tooltip("expected:Q", title="Expected cost (bps)", format=".2f"), alt.Tooltip("low:Q", title="Normal from (bps)", format=".2f"),
+               alt.Tooltip("high:Q", title="Normal to (bps)", format=".2f"), alt.Tooltip("trades:Q", title="Closed trades")]
+    base = alt.Chart(data).encode(y=y, tooltip=tooltip)
+
+    def at(column: str) -> alt.X:
+        return alt.X(f"{column}:Q", title=None, scale=scale, axis=axis)
+    zero = alt.Chart(pd.DataFrame({"x": [0]})).mark_rule(color=c["text"], strokeWidth=1, opacity=0.5).encode(x=alt.X("x:Q", scale=scale, title=None, axis=axis))
+    band = base.mark_bar(size=18, cornerRadius=4, color=c["series"], opacity=0.18).encode(x=at("low"), x2="high:Q")
+    expected = base.mark_tick(size=18, thickness=2, color=c["text"], opacity=1).encode(x=at("expected"))
+    dot = base.mark_point(filled=True, size=150, stroke=c["surface"], strokeWidth=2, opacity=1).encode(
+        x=at("slippage"), color=alt.condition("datum.above", alt.value(c["loss"]), alt.value(c["series"])))
+    words = (base.mark_text(dy=-19, color=c["strong"], fontSize=12).encode(x=at("slippage"), text="words:N") if one else
+             base.mark_text(align="left", dx=14, color=c["strong"], fontSize=12).encode(x=at("end"), text="words:N"))
+    return _finish(alt.layer(zero, band, expected, dot, words), 88 if one else max(70, 38 * len(data) + 40))         # Rows as high as in group_bars, which stands beside it
+
+
 def price_path(bars: pd.DataFrame, fills: pd.DataFrame, height: int = 210) -> alt.LayerChart:
     """One-minute prices of one day with the fills of a trade. A triangle that points up is a buy, one that points down is a sell, and each has its name.
     The time is given in minutes after midnight, because a chart would otherwise move it to the time zone of the browser."""

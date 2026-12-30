@@ -68,7 +68,7 @@ def latest_results(view) -> None:
         st.subheader("Findings to review", anchor=False)
         kinds = pd.Series([f.finding_type for f in view.findings], dtype=str).value_counts()
         if kinds.empty:
-            st.write("No rule was triggered.")
+            st.write("Nothing unusual was found.")
         else:
             st.dataframe([{"Finding": value_text(k), "Count": int(n)} for k, n in kinds.items()], hide_index=True,
                          column_config={"Count": st.column_config.NumberColumn(width="small")})

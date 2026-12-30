@@ -3,7 +3,7 @@ import os
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from helpers import FIXTURES
@@ -11,6 +11,7 @@ from sqlalchemy import create_engine, func, inspect, select, text
 from test_import_and_run import SAMPLES, load, value
 
 from trade_performer.application.errors import WrongSession
+from trade_performer.application.ports.market_data import BarRequest, Interval
 from trade_performer.application.use_cases.compare_event import FLAG, FeatureFlags
 from trade_performer.application.use_cases.import_fix import ImportFix
 from trade_performer.application.use_cases.read_run import load_run
@@ -20,6 +21,7 @@ from trade_performer.infrastructure.market_data.router import MarketDataRouter
 from trade_performer.infrastructure.persistence import repository as repo
 from trade_performer.infrastructure.persistence import tables as t
 from trade_performer.infrastructure.persistence.database import Database
+from trade_performer.infrastructure.persistence.repository import SqlBarCache
 
 pytestmark = pytest.mark.db
 
@@ -68,9 +70,9 @@ def test_migrations_go_up_and_down_on_an_empty_database(db):
         admin.dispose()
 
 
-def test_results_survive_a_restart_and_a_new_run_changes_nothing(db, clock, session_id, router, defaults):
+def test_results_survive_a_restart_and_a_new_run_changes_nothing(db, clock, session_id, router, defaults, order_cost):
     load(db, clock, session_id, SAMPLES / "demo_executions.csv")
-    first = RunAnalysis(db, router, clock, defaults).execute(session_id)
+    first = RunAnalysis(db, router, clock, defaults, order_cost).execute(session_id)
 
     def stored(database):
         v = load_run(database, session_id, first.run_id)
@@ -89,7 +91,7 @@ def test_failed_import_leaves_only_a_failed_entry(db, clock, session_id, monkeyp
     with pytest.raises(RuntimeError):
         load(db, clock, session_id, FIXTURES / "gf01_executions.csv")
     with pytest.raises(RuntimeError):
-        ImportFix(db, clock, 25).execute(session_id, "demo.fix", (ROOT / "data/samples/demo_orders.fix").read_bytes())
+        ImportFix(db, clock, 25).execute(session_id, "demo.fix", (ROOT / "tests/fixtures/samples/demo_orders.fix").read_bytes())
     with db.session() as s:
         assert [s.scalar(select(func.count()).select_from(x)) for x in (t.ImportRecord, t.ExecutionRow, t.RawFixMessage, t.FixOrderLifecycle)] == [0] * 4
         assert [(i.status, i.accepted_count) for i in repo.list_imports(s, session_id)] == [("FAILED", 0)] * 2
@@ -145,13 +147,54 @@ def test_only_the_needed_bars_are_loaded_and_older_orders_still_find_theirs(db, 
     path.write_text("\n".join(rows) + "\n")
     load(db, clock, session_id, path)
     use_case = RunAnalysis(db, router, clock, defaults)
-    first, second = use_case.execute(session_id), use_case.execute(session_id)          # From the file, then from the database
-    minute = [[len(p.bars) for p in r.provenance if p.interval.value == "1m"] for r in (first, second)]
-    assert all(n > 300 for n in minute[0]) and sum(minute[1]) < sum(minute[0])
+    first, second = use_case.execute(session_id), use_case.execute(session_id)          # The first run also stores the whole days from the file
+    minute = [{p.reference_id: len(p.bars) for p in r.provenance if p.interval.value == "1m"} for r in (first, second)]
+    with db.session() as s:
+        stored = dict(s.execute(select(t.MarketBar.reference_id, func.count()).group_by(t.MarketBar.reference_id)).all())
+    assert minute[0] == minute[1] and all(stored[i] > 300 for i in minute[0]) and sum(minute[0].values()) < 0.7 * sum(stored[i] for i in minute[0])
     for r in (first, second):
         slippage = next(x for x in r.metrics if x.metric_name == "arrival_slippage_bps" and x.group_by is None)
         assert slippage.sample_size == 2
     assert [x.value for x in first.metrics] == [x.value for x in second.metrics]
+
+
+def test_a_run_says_beforehand_which_prices_it_needs(db, clock, session_id, router, defaults, tmp_path, monkeypatch):
+    """So that a provider can send many symbols with one request. A source that cannot do that is asked for each symbol, as before."""
+    rows = ["symbol,side,quantity,price,executed_at,order_time,order_id",
+            "AAPL,BUY,10,242,2025-01-07 15:00:00,2025-01-07 14:59:00,1", "AAPL,SELL,10,242,2025-01-08 15:30:00,2025-01-08 15:29:00,2",
+            "MSFT,BUY,10,420,2025-01-08 15:00:00,2025-01-07 10:00:00,3", "MSFT,SELL,10,420,2025-01-08 15:30:00,2025-01-08 15:29:00,4"]
+    path = tmp_path / "two_symbols.csv"
+    path.write_text("\n".join(rows) + "\n")
+    load(db, clock, session_id, path)
+    asked = []
+    monkeypatch.setattr(router, "prepare_minutes", lambda days: asked.append({day: set(symbols) for day, symbols in days.items()}), raising=False)
+    monkeypatch.setattr(router, "prepare_daily", lambda periods, lookback: asked.append((dict(periods), lookback)), raising=False)
+    first, second = date(2025, 1, 7), date(2025, 1, 8)
+    prepared = RunAnalysis(db, router, clock, defaults).execute(session_id)
+    assert asked == [({"AAPL": (first, first), "MSFT": (second, second)}, defaults.regime.lookback), {first: {"AAPL"}, second: {"AAPL", "MSFT"}}]
+    monkeypatch.undo()
+    assert value(RunAnalysis(db, router, clock, defaults).execute(session_id), "arrival_slippage_bps") == value(prepared, "arrival_slippage_bps") is not None
+
+
+def test_the_cache_knows_which_requests_it_cannot_answer(db, router, clock):
+    source, cache = router.sources[0], SqlBarCache(db)
+    day = date(2025, 1, 7)
+    router.minute_day("AAPL", day)
+    router.daily_history("AAPL", day, day + timedelta(days=30), 20)
+    start = datetime(2025, 1, 7, 15, tzinfo=UTC)
+    requests = [BarRequest(symbol, interval, start + timedelta(days=d), start + timedelta(days=d, hours=h))
+                for symbol in ("AAPL", "MSFT") for interval in Interval for d in (0, 1, 20, 200) for h in (1, 30)]
+    missing = cache.missing(source, requests)
+    assert missing == [r for r in requests if cache.find(source, r) is None] and 0 < len(missing) < len(requests) and cache.missing(source, []) == []
+
+
+def test_all_parts_of_the_app_share_the_order_cost_model(monkeypatch):
+    from trade_performer.bootstrap import build
+    from trade_performer.infrastructure.config.settings import Settings
+    settings = dict(_env_file=None, database_url="postgresql://u:p@h/d", market_data_offline=True)
+    app, without = (build(Settings(**settings, order_cost_path=folder)) for folder in (FIXTURES / "order_cost", FIXTURES / "nothing_here"))
+    assert app.order_cost.version == "order-cost-example" and app.run_analysis._order_cost is app.toolbox._costs is app.order_cost
+    assert without.order_cost is without.run_analysis._order_cost is None
 
 
 def test_database_login_is_not_an_administrator(db):

@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>States and messages</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;display=swap">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../components.css">
+</head>
+<body>
+<template id="page">
+<div class="board tp" data-theme="{{ theme }}" data-frame="{{ frame }}">
+  <h1 class="board-title">States and messages</h1>
+  <div class="states">
+    <section class="state">
+      <h2>No trades yet</h2>
+      <div class="state-box">
+        <div class="empty">
+          <span class="file-mark"><tp-icon name="blotter" size="22"></tp-icon></span>
+          <h3 class="empty-title">Add your first trades</h3>
+          <p class="soft">Import a file or a FIX log from your broker, or enter a trade by hand.</p>
+          <div class="empty-buttons">
+            <a class="btn primary" href="Import.html">Import trades</a>
+            <a class="btn" href="NewTrade.html">New trade</a>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="state">
+      <h2>While the trades are checked</h2>
+      <div class="state-box">
+        <p class="found busy"><tp-icon name="refresh" size="17" class="i-info"></tp-icon>Checking 410 trades against market prices</p>
+        <table class="t plain">
+          <thead>
+            <tr>
+              <th scope="col" style="width: 34%">Trade</th>
+              <th scope="col" class="r" style="width: 26%">Net P&amp;L</th>
+              <th scope="col" style="width: 40%">Findings</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row"><span class="bone" style="width: 58px"></span></th>
+              <td class="r"><span class="bone" style="width: 54px"></span></td>
+              <td><span class="bone" style="width: 104px"></span></td>
+            </tr>
+            <tr>
+              <th scope="row"><span class="bone" style="width: 72px"></span></th>
+              <td class="r"><span class="bone" style="width: 54px"></span></td>
+              <td><span class="bone" style="width: 118px"></span></td>
+            </tr>
+            <tr>
+              <th scope="row"><span class="bone" style="width: 50px"></span></th>
+              <td class="r"><span class="bone" style="width: 54px"></span></td>
+              <td><span class="bone" style="width: 96px"></span></td>
+            </tr>
+            <tr>
+              <th scope="row"><span class="bone" style="width: 64px"></span></th>
+              <td class="r"><span class="bone" style="width: 54px"></span></td>
+              <td><span class="bone" style="width: 110px"></span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section class="state">
+      <h2>After a trade was saved</h2>
+      <div class="state-box">
+        <div class="toast">
+          <tp-icon name="check" size="19" class="i-good"></tp-icon>
+          <div class="grow"><p class="strong">NVDA saved</p><p class="soft">Analysed at once: 1 finding, High slippage.</p></div>
+          <a class="btn row" href="Trade.html">Open</a>
+        </div>
+        <div class="toast">
+          <tp-icon name="info" size="19" class="i-info"></tp-icon>
+          <div class="grow">
+            <p class="strong">Prices are missing for 2 trades</p>
+            <p class="soft">Only a part of the rules could be applied there. They are checked again when prices arrive.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="state">
+      <h2>A field that is not right</h2>
+      <div class="state-box">
+        <div class="form-grid half">
+          <label class="field">
+            <span class="field-label">Fill price</span>
+            <span class="input wrong"><input class="bare" type="text" value="{{ field_1 }}" onchange="{{ edit_field_1 }}"></span>
+            <span class="hint loss">10 times the market price at that time. Check the decimal point.</span>
+          </label>
+          <label class="field">
+            <span class="field-label">Quantity</span>
+            <span class="input wrong"><input class="bare" type="text" value="{{ field_2 }}" onchange="{{ edit_field_2 }}"></span>
+            <span class="hint loss">Enter 1 or more shares.</span>
+          </label>
+        </div>
+        <div class="notice wash">
+          <tp-icon name="flag" size="19" class="i-review"></tp-icon>
+          <div>
+            <p class="strong">You already saved this trade</p>
+            <p class="soft">Same symbol, side, quantity, price, and time.</p>
+            <label class="option repeat">
+              <span class="tick">
+                <input class="tick-input" type="checkbox" checked="{{ tick_1 }}" onchange="{{ flip_tick_1 }}">
+                <span class="check" aria-hidden="true"><tp-icon name="check" size="14"></tp-icon></span>
+              </span>
+              <span>This is a separate fill. Save it as well.</span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="state">
+      <h2>Before something is deleted</h2>
+      <div class="state-box">
+        <div class="confirm">
+          <h3 class="empty-title">Delete the session Autumn 2026?</h3>
+          <p class="soft">This removes its imports, results, and conversations. It cannot be undone. Your original files are not touched.</p>
+          <div class="confirm-buttons">
+            <button class="btn" type="button">Keep the session</button>
+            <button class="btn danger" type="button">Delete the session</button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="state">
+      <h2>When something is not available</h2>
+      <div class="state-box">
+        <div class="notice wash">
+          <tp-icon name="info" size="19" class="i-info"></tp-icon>
+          <div>
+            <p class="strong">The assistant is not set up</p>
+            <p class="soft">No language model is configured. Everything else works without it.</p>
+          </div>
+        </div>
+        <div class="notice wash">
+          <tp-icon name="flag" size="19" class="i-review"></tp-icon>
+          <div>
+            <p class="strong">The database does not answer</p>
+            <p class="soft">Your trades are safe. Start the database, then try again.</p>
+            <button class="btn row again" type="button">Try again</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+</template>
+<script src="prototype.js"></script>
+<script>
+class Page extends Prototype {
+  state = { theme: '' };
+  renderVals() {
+    const s = this.state, p = this.props, set = (x) => () => this.setState(x);
+    const theme = s.theme || p.theme || 'light';
+    const v = { theme, frame: p.frame || 'burgundy', flipTheme: set({ theme: theme === 'dark' ? 'light' : 'dark' }) };
+    const typed = {"field_1":"1257.637","field_2":"0"};
+    for (const key of Object.keys(typed)) {
+      v[key] = key in s ? s[key] : typed[key];
+      v['edit_' + key] = (e) => this.setState({ [key]: e.target.value });
+    }
+    const ticks = {"tick_1":false};
+    for (const key of Object.keys(ticks)) {
+      v[key] = key in s ? s[key] : ticks[key];
+      v['flip_' + key] = set({ [key]: !v[key] });
+    }
+    return v;
+  }
+}
+show(Page);
+</script>
+</body>
+</html>

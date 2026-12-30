@@ -1,6 +1,6 @@
 """Trade tickets, the blotter, and the analysis of single and selected trades."""
 from dataclasses import replace
-from datetime import UTC, datetime, time
+from datetime import UTC, datetime, time, timedelta
 from decimal import Decimal as D
 from uuid import uuid4
 
@@ -8,7 +8,8 @@ import pytest
 from helpers import FIXTURES
 from sqlalchemy import func, select
 
-from trade_performer.application.errors import ImportRejected, RepeatImport, WrongSession
+from trade_performer.application.errors import DataUnavailable, ImportRejected, RepeatImport, WrongSession
+from trade_performer.application.use_cases import run_analysis
 from trade_performer.application.use_cases.blotter import UNMATCHED, Blotter
 from trade_performer.application.use_cases.import_fix import ImportFix
 from trade_performer.application.use_cases.import_trades import ImportTrades
@@ -17,6 +18,7 @@ from trade_performer.application.use_cases.run_analysis import AnalysisFilter, R
 from trade_performer.application.use_cases.trade_ticket import (
     DELETED,
     LIMIT,
+    MARKET,
     STOP,
     TICKET_NAME,
     Leg,
@@ -25,7 +27,7 @@ from trade_performer.application.use_cases.trade_ticket import (
 )
 from trade_performer.domain import fix_tags as tags
 from trade_performer.domain.algorithms import ALGORITHMS
-from trade_performer.domain.enums import ExecutionType, Side, SourceFormat
+from trade_performer.domain.enums import ExecutionType, FindingType, Side, SourceFormat
 from trade_performer.domain.policies.validation import RowRules
 from trade_performer.infrastructure.config.settings import ROOT
 from trade_performer.infrastructure.ingestion.fix_parser import parse_message
@@ -34,7 +36,7 @@ from trade_performer.infrastructure.ingestion.tabular import suggest_mapping
 from trade_performer.infrastructure.persistence import repository as repo
 from trade_performer.infrastructure.persistence import tables as t
 
-SAMPLES = ROOT / "data" / "samples"
+SAMPLES = ROOT / "tests" / "fixtures" / "samples"       # Fixed examples from January to March 2025, because their results are known
 pytestmark = pytest.mark.db
 
 
@@ -63,8 +65,8 @@ def blotter(db, clock):
 
 
 @pytest.fixture
-def analysis(db, router, clock, defaults):
-    return RunAnalysis(db, router, clock, defaults)
+def analysis(db, router, clock, defaults, order_cost):
+    return RunAnalysis(db, router, clock, defaults, order_cost)
 
 
 def upload(db, clock, session_id, name, **commit):
@@ -206,6 +208,19 @@ def test_without_an_order_time_nothing_is_invented(db, tickets, blotter, analysi
     result = analysis.one_trade(blotter.rows(session_id)[0].trade)
     assert result.metrics["arrival_slippage_bps"].value is None and result.metrics["arrival_slippage_bps"].warnings == ("The source has no order time",)
     assert result.metrics["entry_timing_score"].value is not None and result.metrics["price_improvement_bps"].value is None
+    assert result.metrics["expected_cost_bps"].warnings == ("The source has no order time",)       # Was the limit order filled at once? Nobody knows
+    tickets.save(session_id, new(leg(leg(TICKET, order_type=MARKET, limit_price=None, order_time=None), "exit", order_time=None), symbol="MSFT"), confirm_repeat=True)
+    market = analysis.one_trade(next(r.trade for r in blotter.rows(session_id) if r.trade.symbol == "MSFT")).metrics
+    assert market["expected_cost_bps"].value > 0 and market["slippage_range_bps"].value > 0 and market["excess_slippage_bps"].warnings == ("The source has no order time",)
+
+
+def test_a_stop_order_has_no_expected_cost(tickets, blotter, analysis, session_id):
+    """It waits for its price. Only FIX messages say so, and a ticket is stored as FIX messages."""
+    tickets.save(session_id, leg(leg(TICKET, order_type=MARKET, limit_price=None), "exit", order_type=STOP, stop_price=D("238.31")))
+    [row] = blotter.rows(session_id)
+    assert [f.execution.waits for f in row.fills] == [False, True]
+    measures = analysis.one_trade(row.trade).metrics
+    assert "waits for a price" in measures["expected_cost_bps"].warnings[0] and measures["slippage_score"].warnings == ("FIXED_SCALE",)
 
 
 def test_unknown_fees_and_broker_stay_unknown(tickets, blotter, session_id):
@@ -306,6 +321,8 @@ def test_one_trade_gets_the_same_figures_as_in_a_run(db, clock, blotter, analysi
             k: (None if m.value is None else round(m.value, 4), tuple(m.warnings)) for k, m in view.trade_metrics[stored.trade_id].items()}
         assert one.regime.label is run.regimes[stored.trade_id].label and one.trade.net_pnl == stored.net_pnl
         assert one.bars and {s.provider for s in one.sources} == {"Offline sample"}
+        fills = row.trade.entries + row.trade.exits                                             # What the expected cost was calculated from
+        assert one.stock.days == 20 and one.stock.price == pytest.approx(float(sum(f.value for f in fills) / sum(f.quantity for f in fills)))
     with db.session() as s:
         assert s.scalar(select(func.count()).select_from(t.AnalysisRun)) == 1                # One trade is only shown, not stored
 
@@ -316,6 +333,129 @@ def test_prices_that_may_not_be_shown_are_left_out(tickets, blotter, analysis, s
     router.sources[0].fetch = lambda request: replace(fetch(request), display_allowed=False)
     result = analysis.one_trade(blotter.rows(session_id)[0].trade)
     assert result.bars == [] and result.metrics["efficiency_score"].value is not None
+
+
+# ---- every trade is checked as soon as it is in the blotter
+@pytest.fixture
+def check(blotter, analysis, session_id):
+    """What the blotter does whenever it is opened or changed: the rows, and what the rules say about each of them."""
+    def run():
+        rows = blotter.rows(session_id)
+        return rows, analysis.check(session_id, [r.trade for r in rows if r.trade], [r.fills[0] for r in rows if r.trade is None])
+    return run
+
+
+@pytest.fixture
+def measured(analysis, monkeypatch):
+    """How many trades were calculated each time."""
+    real, sizes = analysis._measure, []
+    monkeypatch.setattr(analysis, "_measure", lambda trades, *rest: sizes.append(len(trades)) or real(trades, *rest))
+    return sizes
+
+
+def kinds(c):
+    return [f.finding_type for f in c.findings]
+
+
+def test_a_wrong_price_is_found_as_soon_as_the_ticket_is_saved(db, tickets, check, session_id):
+    good, bad = (str(tickets.save(session_id, x)) for x in (TICKET, new(leg(leg(TICKET, price=D(10), limit_price=D(10)), "exit", price=D("250")), symbol="MSFT")))
+    _, found = check()
+    assert set(found) == {good, bad} and all(c.has_prices and c.again_at is None for c in found.values())
+    assert FindingType.OFF_MARKET_PRICE not in kinds(found[good]) and {c.rule for c in found[good].checks if c.done} >= {"Fill prices", "Market trend", "Planned risk/reward"}
+    assert kinds(found[bad])[0] is FindingType.OFF_MARKET_PRICE
+    assert found[bad].findings[0].message.startswith("MSFT: bought at 10.00 on 2025-03-07 at 10:00, 97.") and "; sold at 250.00 on 2025-03-07 at 10:45, " in found[bad].findings[0].message
+    with db.session() as s:
+        assert s.scalar(select(func.count()).select_from(t.AnalysisRun)) == 0               # Findings are shown at once, and no run is stored for them
+
+
+def test_a_check_finds_the_same_as_a_run(db, clock, check, analysis, session_id):
+    upload(db, clock, session_id, "demo_executions.csv", is_synthetic=True)
+    run, (rows, found) = analysis.execute(session_id), check()
+    keys, alone, shared = {x.trade_id: str(x.first.execution_id) for x in run.trades}, set(), set()
+    for f in run.findings:
+        (alone if len(f.trade_ids) == 1 else shared).update((keys[i], f.message) for i in f.trade_ids)
+    assert {(k, f.message) for k, c in found.items() for f in c.findings} == alone and len(alone) > 20
+    assert {(k, f.message) for k, c in found.items() for f in c.patterns} == shared and shared
+    assert all([f.severity.value for f in c.findings] == sorted((f.severity.value for f in c.findings), reverse=True) for c in found.values())      # Review before Info
+    assert len(found) == len(rows)
+
+
+def test_only_new_and_changed_trades_are_calculated(db, clock, tickets, check, measured, session_id):
+    upload(db, clock, session_id, "demo_executions.csv", is_synthetic=True)
+    rows, first = check()
+    assert check()[1].keys() == first.keys() and measured == [len(rows)]                        # Nothing new, so nothing is calculated
+    key = str(tickets.save(session_id, OPEN))
+    assert key in check()[1] and measured == [len(rows), 1]
+    tickets.save(session_id, new(OPEN, side=Side.SELL, entry=replace(EXIT, price=D(300))))
+    _, last = check()                                                                           # The same trade, now closed at a wrong price
+    assert measured == [len(rows), 1, 1] and kinds(last[key])[0] is FindingType.OFF_MARKET_PRICE
+    with db.session() as s:
+        newest = max(repo.list_imports(s, session_id), key=lambda i: i.created_at).import_id
+    tickets.delete(session_id, newest)
+    assert FindingType.OFF_MARKET_PRICE not in kinds(check()[1][key]) and measured == [len(rows), 1, 1, 1]
+
+
+def test_an_unknown_fee_changes_the_basis_of_every_trade(tickets, check, measured, session_id):
+    tickets.save(session_id, TICKET)
+    check()
+    tickets.save(session_id, new(leg(TICKET, fees=None), symbol="MSFT"))
+    check()
+    assert measured == [1, 2]
+
+
+def test_missing_prices_are_looked_up_again_later(tickets, check, measured, router, session_id, monkeypatch):
+    fetch = router.sources[0].fetch
+
+    def down(request):
+        raise DataUnavailable("No answer")
+    router.sources[0].fetch = down
+    key, before = str(tickets.save(session_id, TICKET)), datetime.now(UTC)
+    c = check()[1][key]
+    assert not c.has_prices and not c.findings and {x.rule: x.text for x in c.checks if not x.done}["Fill prices"] == "No one-minute market data"
+    assert before + run_analysis.LOOK_AGAIN <= c.again_at <= datetime.now(UTC) + run_analysis.LOOK_AGAIN
+    router.sources[0].fetch = fetch
+    assert not check()[1][key].has_prices and measured == [1]                                   # Not at every click
+    monkeypatch.setattr(run_analysis, "datetime", type("Later", (datetime,), {"now": classmethod(lambda cls, tz=None: datetime.now(tz) + timedelta(minutes=16))}))
+    c = check()[1][key]
+    assert c.has_prices and c.again_at is None and measured == [1, 1]
+
+
+def test_one_symbol_without_prices_does_not_stop_the_others(tickets, check, session_id):
+    keys = {s: str(tickets.save(session_id, new(symbol=s))) for s in ("AAPL", "AAAA", "MSFT", "ZZZZ")}
+    _, found = check()
+    assert {s: found[k].has_prices for s, k in keys.items()} == {"AAPL": True, "AAAA": False, "MSFT": True, "ZZZZ": False}
+    assert {s: found[k].again_at is not None for s, k in keys.items()} == {"AAPL": False, "AAAA": True, "MSFT": False, "ZZZZ": True}
+
+
+def test_a_fresh_trade_is_checked_again_until_the_half_hour_after_it_is_known(tickets, check, session_id, monkeypatch):
+    """The prices after a fill are needed as well, and a provider can have them 20 minutes late."""
+    key = str(tickets.save(session_id, OPEN))
+    filled = datetime(2025, 3, 7, 15, 0, 5, tzinfo=UTC)
+    for minutes, final in ((5, False), (50, False), (67, True)):
+        monkeypatch.setattr(run_analysis, "datetime", type("Then", (datetime,), {"now": classmethod(lambda cls, tz=None, m=minutes: filled + timedelta(minutes=m))}))
+        assert (check()[1][key].again_at is None) is final, minutes
+
+
+def test_a_sell_with_another_broker_says_so(tickets, check, session_id):
+    """As a user entered it: bought with one broker, sold with another. So the sell closes nothing."""
+    bought = str(tickets.save(session_id, OPEN))
+    sold = str(tickets.save(session_id, new(OPEN, side=Side.SELL, broker="Other Broker", entry=replace(EXIT, price=D(10)))))
+    rows, found = check()
+    assert [r.status for r in rows] == [UNMATCHED, "OPEN"] and set(found) == {bought, sold}
+    assert kinds(found[sold]) == [FindingType.NO_OPENING_TRADE, FindingType.OFF_MARKET_PRICE] and FindingType.NO_OPENING_TRADE not in kinds(found[bought])
+    assert "The open position in AAPL has broker My Broker, and this sell has broker Other Broker." in found[sold].findings[0].message
+    tickets.save(session_id, new(OPEN, side=Side.SELL, quantity=D(140), entry=EXIT))
+    rows, found = check()                                                                        # More was sold than bought
+    [rest] = [r for r in rows if r.status == UNMATCHED and r.fills[0].quantity == 40]
+    assert found[rest.key].findings[0].message.startswith("AAPL: 40 of the 140 shares sold have no opening trade, because the position was smaller.")
+
+
+def test_prices_that_may_not_be_shown_are_not_in_a_finding(tickets, check, router, session_id):
+    fetch = router.sources[0].fetch
+    router.sources[0].fetch = lambda request: replace(fetch(request), display_allowed=False)
+    key = str(tickets.save(session_id, leg(OPEN, price=D(10), limit_price=D(10))))
+    [message] = [f.message for f in check()[1][key].findings if f.finding_type is FindingType.OFF_MARKET_PRICE]
+    assert "% below the market." in message and " to " not in message.split("The price or the time")[0]
 
 
 def test_a_run_of_selected_trades(db, clock, tickets, blotter, analysis, session_id):

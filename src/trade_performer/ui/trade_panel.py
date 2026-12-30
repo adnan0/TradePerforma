@@ -9,9 +9,9 @@ import pandas as pd
 import streamlit as st
 
 from trade_performer.application.use_cases.blotter import UNMATCHED, BlotterRow
-from trade_performer.application.use_cases.run_analysis import TradeAnalysis
+from trade_performer.application.use_cases.run_analysis import TradeAnalysis, TradeCheck
 from trade_performer.bootstrap import App
-from trade_performer.domain.enums import SourceFormat
+from trade_performer.domain.enums import Severity, SourceFormat
 from trade_performer.domain.services.trade_builder import open_position
 
 from .charts import price_path
@@ -27,6 +27,7 @@ from .common import (
     usd,
     value_text,
 )
+from .costs import basis_text, calculated_from, cost_check, cost_summary
 from .ticket import tag_table
 
 AROUND = timedelta(minutes=30)                          # The same window as the timing scores
@@ -39,7 +40,7 @@ def worked_by(row: BlotterRow) -> list[str]:
     return list(dict.fromkeys(a.name if a else value_text(f.execution.execution_type.value) for f, a in zip(row.fills, row.algorithms)))
 
 
-def trade_panel(app: App, session_id: UUID, row: BlotterRow, net: bool, close: Callable[[], None], close_position: Callable[[], None]) -> None:
+def trade_panel(app: App, session_id: UUID, row: BlotterRow, check: TradeCheck | None, net: bool, close: Callable[[], None], close_position: Callable[[], None]) -> None:
     """`net` says how the table shows results. The panel starts with the same figure and then lists gross, fees, and net."""
     x, first = row.trade, row.fills[0].execution
     with st.container(border=True):
@@ -58,10 +59,11 @@ def trade_panel(app: App, session_id: UUID, row: BlotterRow, net: bool, close: C
         analysis, fills, original = st.tabs(["Analysis", "Fills", "FIX messages" if is_fix else "File rows"], key="panel_tabs")
         with analysis, show_errors():
             if x is None:
-                st.info("This sell has no opening trade in the blotter, so it has no result. Enter the purchase with **New trade**, with the same broker and strategy, "
-                        "or import the file that contains it.")
+                _findings(check)
+                st.info("To give this sell a result, enter the purchase with **New trade**, with the same broker and strategy, or import the file that contains it."
+                        + (" If the broker or the strategy of the sell is wrong, delete the ticket below and enter it again." if row.tickets else ""))
             else:
-                _analysis(_calculated(app, row), net, close_position)
+                _analysis(_calculated(app, row, check), check, net, close_position)
         with fills:
             _fills(row)
         with original, show_errors():
@@ -70,9 +72,9 @@ def trade_panel(app: App, session_id: UUID, row: BlotterRow, net: bool, close: C
             _delete(app, session_id, row, close)
 
 
-def _calculated(app: App, row: BlotterRow) -> TradeAnalysis:
-    """Kept until another trade is opened or this one gets another fill."""
-    wanted = [(f.execution.execution_id, f.quantity) for f in row.fills]
+def _calculated(app: App, row: BlotterRow, check: TradeCheck | None) -> TradeAnalysis:
+    """Kept until another trade is opened, or this one gets another fill or is checked again, so that the figures and the findings use the same prices."""
+    wanted = [(f.execution.execution_id, f.quantity) for f in row.fills], check and check.at
     saved = st.session_state.get("blotter_analysis")
     if not saved or saved[0] != wanted:
         with st.spinner("Calculating…"):
@@ -93,7 +95,35 @@ def _line(label: str, value: str, note: str = "", meaning: str | None = None) ->
         st.caption(note)
 
 
-def _analysis(r: TradeAnalysis, net: bool, close_position: Callable[[], None]) -> None:
+def _point(icon: str, title: str, text: str) -> None:
+    st.markdown(f"{icon} **{title}**  \n{text}".replace("$", r"\$"))
+
+
+def _findings(c: TradeCheck | None) -> None:
+    """What was found, then what is in order, then what could not be checked and why. So a trade without findings is not taken for one that nobody looked at."""
+    with _section("Findings"):
+        if c is None:
+            st.write("This trade could not be checked.")
+            return
+        for f in c.findings:
+            _point(":orange[:material/flag:]" if f.severity is Severity.WARNING else ":blue[:material/info:]", value_text(f.finding_type.value), f.message)
+        if not c.findings:
+            st.write(f"Nothing unusual was found{' in this trade alone' if c.patterns else ''}." if c.has_prices else
+                     "Market prices are missing, so only a part of the rules could be applied.")
+        for one in c.checks:
+            if one.done and not one.findings:
+                _point(":green[:material/check:]", one.rule, one.text)
+        if skipped := [one for one in c.checks if not one.done]:
+            st.caption("Not checked  \n" + "  \n".join(f"**{one.rule}**: {one.text}" for one in skipped))
+        if not c.has_prices and c.again_at:
+            st.caption(f"The prices are looked up again after {local_time(c.again_at, '%H:%M')}, New York time.")
+    if c.patterns:
+        with _section("Together with other trades"):
+            for f in c.patterns:
+                _point(":orange[:material/flag:]" if f.severity is Severity.WARNING else ":blue[:material/info:]", value_text(f.finding_type.value), f.message)
+
+
+def _analysis(r: TradeAnalysis, check: TradeCheck | None, net: bool, close_position: Callable[[], None]) -> None:
     x, left, right = r.trade, *st.columns(2)
     if x.exit_at:
         left.metric("Net P&L" if net else "Gross P&L", usd(x.net_pnl if net else x.gross_pnl, signed=True))
@@ -104,6 +134,7 @@ def _analysis(r: TradeAnalysis, net: bool, close_position: Callable[[], None]) -
         right.metric("Realised P&L, gross", usd(still.realized_gross, signed=True), help="From the part of the position that is already closed")
         if st.button("Close this position", icon=":material/task_alt:", help="Opens a ticket with the same symbol, broker, and strategy"):
             close_position()
+    _findings(check)
     _charts(r)
     with _section("Result"):
         _line("Average entry price", price_text(x.avg_entry))
@@ -113,6 +144,8 @@ def _analysis(r: TradeAnalysis, net: bool, close_position: Callable[[], None]) -
         _line("Fees", usd(x.fees), "" if x.fees is not None else "At least one fill has no fee, so there is no net result")
         if x.exit_at:
             _line("Net P&L", usd(x.net_pnl, signed=True))
+    with _section("Slippage and the normal range"):
+        _costs(r)
     with _section("Execution quality"):
         for label, name in MEASURES:
             m = r.metrics[name]
@@ -122,14 +155,22 @@ def _analysis(r: TradeAnalysis, net: bool, close_position: Callable[[], None]) -
     with _section("Market"):
         _line("Trend on the entry day", value_text(r.regime.label.value if r.regime else "UNAVAILABLE"), r.regime.reason if r.regime else "")
         _line("Time of day", value_text(x.entry_bucket.value))
-    with _section("Findings"):
-        for f in r.findings:
-            st.markdown(f":material/flag: **{value_text(f.finding_type.value)}**  \n{f.message}".replace("$", r"\$"))
-        if not r.findings:
-            st.write("No rule was triggered.")
-        st.caption("Rules that compare several trades, for example unusual results, are part of a full analysis.")
     for w in r.warnings:
         st.caption(w.split(": ", 1)[-1])
+
+
+def _costs(r: TradeAnalysis) -> None:
+    """Is the slippage of this trade normal for its orders? Without slippage, at least the expected cost is shown, or the reason why there is none."""
+    c, m = cost_check(r.metrics), r.metrics.get("expected_cost_bps")
+    if c:
+        cost_summary(c, "The fills of this trade")
+        st.caption(basis_text(c))
+    elif m is None or m.value is None:
+        st.caption(m.warnings[0] if m and m.warnings else "No expected cost is available.")
+    else:
+        _line("Expected cost", format_value(m), "; ".join(r.metrics["arrival_slippage_bps"].warnings), MEANING["expected_cost_bps"])
+    if r.stock and m and m.value is not None:
+        st.caption(calculated_from(r.stock))
 
 
 def _charts(r: TradeAnalysis) -> None:

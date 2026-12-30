@@ -1,7 +1,8 @@
 """Time a full analysis on the reference dataset of NFR-PERF-001: 10,000 fills, 50 symbols, 250 trade dates, prices already cached.
 
 Usage: python scripts/benchmark.py [scale]      (scale 0.1 uses a tenth of the fills)
-Works in its own database on the test server and removes it afterwards.
+Works in its own database on the test server and removes it afterwards. It uses the trained order cost model, or the small example of the tests without it.
+The processor time is shown as well, because it depends less on what else the computer is doing.
 """
 import os
 import random
@@ -24,6 +25,7 @@ from trade_performer.domain.services.sessions import POST_CLOSE, SessionClock
 from trade_performer.infrastructure.config.settings import ROOT
 from trade_performer.infrastructure.market_data.router import MarketDataRouter
 from trade_performer.infrastructure.market_data.sources import midnight
+from trade_performer.infrastructure.models.order_cost_files import load_order_cost_model
 from trade_performer.infrastructure.persistence import repository as repo
 from trade_performer.infrastructure.persistence import tables as t
 from trade_performer.infrastructure.persistence.database import Database
@@ -53,21 +55,21 @@ def fill_cache(db: Database, clock: SessionClock, days: list[date], used: set[tu
                      "adjustment_mode": "splits", "coverage_label": "generated", "display_allowed": True, "retrieved_at": now, "warnings": []})
         return refs[-1]["reference_id"]
     calendar = clock.sessions_between(first_daily, days[-1])
-    plan = [(ref(s, Interval.DAILY, midnight(first_daily), midnight(days[-1] + timedelta(days=1))), [midnight(d) for d in calendar])
+    plan = [(ref(s, Interval.DAILY, midnight(first_daily), midnight(days[-1] + timedelta(days=1))), [midnight(d) for d in calendar], 2_000_000)
             for s in sorted({s for s, _ in used})]
     for s, d in sorted(used):
         start, end = (datetime.combine(x, POST_CLOSE, clock.tz) for x in (d - timedelta(days=1), d))
         opening = datetime.combine(d, datetime.min.time(), clock.tz) + timedelta(hours=9, minutes=30)
-        plan.append((ref(s, Interval.MINUTE, start, end), [opening + timedelta(minutes=i) for i in range(390)]))
+        plan.append((ref(s, Interval.MINUTE, start, end), [opening + timedelta(minutes=i) for i in range(390)], 5_000))
     rng = random.Random(1)
     with db.engine.begin() as c:
         c.execute(insert(t.MarketDataReference), refs)
         with c.connection.cursor() as cur, cur.copy("COPY market_bars (reference_id, bar_start, open, high, low, close, volume) FROM STDIN") as copy:
-            for reference_id, times in plan:
+            for reference_id, times, volume in plan:
                 p = 100.0
                 for at in times:
                     q = p * (1 + rng.gauss(0, 0.0005))
-                    copy.write_row((reference_id, at, round(p, 2), round(max(p, q) + 0.02, 2), round(min(p, q) - 0.02, 2), round(q, 2), 1000))
+                    copy.write_row((reference_id, at, round(p, 2), round(max(p, q) + 0.02, 2), round(min(p, q) - 0.02, 2), round(q, 2), volume))
                     p, bars = q, bars + 1
         c.execute(text("ANALYZE market_bars"))
     return bars
@@ -104,11 +106,13 @@ def main(scale: float) -> int:
             s.flush()
             repo.add_executions(s, session_id, row.import_id, [(e, None, None) for e in fills])
         print(f"{len(fills)} fills, {len({s for s, _ in used})} symbols, {len({d for _, d in used})} dates, {bars:,} cached bars (prepared in {time.perf_counter() - start:.0f} s)")
-        start = time.perf_counter()
-        r = RunAnalysis(db, MarketDataRouter([CacheOnly()], clock, SqlBarCache(db)), clock, AnalysisConfig()).execute(session_id)
-        took = time.perf_counter() - start
-        covered = next(x.sample_size for x in r.metrics if x.metric_name == "arrival_slippage_bps" and x.group_by is None)
-        print(f"Analysis took {took:.1f} s for {len(r.trades)} trades, slippage known for {covered}. Limit {LIMIT} s: {'met' if took <= LIMIT else 'NOT met'}")
+        order_cost = load_order_cost_model(ROOT / "data/models/order_cost") or load_order_cost_model(ROOT / "tests/fixtures/order_cost")
+        start, worked = time.perf_counter(), time.process_time()
+        r = RunAnalysis(db, MarketDataRouter([CacheOnly()], clock, SqlBarCache(db)), clock, AnalysisConfig(), order_cost).execute(session_id)
+        took, worked = time.perf_counter() - start, time.process_time() - worked
+        slippage, cost = (next(x.sample_size for x in r.metrics if x.metric_name == name and x.group_by is None) for name in ("arrival_slippage_bps", "expected_cost_bps"))
+        print(f"Analysis took {took:.1f} s ({worked:.1f} s of processor time) for {len(r.trades)} trades, slippage known for {slippage}, expected cost for {cost} "
+              f"({order_cost.version}). Limit {LIMIT} s: {'met' if took <= LIMIT else 'NOT met'}")
         return int(took > LIMIT)
     finally:
         db.engine.dispose()

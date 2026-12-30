@@ -31,7 +31,7 @@ class VolatilityConfig(_Section):
 
 class SlippageConfig(_Section):
     max_reference_age_minutes: int = Field(5, gt=0)
-    score_cap_bps: Decimal = Field(Decimal(25), gt=0)
+    score_cap_bps: Decimal = Field(Decimal(25), gt=0)       # Only for trades without a normal range
 
 
 class TimingConfig(_Section):

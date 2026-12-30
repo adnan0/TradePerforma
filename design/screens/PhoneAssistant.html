@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assistant</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;display=swap">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../components.css">
+</head>
+<body>
+<template id="page">
+<div class="phone tp" data-theme="{{ theme }}" data-frame="{{ frame }}">
+  <header class="phone-top">
+    <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+      <rect width="28" height="28" rx="7" fill="#fdf4f8"/>
+      <path d="M6 19.5l5-5.5 4 3.5 7-9" fill="none" stroke="#8a1c4c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="22" cy="8.5" r="2.9" fill="#7a3aa8"/>
+    </svg>
+    <div class="grow"><h1 class="phone-title">Assistant</h1><p class="switch-note">Autumn 2026, demo data</p></div>
+    <button class="frame-btn touch" type="button" aria-label="New conversation"><tp-icon name="plus" size="23"></tp-icon></button>
+    <button class="frame-btn touch" type="button" aria-label="Menu"><tp-icon name="menu" size="22"></tp-icon></button>
+  </header>
+  <main class="phone-sheet">
+    <div class="phone-part phone-chat">
+      <p class="bubble">Is my slippage normal at each broker?</p>
+      <div class="answer">
+        <p><span class="strong">DemoBroker B is above its normal range.</span> Its fills were 6.2 bps worse than the market price just before the order. For orders like these, 1.0 to 3.7 bps is normal.</p>
+        <div class="stack boxed-list">
+          <div class="broker-line">
+            <span class="strong">DemoBroker B</span>
+            <span class="num">6.2 bps</span>
+            <span class="small"><span class="found"><tp-icon name="flag" size="16" class="i-review"></tp-icon>Above normal</span></span>
+          </div>
+          <div class="broker-line next">
+            <span class="strong">DemoBroker A</span>
+            <span class="num">3.9 bps</span>
+            <span class="small"><span class="found"><tp-icon name="check" size="16" class="i-good"></tp-icon>Normal</span></span>
+          </div>
+          <div class="broker-line next">
+            <span class="strong">DemoBroker C</span>
+            <span class="num">−1.2 bps</span>
+            <span class="small"><span class="found"><tp-icon name="check" size="16" class="i-good"></tp-icon>Normal</span></span>
+          </div>
+        </div>
+        <p>In total, the fills at DemoBroker B cost $1,662.10 more than usual.</p>
+        <p class="verified"><tp-icon name="shield" size="18" class="i-good"></tp-icon><span>Figures and sources verified</span></p>
+      </div>
+      <button class="btn touch-btn full" type="button">Behind this answer<tp-icon name="right" size="17"></tp-icon></button>
+      <span class="grow"></span>
+      <div class="composer">
+        <textarea class="composer-field bare" rows="2" aria-label="Your question" placeholder="Ask about your results, or about execution in general"></textarea>
+        <div class="composer-row">
+          <span class="hint">Up to 2,000 characters</span>
+          <button class="send plum" type="button" aria-label="Send"><tp-icon name="up" size="20"></tp-icon></button>
+        </div>
+      </div>
+    </div>
+  </main>
+  <nav class="phone-nav" aria-label="Main menu">
+    <a class="phone-nav-item" href="PhoneOverview.html"><tp-icon name="overview" size="22"></tp-icon><span>Overview</span></a>
+    <a class="phone-nav-item" href="PhoneBlotter.html"><tp-icon name="blotter" size="22"></tp-icon><span>Blotter</span></a>
+    <a class="phone-nav-item" href="Performance.html"><tp-icon name="performance" size="22"></tp-icon><span>Performance</span></a>
+    <a class="phone-nav-item" href="PhoneAssistant.html" aria-current="page">
+      <tp-icon name="assistant" size="22"></tp-icon>
+      <span>Assistant</span>
+    </a>
+  </nav>
+</div>
+</template>
+<script src="prototype.js"></script>
+<script>
+class Page extends Prototype {
+  state = { theme: '' };
+  renderVals() {
+    const s = this.state, p = this.props, set = (x) => () => this.setState(x);
+    const theme = s.theme || p.theme || 'light';
+    const v = { theme, frame: p.frame || 'burgundy', flipTheme: set({ theme: theme === 'dark' ? 'light' : 'dark' }) };
+    return v;
+  }
+}
+show(Page);
+</script>
+</body>
+</html>

@@ -1,0 +1,880 @@
+# Material for the training of our models, collected on 2026-12-29 and 30. scripts/collect_training_material.py checks the files and downloads what is missing.
+# They are in data/external/training_material/<kind>, which Git ignores.
+
+execution_reports:
+  about: What orders at ten US brokers really cost, per stock, order size, and order type. Monthly reports that SEC Rule 605 requires, in the format used since August 2026.
+  licence: No licence stated (public by law). Use the files for training and do not pass them on.
+  use: Cost model. Learn from August to October 2026. November is only for the final test of the finished model. On 30 December 2026, Fidelity, Webull, Morgan Stanley, and SoFi had not published it yet.
+  files:
+    - {file: HOOD202608.zip, broker: Robinhood, month: 2026-08, bytes: 17120263, download: 'https://public.s3.com/rule605/hood/HOOD202608.zip', sha256: 32436a5e4bda217d94099c313d890e66aca97a1cfec78b66a039a1874dc99a17}
+    - {file: HOOD202609.zip, broker: Robinhood, month: 2026-09, bytes: 17188071, download: 'https://public.s3.com/rule605/hood/HOOD202609.zip', sha256: d15306f9ad01e69b8ee7eda494f77e31203f3e2caa59978761a8a8f88ee10325}
+    - {file: HOOD202610.zip, broker: Robinhood, month: 2026-10, bytes: 17189288, download: 'https://public.s3.com/rule605/hood/HOOD202610.zip', sha256: 48c82afa92fb85de4bb6b8f3c586cd482417760e27fdab7c3bf2c2b980a2f2e6}
+    - {file: HOOD202611.zip, broker: Robinhood, month: 2026-11, bytes: 18193043, download: 'https://public.s3.com/rule605/hood/HOOD202611.zip', sha256: f3ba71823111757446afb57d98e5db3c5108b7356663b872df05c4a3ffd428bd}
+    - {file: FIBS202608.zip, broker: Fidelity, month: 2026-08, bytes: 27461082, download: 'https://public.s3.com/rule605/fibs/FIBS202608.zip', sha256: 1d310c0998e9ac56f02af363d3fb87ee65d7c8cc5a6699f7bd40d61a83541fd7}
+    - {file: FIBS202609.zip, broker: Fidelity, month: 2026-09, bytes: 28044193, download: 'https://public.s3.com/rule605/fibs/FIBS202609.zip', sha256: 9123dd89f3a50918a6a5609a1f4ac4270f20eded31838915c37c54257fd0dede}
+    - {file: FIBS202610.zip, broker: Fidelity, month: 2026-10, bytes: 28507879, download: 'https://public.s3.com/rule605/fibs/FIBS202610.zip', sha256: 2757f1a2b149f1773da6675ccf2c94eb747bba173a5c7e5619494a6d16343388}
+    - {file: WBUS202608.zip, broker: Webull, month: 2026-08, bytes: 12290944, download: 'https://public.s3.com/rule605/webl/WBUS202608.zip', sha256: b20f83b9c5839aca0eec6e696296943a2ca88600b157f93e23d392b057d3c492}
+    - {file: WBUS202609.zip, broker: Webull, month: 2026-09, bytes: 11591951, download: 'https://public.s3.com/rule605/webl/WBUS202609.zip', sha256: d80289369efecf0c662091b531b4310d1f9b91e6705bd896f77c3d9bceab49dc}
+    - {file: WBUS202610.zip, broker: Webull, month: 2026-10, bytes: 10604691, download: 'https://public.s3.com/rule605/webl/WBUS202610.zip', sha256: cf8059aff0de128066f58e8d51c1e8afd9f8fc8af9edb3cae3060f583c702f38}
+    - {file: VGRD202608.zip, broker: Vanguard, month: 2026-08, bytes: 8809131, download: 'https://public.s3.com/rule605/vgrd/VGRD202608.zip', sha256: 6b2014dd13d0c24d6ae285d94c09bfa449daad251925f6796e14d035775d4c8e}
+    - {file: VGRD202609.zip, broker: Vanguard, month: 2026-09, bytes: 8872909, download: 'https://public.s3.com/rule605/vgrd/VGRD202609.zip', sha256: 28330d05dd08c5599db18b66add95e247f8c5981ce78dd451ce695993665ce7e}
+    - {file: VGRD202610.zip, broker: Vanguard, month: 2026-10, bytes: 8954440, download: 'https://public.s3.com/rule605/vgrd/VGRD202610.zip', sha256: b3b7fc5e7280bf9bfb927a03ade2f485e7308d4cf84cf10cca6a26b0dfbf2de3}
+    - {file: VGRD202611.zip, broker: Vanguard, month: 2026-11, bytes: 9487460, download: 'https://public.s3.com/rule605/vgrd/VGRD202611.zip', sha256: 22d5993684cf8202f23c8fe5cc51cb1d642ce47b1801b2725b0b5a943f76c238}
+    - {file: ETOR202608.zip, broker: eToro, month: 2026-08, bytes: 383308, download: 'https://public.s3.com/rule605/etor/ETOR202608.zip', sha256: 565555297e5bcf11e2dee860bbdd6d78f9de7721505c72edfe5fa022af6e26a9}
+    - {file: ETOR202609.zip, broker: eToro, month: 2026-09, bytes: 350506, download: 'https://public.s3.com/rule605/etor/ETOR202609.zip', sha256: e6d6de6170de9239cfa0eaef32dd3d924eb461587b56777fa8cd1b787aa851ca}
+    - {file: ETOR202610.zip, broker: eToro, month: 2026-10, bytes: 352664, download: 'https://public.s3.com/rule605/etor/ETOR202610.zip', sha256: 4426f33ff621d0652532251ef85b80a4c5c2721a00dd6fce2fbe83408898cd94}
+    - {file: ETOR202611.zip, broker: eToro, month: 2026-11, bytes: 389711, download: 'https://public.s3.com/rule605/etor/ETOR202611.zip', sha256: 58d4ddf0381d9fd4cd125561281a6d9f5032965264906bfebf5e7f191fcce5d2}
+    - {file: MSSB202608.zip, broker: Morgan Stanley, month: 2026-08, bytes: 19140370, download: 'https://public.s3.com/rule605/mssb/MSSB202608.zip', sha256: 32f7de34d1f4502e95560a6d4b4e1e65068dea8aee6857af5ed9803516034807}
+    - {file: MSSB202609.zip, broker: Morgan Stanley, month: 2026-09, bytes: 18547435, download: 'https://public.s3.com/rule605/mssb/MSSB202609.zip', sha256: 0a0ee3d5e08d5b1dd7138939a5758ca87507c54cbf4843305e4f2a1e34e01676}
+    - {file: MSSB202610.zip, broker: Morgan Stanley, month: 2026-10, bytes: 18927556, download: 'https://public.s3.com/rule605/mssb/MSSB202610.zip', sha256: 26d265e5081f4795187ff82c5f351cadf3c75bb52091ea6d5e82b48ea88489e1}
+    - {file: SOFI202608.zip, broker: SoFi, month: 2026-08, bytes: 2877037, download: 'https://public.s3.com/rule605/sofi/SOFI202608.zip', sha256: 7a2a5141b540f03ba82a50fda8dc4cc396df9f9751d23f149c45baa5e4605e1a}
+    - {file: SOFI202609.zip, broker: SoFi, month: 2026-09, bytes: 2808996, download: 'https://public.s3.com/rule605/sofi/SOFI202609.zip', sha256: ef3136a7d867c828f31663b2077327ca53d96363001e29ea1d82e9e068762fc3}
+    - {file: SOFI202610.zip, broker: SoFi, month: 2026-10, bytes: 3047873, download: 'https://public.s3.com/rule605/sofi/SOFI202610.zip', sha256: 4cceaf22d94c74e69c0b73cf54f7a62f7543ab68e67be7076628467d49127243}
+    - {file: TTSI202608.zip, broker: Public, month: 2026-08, bytes: 3079743, download: 'https://public.s3.com/rule605/ttsi/TTSI202608.zip', sha256: 491f0eed26fa5218f2d0c0f66f2d4c6ff2e8d4e5b1794bb1d79b98184937c1de}
+    - {file: TTSI202609.zip, broker: Public, month: 2026-09, bytes: 3251386, download: 'https://public.s3.com/rule605/ttsi/TTSI202609.zip', sha256: b930e4190b1b20ec24b023619967d53d7591abafa11112a342c6aeca235eb51f}
+    - {file: TTSI202610.zip, broker: Public, month: 2026-10, bytes: 4220151, download: 'https://public.s3.com/rule605/ttsi/TTSI202610.zip', sha256: 1e3d84aaf9aa4e80128f51ddf89119d28d9b2b9f991b59d89d47bb9d1b9808bf}
+    - {file: TTSI202611.zip, broker: Public, month: 2026-11, bytes: 4950414, download: 'https://public.s3.com/rule605/ttsi/TTSI202611.zip', sha256: 34a513a740449dc78d4c163e8ef9bf2ba0c6218c6f4d0cb7345ce6be965e7e7b}
+    - {file: TWTT202608.zip, broker: tastytrade, month: 2026-08, bytes: 4195591, download: 'https://public.s3.com/rule605/twtt/TWTT202608.zip', sha256: 0dd2173502b664b9a5f08f3c1486182ea97fdd294edc58cb8e461d5d4a8c7391}
+    - {file: TWTT202609.zip, broker: tastytrade, month: 2026-09, bytes: 3729040, download: 'https://public.s3.com/rule605/twtt/TWTT202609.zip', sha256: 92cee427330b559f056fc5402ea6bd8b7da4bf586a4a3e842f0a99b3fcc3b373}
+    - {file: TWTT202610.zip, broker: tastytrade, month: 2026-10, bytes: 3656790, download: 'https://public.s3.com/rule605/twtt/TWTT202610.zip', sha256: 67a58c98b7bbb1dcfafed4701e731f22eaaa55f3e6183e276ed5ee4550e9eead}
+    - {file: TWTT202611.zip, broker: tastytrade, month: 2026-11, bytes: 3415443, download: 'https://public.s3.com/rule605/twtt/TWTT202611.zip', sha256: 4a0a84f38a9fd6629e8b4010d7db6ee7b6e2f724cd430ae7edbaad111f16e61b}
+    - {file: TPTG202608.zip, broker: Cash App, month: 2026-08, bytes: 771551, download: 'https://public.s3.com/rule605/tptg/TPTG202608.zip', sha256: da51629fe4ec54b20a3a641c2dbfecbef5231c976bba9f24a4fe8e7d7baf7651}
+    - {file: TPTG202609.zip, broker: Cash App, month: 2026-09, bytes: 741950, download: 'https://public.s3.com/rule605/tptg/TPTG202609.zip', sha256: c0fab3f7249c0206417f33d573fa2b8e798d5754c78b3acd8407fec9b92921ef}
+    - {file: TPTG202610.zip, broker: Cash App, month: 2026-10, bytes: 751464, download: 'https://public.s3.com/rule605/tptg/TPTG202610.zip', sha256: c066bbf8baaf5d2acf9053c59150d8d7c34dc148d41a79abd1e4c848b1ba1daa}
+    - {file: TPTG202611.zip, broker: Cash App, month: 2026-11, bytes: 863713, download: 'https://public.s3.com/rule605/tptg/TPTG202611.zip', sha256: 6c4096ffe193dfd2af74847caa4913669988f9370d7dcdd4a708a9689c7cfb2b}
+
+official_texts:
+  about: Texts of the US Securities and Exchange Commission from the Federal Register. They define and measure execution quality.
+  licence: Public domain (work of the US government)
+  use: Search model, and definitions for the answers. The two proposals are not rules in force.
+  files:
+    - {file: sec_2024_order_execution_disclosure.txt, title: "Disclosure of Order Execution Information", date: 2024-04-15, status: "Final rule", bytes: 1463149, download: 'https://www.federalregister.gov/documents/full_text/text/2024/04/15/2024-05556.txt', sha256: 12ca1fc4442d880ff1aa3fe71602350d3ad6ba8e3f78f7059824d01d17eafb53}
+    - {file: sec_2024_minimum_price_steps.txt, title: "Regulation NMS: Minimum Pricing Increments, Access Fees, and Transparency of Better Priced Orders", date: 2024-10-08, status: "Final rule", bytes: 1374068, download: 'https://www.federalregister.gov/documents/full_text/text/2024/10/08/2024-21867.txt', sha256: 3274bf9d0d5d65447d6f519ee981777cb98518d02139f1c33abeb601bd7d5473}
+    - {file: sec_2018_order_handling_disclosure.txt, title: "Disclosure of Order Handling Information", date: 2018-11-19, status: "Final rule", bytes: 776779, download: 'https://www.federalregister.gov/documents/full_text/text/2018/11/19/2018-24423.txt', sha256: 9851e41aec093b19aa7bebe5fcec0fa93b590896a6e0236ec9038f19b54eb967}
+    - {file: sec_2026_trade_through_rule.txt, title: "The Trade-Through Rule and Locked and Crossed Markets Provisions of Regulation NMS", date: 2026-12-23, status: "Final rule", bytes: 1479518, download: 'https://www.federalregister.gov/documents/full_text/text/2026/12/23/2026-26206.txt', sha256: 15db466c3edede62e3aa81ea5b983b079c3ef4b5344d78b855305fee41d497c9}
+    - {file: sec_2023_best_execution_proposal.txt, title: "Regulation Best Execution", date: 2023-01-27, status: "Proposal, not in force", bytes: 1028037, download: 'https://www.federalregister.gov/documents/full_text/text/2023/01/27/2022-27644.txt', sha256: 41e1dd9f418768710b55e9fa521fefaf4f908dd66e0f798948a6284fa20ff864}
+    - {file: sec_2023_order_competition_proposal.txt, title: "Order Competition Rule", date: 2023-01-03, status: "Proposal, not in force", bytes: 1032841, download: 'https://www.federalregister.gov/documents/full_text/text/2023/01/03/2022-27617.txt', sha256: 991ba1659d3440b4f4842db42f2072918b658d9315c51ab58bb1ac85f7288e25}
+
+investor_trades:
+  about: 1,650 real purchases and sales of one anonymous investor, nearly all in US stocks, April 2020 to July 2024, with time and price. Robert Laramee and others, University of Nottingham.
+  licence: CC BY 4.0
+  use: Test of the analysis with real trades. Too small for training.
+  files:
+    - {file: stock_transactions_2020_2024.xlsx, title: Stock Transactions Dataset, source: 'https://doi.org/10.17632/k4tnk2nggv.1', bytes: 2739834, download: 'https://data.mendeley.com/public-files/datasets/k4tnk2nggv/files/b37fa5f8-e979-44e8-aaea-baeb143b6e8c/file_downloaded', sha256: 000dbad9f8ed661f7991ad72b3af29f11e9cda2d5a50162f34bf289f78373bcb}
+
+papers:
+  about: Open papers on trading costs, price impact, execution algorithms, the trading day, order books, and the behaviour of investors.
+  licence: Stated for each paper. All allow use with credit to the authors.
+  use: Search model. The groups were drawn by a fixed rule before any training. Do not move a paper out of `test`. These papers are not in the library that the app searches.
+  files:
+    - file: gueant_2014_percentage_of_volume.pdf
+      title: "Execution and Block Trade Pricing with Optimal Constant Rate of Participation"
+      authors: "Olivier Guéant"
+      publication: "Journal of Mathematical Finance"
+      date: "2014"
+      source: https://doi.org/10.4236/jmf.2014.44023
+      licence: CC BY 4.0
+      subject: algorithms
+      group: train
+      bytes: 2649888
+      download: "https://www.scirp.org/journal/PaperDownload.aspx?paperID=49333"
+      sha256: 8940d1290a6f580b2859859ec5bcb82620106e86146bad5caf1565f5819a38ed
+    - file: kuno_2017_closing_price_execution.pdf
+      title: "Optimal Off-Exchange Execution with Closing Price"
+      authors: "Seiya Kuno, Masamitsu Ohnishi, Peilu Shimizu"
+      publication: "Journal of Mathematical Finance"
+      date: "2017"
+      source: https://doi.org/10.4236/jmf.2017.71003
+      licence: CC BY 4.0
+      subject: algorithms
+      group: train
+      bytes: 910811
+      download: "https://www.scirp.org/journal/PaperDownload.aspx?paperID=73608"
+      sha256: 74ad26deba8b0616259d4a78a203242a7e9058cb5588bde31cc574484996a02d
+    - file: markov_2019_volume_projection.pdf
+      title: "Quintet Volume Projection"
+      authors: "Vladimir Markov, Olga Vilenskaia, Vlad Rashkovich"
+      publication: "arXiv; Automated Trader Magazine, Issue 44, Q1, 2018"
+      date: "2019-04"
+      source: https://arxiv.org/abs/1904.01412
+      licence: CC BY 4.0
+      subject: algorithms
+      group: test
+      bytes: 536660
+      download: "https://export.arxiv.org/pdf/1904.01412"
+      sha256: 62e6568f8bdcac5e6b0cebc42c175a6fb22175f8064fa335dad627b4ce283d5f
+    - file: suri_2021_trade_execution_rl.pdf
+      title: "TradeR: Practical Deep Hierarchical Reinforcement Learning for Trade Execution"
+      authors: "Karush Suri, Xiao Qi Shi, Konstantinos Plataniotis, Yuri Lawryshyn"
+      publication: "arXiv"
+      date: "2021-04"
+      source: https://arxiv.org/abs/2104.00620
+      licence: CC BY 4.0
+      subject: algorithms
+      group: train
+      bytes: 15871137
+      download: "https://export.arxiv.org/pdf/2104.00620"
+      sha256: 3e423c69d68812402ec2f14f4ba6385be2f8d2571f38b126cefd5cd4da1d8fa3
+    - file: fang_2022_beating_twap.pdf
+      title: "Imitate then Transcend: Multi-Agent Optimal Execution with Dual-Window Denoise PPO"
+      authors: "Jin Fang, Jiacheng Weng, Yi Xiang, Xinwen Zhang"
+      publication: "arXiv"
+      date: "2022-06"
+      source: https://arxiv.org/abs/2206.10736
+      licence: CC BY 4.0
+      subject: algorithms
+      group: train
+      bytes: 421499
+      download: "https://export.arxiv.org/pdf/2206.10736"
+      sha256: b68c6f3e2d3303ce0a042c15b975b1323c726299ad4dc6fb05fce2064a9b9ddd
+    - file: pan_2022_order_splitting.pdf
+      title: "Learn Continuously, Act Discretely: Hybrid Action-Space Reinforcement Learning For Optimal Execution"
+      authors: "Feiyang Pan, Tongzhe Zhang, Ling Luo, Jia He, Shuoling Liu"
+      publication: "arXiv"
+      date: "2022-07"
+      source: https://arxiv.org/abs/2207.11152
+      licence: CC BY 4.0
+      subject: algorithms
+      group: train
+      bytes: 463965
+      download: "https://export.arxiv.org/pdf/2207.11152"
+      sha256: e37c11f38fc8cb470470801abce2b237bd8c965adb6ce91b5fe9b0bdf082c05e
+    - file: nagy_2023_signal_execution.pdf
+      title: "Asynchronous Deep Double Duelling Q-Learning for Trading-Signal Execution in Limit Order Book Markets"
+      authors: "Peer Nagy, Jan-Peter Calliess, Stefan Zohren"
+      publication: "arXiv; Front. Artif. Intell., 25 September 2023 Sec. Artificial Intelligence in Finance Volume 6 - 2023"
+      date: "2023-01"
+      source: https://arxiv.org/abs/2301.08688
+      licence: CC BY 4.0
+      subject: algorithms
+      group: train
+      bytes: 1402913
+      download: "https://export.arxiv.org/pdf/2301.08688"
+      sha256: 6828bcc853559b5b4d76dc74c7d5010044edda6160eec2fb1cb05c6381add2ff
+    - file: byun_2023_practical_execution.pdf
+      title: "Practical Application of Deep Reinforcement Learning to Optimal Trade Execution"
+      authors: "Woo Jae Byun, Bumkyu Choi, Seongmin Kim, Joohyun Jo"
+      publication: "FinTech"
+      date: "2023-06-29"
+      source: https://doi.org/10.3390/fintech2030023
+      licence: CC BY 4.0
+      subject: algorithms
+      group: train
+      bytes: 3356087
+      download: "https://www.mdpi.com/2674-1032/2/3/23/pdf?version=1688013268"
+      sha256: 4df24e41d9db9c797aa1dbd92538c8c5b96e48e00b014ea85078b1d3643fa066
+    - file: kim_2023_daily_vwap.pdf
+      title: "An Adaptive Dual-level Reinforcement Learning Approach for Optimal Trade Execution"
+      authors: "Soohan Kim, Jimyeong Kim, Hong Kee Sul, Youngjoon Hong"
+      publication: "arXiv"
+      date: "2023-07"
+      source: https://arxiv.org/abs/2307.10649
+      licence: CC BY 4.0
+      subject: algorithms
+      group: train
+      bytes: 1319721
+      download: "https://export.arxiv.org/pdf/2307.10649"
+      sha256: 82bd1c384ae0b7cfb254fa0e2db2424628c8e4b946129fda2e8c79234bd29066
+    - file: hafsi_2024_execution_learning.pdf
+      title: "Optimal Execution with Reinforcement Learning"
+      authors: "Yadh Hafsi, Edoardo Vittori"
+      publication: "arXiv"
+      date: "2024-11"
+      source: https://arxiv.org/abs/2411.06389
+      licence: CC BY 4.0
+      subject: algorithms
+      group: train
+      bytes: 894367
+      download: "https://export.arxiv.org/pdf/2411.06389"
+      sha256: 33789e46cb7ae0f26313aa6784b8557c12b791eacaee9192b5d8edf36b3677ab
+    - file: pemy_2025_basket_shortfall.pdf
+      title: "Minimal Shortfall Strategies for Liquidation of a Basket of Stocks using Reinforcement Learning"
+      authors: "Moustapha Pemy, Na Zhang"
+      publication: "arXiv"
+      date: "2025-02"
+      source: https://arxiv.org/abs/2502.07868
+      licence: CC BY 4.0
+      subject: algorithms
+      group: train
+      bytes: 570938
+      download: "https://export.arxiv.org/pdf/2502.07868"
+      sha256: 7ab7e0e6d579cd08fd9b6fc25690ce183099d04fcc3b35da1f9a359425a1b903
+    - file: barucci_2025_target_performance.pdf
+      title: "Shortermism and excessive risk taking in optimal execution with a target performance"
+      authors: "Emilio Barucci, Yuheng Lan"
+      publication: "arXiv"
+      date: "2025-05"
+      source: https://arxiv.org/abs/2505.15611
+      licence: CC BY 4.0
+      subject: algorithms
+      group: train
+      bytes: 1446152
+      download: "https://export.arxiv.org/pdf/2505.15611"
+      sha256: 0b5e7cb0b339a65b5075a8732c412f3f35416e1ee3408fc2785771ae6f1fe813
+    - file: chevalier_2025_liquidity_uncertainty.pdf
+      title: "Optimal Execution under Liquidity Uncertainty"
+      authors: "Etienne Chevalier, Yadh Hafsi, Vathana Ly Vath, Sergio Pulido"
+      publication: "arXiv"
+      date: "2025-06"
+      source: https://arxiv.org/abs/2506.11813
+      licence: CC BY 4.0
+      subject: algorithms
+      group: test
+      bytes: 958738
+      download: "https://export.arxiv.org/pdf/2506.11813"
+      sha256: 9de29f27c5846b80e4b7d887046caa57f6d08b38bd36014f95cd3213b94edbae
+    - file: cheridito_2025_market_and_limit_orders.pdf
+      title: "Reinforcement Learning for Trade Execution with Market and Limit Orders"
+      authors: "Patrick Cheridito, Moritz Weiss"
+      publication: "arXiv"
+      date: "2025-07"
+      source: https://arxiv.org/abs/2507.06345
+      licence: CC BY 4.0
+      subject: algorithms
+      group: train
+      bytes: 1293027
+      download: "https://export.arxiv.org/pdf/2507.06345"
+      sha256: f7b61414e72fe36d7ea2acd495a0d3ce2b5d34cebe3ee4fd0628e4923113e27c
+    - file: espana_2025_queue_reactive_execution.pdf
+      title: "Reinforcement Learning in Queue-Reactive Models: Application to Optimal Execution"
+      authors: "Tomas Espana, Yadh Hafsi, Fabrizio Lillo, Edoardo Vittori"
+      publication: "arXiv"
+      date: "2025-11"
+      source: https://arxiv.org/abs/2511.15262
+      licence: CC BY 4.0
+      subject: algorithms
+      group: validation
+      bytes: 2279506
+      download: "https://export.arxiv.org/pdf/2511.15262"
+      sha256: 5bf1eb51af9e8b63b153d26970fc984d09d25fa07c2a113ce8d1493f3f5dad04
+    - file: barzykin_2026_passive_impact.pdf
+      title: "Optimal Execution with Passive Market Impact"
+      authors: "Alexander Barzykin, Robert Boyce, Eyal Neuman, Sturmius Tuschmann"
+      publication: "arXiv"
+      date: "2026-07"
+      source: https://arxiv.org/abs/2607.28323
+      licence: CC BY 4.0
+      subject: algorithms
+      group: train
+      bytes: 1046703
+      download: "https://export.arxiv.org/pdf/2607.28323"
+      sha256: cf3867209c2d1855902607ffb500fe1052835448b10291fc9067ec01a8394bf0
+    - file: tosi_2026_execution_reassessed.pdf
+      title: "Reassessing Reinforcement Learning for Optimal Trade Execution"
+      authors: "Matteo Tosi, Enrico Barbierato, Alice Gatti"
+      publication: "Journal of Computational and Cognitive Engineering"
+      date: "2026-10-26"
+      source: https://doi.org/10.47852/bonviewjcce62028887
+      licence: CC BY 4.0
+      subject: algorithms
+      group: train
+      bytes: 302944
+      download: "https://ojs.bonviewpress.com/index.php/JCCE/article/download/8887/2288"
+      sha256: 9c3d9dff2241ba667cf247a8db574c807e4bb53f33e3942f4db43b9b16e7df67
+    - file: liu_2016_day_trader_emotions.pdf
+      title: "Do Emotions Expressed Online Correlate with Actual Changes in Decision-Making?: The Case of Stock Day Traders"
+      authors: "Bin Liu, Ramesh Govindan, Brian Uzzi"
+      publication: "PLOS ONE"
+      date: "2016-01-14"
+      source: https://doi.org/10.1371/journal.pone.0144945
+      licence: CC BY 4.0
+      subject: behaviour
+      group: train
+      bytes: 1191634
+      download: "https://journals.plos.org/plosone/article/file?id=10.1371/journal.pone.0144945&type=printable"
+      sha256: 6932d34a9833b42991c26bab5e2428be6f5da4b915ca99360bf23863e376ea21
+    - file: jin_2021_social_disposition.pdf
+      title: "Could social interaction reduce the disposition effect? Evidence from retail investors in a directed social trading network"
+      authors: "Xuejun Jin, Rui Li, Yu Zhu"
+      publication: "PLOS ONE"
+      date: "2021-02-11"
+      source: https://doi.org/10.1371/journal.pone.0246759
+      licence: CC BY 4.0
+      subject: behaviour
+      group: train
+      bytes: 1445554
+      download: "https://journals.plos.org/plosone/article/file?id=10.1371/journal.pone.0246759&type=printable"
+      sha256: ceaeb5c524a6cc28adc151492114ce014847e17c6d6110cf15616b41eba8f703
+    - file: zhdanov_2021_familiarity.pdf
+      title: "Sell Winners and Buy Losers? The Impact of Familiarity on Individual Investors’ Decision-Making: Experimental Results"
+      authors: "Vladislav Zhdanov, Artem Simonov"
+      publication: "International Journal of Financial Studies"
+      date: "2021-09-02"
+      source: https://doi.org/10.3390/ijfs9030047
+      licence: CC BY 4.0
+      subject: behaviour
+      group: train
+      bytes: 517032
+      download: "https://www.mdpi.com/2227-7072/9/3/47/pdf?version=1630574359"
+      sha256: 2daac50ca72451bf03840fe43ca5645234af30c76ca73481b10fbd5ec5a443aa
+    - file: arora_2023_anchoring.pdf
+      title: "Moored Minds: An Experimental Insight into the Impact of the Anchoring and Disposition Effect on Portfolio Performance"
+      authors: "Riya Arora, Madhumathi Rajendran"
+      publication: "Journal of Risk and Financial Management"
+      date: "2023-07-25"
+      source: https://doi.org/10.3390/jrfm16080349
+      licence: CC BY 4.0
+      subject: behaviour
+      group: validation
+      bytes: 1377541
+      download: "https://www.mdpi.com/1911-8074/16/8/349/pdf?version=1690297304"
+      sha256: 315db0742e49edac10a29372faefab0ab59f938f52b44025cfe46c66683335f6
+    - file: chen_2025_social_media_disposition.pdf
+      title: "Does social media information affect individual investor disposition effect? Evidence from Xueqiu"
+      authors: "Siliu Chen, Fei Ren"
+      publication: "PLOS One"
+      date: "2025-07-28"
+      source: https://doi.org/10.1371/journal.pone.0328547
+      licence: CC BY 4.0
+      subject: behaviour
+      group: train
+      bytes: 1034000
+      download: "https://journals.plos.org/plosone/article/file?id=10.1371/journal.pone.0328547&type=printable"
+      sha256: 4dee102ad5f82683292025296194b3e425cd7079ec0aadedb76ca318cc40352b
+    - file: chen_2025_transparency_disposition.pdf
+      title: "Corporate transparency and the disposition effect"
+      authors: "Siliu Chen, Fei Ren"
+      publication: "Frontiers in Psychology"
+      date: "2025-10-15"
+      source: https://doi.org/10.3389/fpsyg.2025.1626829
+      licence: CC BY 4.0
+      subject: behaviour
+      group: test
+      bytes: 575090
+      download: "https://www.frontiersin.org/journals/psychology/articles/10.3389/fpsyg.2025.1626829/pdf"
+      sha256: 8909bc670ba159278efa5e188d443ebc184751c9aeae915a2246512cc1826911
+    - file: kang_2025_volume_premium.pdf
+      title: "Sources and Nonlinearity of High Volume Return Premium: An Empirical Study on the Differential Effects of Investor Identity versus Trading Intensity (2020-2024)"
+      authors: "Sungwoo Kang"
+      publication: "arXiv"
+      date: "2025-12"
+      source: https://arxiv.org/abs/2512.14134
+      licence: CC BY 4.0
+      subject: behaviour
+      group: test
+      bytes: 904214
+      download: "https://export.arxiv.org/pdf/2512.14134"
+      sha256: 8e78efe1e30c023f9b2d20d3a5e62a4bb736da384f6d807ad025a3741e12345b
+    - file: kang_2026_investor_flows.pdf
+      title: "The Physics of Price Discovery: Deconvolving Information, Volatility, and the Critical Breakdown of Signal during Retail Herding"
+      authors: "Sungwoo Kang"
+      publication: "arXiv"
+      date: "2026-01"
+      source: https://arxiv.org/abs/2601.11602
+      licence: CC BY 4.0
+      subject: behaviour
+      group: train
+      bytes: 663500
+      download: "https://export.arxiv.org/pdf/2601.11602"
+      sha256: 525818ec61abbbece846ab25f2b51b8f5143d4288e8dfb71c47fc81df88ca60a
+    - file: darmanin_2026_retail_signals.pdf
+      title: "Retail Trader's Ruin: An Anatomy of Popular Signal Failure"
+      authors: "Adam Darmanin"
+      publication: "arXiv"
+      date: "2026-07"
+      source: https://arxiv.org/abs/2607.20093
+      licence: CC BY 4.0
+      subject: behaviour
+      group: train
+      bytes: 301067
+      download: "https://export.arxiv.org/pdf/2607.20093"
+      sha256: 14f6a756437d0a6306d8ff09bb00dfbd3fcf0f32171e498dda5e09d0bddd1cae
+    - file: bartlett_2022_odd_lots.pdf
+      title: "Modernizing Odd Lot Trading"
+      authors: "Robert P. Bartlett, III"
+      publication: "Columbia Business Law Review"
+      date: "2022-01-21"
+      source: https://doi.org/10.52214/cblr.v2021i2.8632
+      licence: CC BY 4.0
+      subject: costs
+      group: test
+      bytes: 1446450
+      download: "https://journals.library.columbia.edu/index.php/CBLR/article/download/8632/4406"
+      sha256: 644d2e07c9b0ed4785e27cec19adaed317287c90f2df967f76edd1b14488eb45
+    - file: cetin_2022_internalisation.pdf
+      title: "Order routing and market quality: Who benefits from internalisation?"
+      authors: "Umut Çetin, Alaina Danilova"
+      publication: "arXiv"
+      date: "2022-12"
+      source: https://arxiv.org/abs/2212.07827
+      licence: CC BY 4.0
+      subject: costs
+      group: test
+      bytes: 2248267
+      download: "https://export.arxiv.org/pdf/2212.07827"
+      sha256: 4930191a5f6e4004545783459e58f6a909a0b8a5ef6a72229131a2a8d7904b06
+    - file: fabre_2023_order_placement.pdf
+      title: "Interpretable ML for High-Frequency Execution"
+      authors: "Timothée Fabre, Vincent Ragel"
+      publication: "arXiv"
+      date: "2023-07"
+      source: https://arxiv.org/abs/2307.04863
+      licence: CC BY 4.0
+      subject: costs
+      group: train
+      bytes: 4483910
+      download: "https://export.arxiv.org/pdf/2307.04863"
+      sha256: a77bdeda89c9a0d114e11ac4d8a75ff11601c3d717c622f23d852aa21a8efb97
+    - file: lokin_2024_fill_probabilities.pdf
+      title: "Fill Probabilities in a Limit Order Book with State-Dependent Stochastic Order Flows"
+      authors: "Felix Lokin, Fenghui Yu"
+      publication: "arXiv"
+      date: "2024-03"
+      source: https://arxiv.org/abs/2403.02572
+      licence: CC BY 4.0
+      subject: costs
+      group: validation
+      bytes: 477949
+      download: "https://export.arxiv.org/pdf/2403.02572"
+      sha256: 7b6f6923cb5a1975353f522caa558e29fc9eca6e906530250463b16046a25785
+    - file: eisler_2024_broker_evaluation.pdf
+      title: "Optimizing Broker Performance Evaluation through Intraday Modeling of Execution Cost"
+      authors: "Zoltan Eisler, Johannes Muhle-Karbe"
+      publication: "arXiv"
+      date: "2024-05"
+      source: https://arxiv.org/abs/2405.18936
+      licence: CC BY 4.0
+      subject: costs
+      group: train
+      bytes: 867399
+      download: "https://export.arxiv.org/pdf/2405.18936"
+      sha256: a28d9c6d7d138981f4bc7dd45882690976b11feb7a53bfa43dc748b5253cd360
+    - file: giegrich_2024_trade_evaluation.pdf
+      title: "Limit Order Book Simulation and Trade Evaluation with $K$-Nearest-Neighbor Resampling"
+      authors: "Michael Giegrich, Roel Oomen, Christoph Reisinger"
+      publication: "arXiv"
+      date: "2024-09"
+      source: https://arxiv.org/abs/2409.06514
+      licence: CC BY 4.0
+      subject: costs
+      group: train
+      bytes: 27216730
+      download: "https://export.arxiv.org/pdf/2409.06514"
+      sha256: 6311adaa8cc3ff6bd81f83b458ac312746bbf155396f48cf341881a1793108ec
+    - file: barardehi_2025_internalized_retail.pdf
+      title: "Institutional Liquidity Costs, Internalized Retail Trade Imbalances, and the Cross Section of Stock Returns"
+      authors: "Yashar H. Barardehi, Dan Bernhardt, Zhi Da, Mitch Warachka"
+      publication: "Journal of Financial and Quantitative Analysis"
+      date: "2025-01-23"
+      source: https://doi.org/10.1017/s0022109025000043
+      licence: CC BY 4.0
+      subject: costs
+      group: train
+      bytes: 762411
+      download: "https://www.cambridge.org/core/services/aop-cambridge-core/content/view/756B4D476B4CE2A7C44658DF67295F21/S0022109025000043a.pdf/div-class-title-institutional-liquidity-costs-internalized-retail-trade-imbalances-and-the-cross-section-of-stock-returns-div.pdf"
+      sha256: c6548287d7b885910ac2581c138384c6a2565a7d7d75d45051b7aa53e563e287
+    - file: tripathi_2025_fractional_trading.pdf
+      title: "FinTech, Fractional Trading, and Order Book Dynamics: A Study of US Equities Markets"
+      authors: "Janhavi Shankar Tripathi, Erick W. Rengifo"
+      publication: "FinTech"
+      date: "2025-04-25"
+      source: https://doi.org/10.3390/fintech4020016
+      licence: CC BY 4.0
+      subject: costs
+      group: train
+      bytes: 845192
+      download: "https://www.mdpi.com/2674-1032/4/2/16/pdf?version=1745571721"
+      sha256: 7db3f8cf5deeee834475d108aca48d52e69f8b5ade462d8cac65ef3f55d4eb28
+    - file: danait_2026_fill_identification.pdf
+      title: "Same Book, Different Fills: Partial Identification of FIFO Execution from Aggregate Order Books"
+      authors: "Riya Danait, Yuliana Zamora, Ioana Boier"
+      publication: "arXiv"
+      date: "2026-09"
+      source: https://arxiv.org/abs/2609.13597
+      licence: CC BY 4.0
+      subject: costs
+      group: train
+      bytes: 785160
+      download: "https://export.arxiv.org/pdf/2609.13597"
+      sha256: 8ce5ed4f69f0e9007d591dc84c5e99b1ceda895474b61779525e7b54caaf570e
+    - file: toth_2011_anomalous_impact.pdf
+      title: "Anomalous Price Impact and the Critical Nature of Liquidity in Financial Markets"
+      authors: "B. Tóth, Y. Lempérière, C. Deremble, J. de Lataillade, J. Kockelkoren, J.-P. Bouchaud"
+      publication: "Physical Review X"
+      date: "2011-10-31"
+      source: https://doi.org/10.1103/physrevx.1.021006
+      licence: CC BY 3.0
+      subject: impact
+      group: test
+      bytes: 484717
+      download: "https://link.aps.org/pdf/10.1103/PhysRevX.1.021006"
+      sha256: 4d7f2e59f6690aebfdffb74cc88c9cf84851e5bd44ad2ae5af884522480364b5
+    - file: yamada_2020_daily_impact.pdf
+      title: "Analyses of Daily Market Impact Using Execution and Order Book Information"
+      authors: "Kenta Yamada, Takayuki Mizuno"
+      publication: "Frontiers in Physics"
+      date: "2020-11-24"
+      source: https://doi.org/10.3389/fphy.2020.00366
+      licence: CC BY 4.0
+      subject: impact
+      group: train
+      bytes: 1830434
+      download: "https://www.frontiersin.org/articles/10.3389/fphy.2020.00366/pdf"
+      sha256: ebc4b49d737e4bf2534d933f60d67faf99ef7dc84e9ba5752d6ddb555c7ed6df
+    - file: zovko_2020_matching_in_size.pdf
+      title: "Matching in size: How market impact depends on the concentration of trading"
+      authors: "Ilija I. Zovko"
+      publication: "arXiv"
+      date: "2020-12"
+      source: https://arxiv.org/abs/2012.10262
+      licence: CC BY 4.0
+      subject: impact
+      group: train
+      bytes: 1020489
+      download: "https://export.arxiv.org/pdf/2012.10262"
+      sha256: 519450ad021aab6274643eacb6f3a8874abdfdf989e1b99fb982731260d0841d
+    - file: bellani_2021_single_order_impact.pdf
+      title: "Non-average price impact in order-driven markets"
+      authors: "Claudio Bellani, Damiano Brigo, Mikko Pakkanen, Leandro Sanchez-Betancourt"
+      publication: "arXiv"
+      date: "2021-10"
+      source: https://arxiv.org/abs/2110.00771
+      licence: CC BY 4.0
+      subject: impact
+      group: train
+      bytes: 1293459
+      download: "https://export.arxiv.org/pdf/2110.00771"
+      sha256: ccd65807e1f08a55f395408b64da1eda54ca8fcbb4f7b5072bba041242a2549e
+    - file: li_2022_impact_estimation.pdf
+      title: "Do price trajectory data increase the efficiency of market impact estimation?"
+      authors: "Fengpei Li, Vitalii Ihnatiuk, Ryan Kinnear, Anderson Schneider, Yuriy Nevmyvaka"
+      publication: "arXiv"
+      date: "2022-05"
+      source: https://arxiv.org/abs/2205.13423
+      licence: CC BY 4.0
+      subject: impact
+      group: test
+      bytes: 1116209
+      download: "https://export.arxiv.org/pdf/2205.13423"
+      sha256: 0d2bb3b4fd46cd9b9d49ec5225510f5b106e4da01662dffe167288b5c19cd6ba
+    - file: hey_2023_misspecified_impact.pdf
+      title: "The Cost of Misspecifying Price Impact"
+      authors: "Natascha Hey, Jean-Philippe Bouchaud, Iacopo Mastromatteo, Johannes Muhle-Karbe, Kevin Webster"
+      publication: "arXiv"
+      date: "2023-06"
+      source: https://arxiv.org/abs/2306.00599
+      licence: CC BY 4.0
+      subject: impact
+      group: train
+      bytes: 799265
+      download: "https://export.arxiv.org/pdf/2306.00599"
+      sha256: e6eb556645eddffe45eba95b779a46690b27ea6e79cfcd11b0905bc2dd200f85
+    - file: sato_2023_order_splitting_memory.pdf
+      title: "Inferring Microscopic Financial Information from the Long Memory in Market-Order Flow: A Quantitative Test of the Lillo-Mike-Farmer Model"
+      authors: "Yuki Sato, Kiyoshi Kanazawa"
+      publication: "Physical Review Letters"
+      date: "2023-11-08"
+      source: https://doi.org/10.1103/physrevlett.131.197401
+      licence: CC BY 4.0
+      subject: impact
+      group: train
+      bytes: 824870
+      download: "https://link.aps.org/pdf/10.1103/PhysRevLett.131.197401"
+      sha256: 001913c4240f27e018d91a351157bbd616b8d7f8e09f438785906e1069c12cae
+    - file: hey_2025_cross_impact.pdf
+      title: "Nonparametric Estimation of Self- and Cross-Impact"
+      authors: "Natascha Hey, Eyal Neuman, Sturmius Tuschmann"
+      publication: "arXiv"
+      date: "2025-10"
+      source: https://arxiv.org/abs/2510.06879
+      licence: CC BY 4.0
+      subject: impact
+      group: train
+      bytes: 1282146
+      download: "https://export.arxiv.org/pdf/2510.06879"
+      sha256: 0b7872bc7f9e822f568f53c085c3e3e5847281e579098b4a53829406a9f2ad2f
+    - file: cetin_2026_large_trades.pdf
+      title: "When large trades are not (automatically) news: liquidity tail risk and price discovery"
+      authors: "Umut Çetin, Mingwei Lin, Giulia Livieri"
+      publication: "arXiv"
+      date: "2026-07"
+      source: https://arxiv.org/abs/2607.01198
+      licence: CC BY 4.0
+      subject: impact
+      group: train
+      bytes: 5162421
+      download: "https://export.arxiv.org/pdf/2607.01198"
+      sha256: 5bce5e0b35dcf725c7369469fd2afe18ec32de77cd0fc2312ab15e3a46b70d6a
+    - file: bouchaud_2026_square_root_law.pdf
+      title: "On Bonart's interpretation of the Square-Root Impact Law"
+      authors: "J. -P. Bouchaud, I. Mastromatteo, B. Toth"
+      publication: "arXiv"
+      date: "2026-10"
+      source: https://arxiv.org/abs/2610.10053
+      licence: CC BY 4.0
+      subject: impact
+      group: validation
+      bytes: 444926
+      download: "https://export.arxiv.org/pdf/2610.10053"
+      sha256: 6fddc92237dcd32c97739e338ddc80e2aa951e115330cda983e080517af199b2
+    - file: hussain_2011_intraday_spreads.pdf
+      title: "The Intraday Behaviour of Bid-Ask Spreads, Trading Volume and Return Volatility: Evidence from DAX30"
+      authors: "Syed Mujahid Hussain"
+      publication: "International Journal of Economics and Finance"
+      date: "2011-01-10"
+      source: https://doi.org/10.5539/ijef.v3n1p23
+      licence: CC BY 4.0
+      subject: intraday
+      group: validation
+      bytes: 318534
+      download: "https://ccsenet.org/journal/index.php/ijef/article/download/7973/6606"
+      sha256: 32a9a73269d7830d9a1b20b56299872ccaed3dc4ba1761876f72ce4b2aed35c5
+    - file: altinigne_2019_order_arrivals.pdf
+      title: "An Empirical Study on Arrival Rates of Limit Orders and Order Cancellation Rates in Borsa Istanbul"
+      authors: "Can Yilmaz Altinigne, Harun Ozkan, Veli Can Kupeli, Zehra Cataltepe"
+      publication: "arXiv"
+      date: "2019-09"
+      source: https://arxiv.org/abs/1909.08308
+      licence: CC BY 4.0
+      subject: intraday
+      group: train
+      bytes: 6085363
+      download: "https://export.arxiv.org/pdf/1909.08308"
+      sha256: 5b6aa36e23a80de35458fae2f1b7e01a3c7d064e008d2501d1ffab701282879e
+    - file: derksen_2020_closing_auction_tails.pdf
+      title: "Heavy tailed distributions in closing auctions"
+      authors: "M. Derksen, B. Kleijn, R. de Vilder"
+      publication: "arXiv"
+      date: "2020-12"
+      source: https://arxiv.org/abs/2012.10145
+      licence: CC BY 4.0
+      subject: intraday
+      group: train
+      bytes: 973038
+      download: "https://export.arxiv.org/pdf/2012.10145"
+      sha256: 6bbebb13ab71dc5085c30d6ffb6ae431122b2184baa48130f0d4b894ba1831af
+    - file: lee_2022_bid_ask_dynamics.pdf
+      title: "Modeling bid and ask price dynamics with an extended Hawkes process and its empirical applications for high-frequency stock market data"
+      authors: "Kyungsub Lee, Byoung Ki Seo"
+      publication: "arXiv"
+      date: "2022-01"
+      source: https://arxiv.org/abs/2201.10173
+      licence: CC BY 4.0
+      subject: intraday
+      group: train
+      bytes: 1837099
+      download: "https://export.arxiv.org/pdf/2201.10173"
+      sha256: 1c596efe6ed22bc6ec632fa76b89fc77f2f57b0ae62063c1145acfd6da69c83a
+    - file: zhang_2022_intraday_volatility.pdf
+      title: "Volatility forecasting with machine learning and intraday commonality"
+      authors: "Chao Zhang, Yihuang Zhang, Mihai Cucuringu, Zhongmin Qian"
+      publication: "arXiv"
+      date: "2022-02"
+      source: https://arxiv.org/abs/2202.08962
+      licence: CC BY 4.0
+      subject: intraday
+      group: train
+      bytes: 6427413
+      download: "https://export.arxiv.org/pdf/2202.08962"
+      sha256: 458f3a679731d28bf588cf7a17ac019ad2fba3cab5debd9fe15c0453b3d2d363
+    - file: kubiczek_2022_intraday_liquidity.pdf
+      title: "Intraday Patterns of Liquidity on the Warsaw Stock Exchange before and after the Outbreak of the COVID-19 Pandemic"
+      authors: "Jakub Kubiczek, Marcin Tuszkiewicz"
+      publication: "International Journal of Financial Studies"
+      date: "2022-02-16"
+      source: https://doi.org/10.3390/ijfs10010013
+      licence: CC BY 4.0
+      subject: intraday
+      group: train
+      bytes: 1626838
+      download: "https://www.mdpi.com/2227-7072/10/1/13/pdf?version=1645062293"
+      sha256: 4a987a265f73b9b263841d5eada45aa9222e299e836dd888df6bda29cc839c7a
+    - file: chevalier_2023_liquidity_changes.pdf
+      title: "Uncovering Market Disorder and Liquidity Trends Detection"
+      authors: "Etienne Chevalier, Yadh Hafsi, Vathana Ly Vath"
+      publication: "arXiv"
+      date: "2023-10"
+      source: https://arxiv.org/abs/2310.09273
+      licence: CC BY 4.0
+      subject: intraday
+      group: train
+      bytes: 2761292
+      download: "https://export.arxiv.org/pdf/2310.09273"
+      sha256: 9c8c5daa91cbfd63db0a57279425c092dc307386e16a1099207fb00ee1843a05
+    - file: mastrolia_2024_auction_design.pdf
+      title: "Clearing time randomization and transaction fees for auction market design"
+      authors: "Thibaut Mastrolia, Tianrui Xu"
+      publication: "arXiv"
+      date: "2024-05"
+      source: https://arxiv.org/abs/2405.09764
+      licence: CC BY 4.0
+      subject: intraday
+      group: test
+      bytes: 745614
+      download: "https://export.arxiv.org/pdf/2405.09764"
+      sha256: 24d4aaad9403bc9d23304752e550be0a65da49afa692eac621e1504332acbb12
+    - file: luwang_2024_order_transitions_2018.pdf
+      title: "High-Frequency Stock Market Order Transitions during the US-China Trade War 2018: A Discrete-Time Markov Chain Analysis"
+      authors: "Salam Rabindrajit Luwang, Anish Rai, Md. Nurujjaman, Om Prakash, Chittaranjan Hens"
+      publication: "arXiv"
+      date: "2024-05"
+      source: https://arxiv.org/abs/2405.05634
+      licence: CC BY 4.0
+      subject: intraday
+      group: train
+      bytes: 8519991
+      download: "https://export.arxiv.org/pdf/2405.05634"
+      sha256: ed81e00ab8e626dbdd96deb4ba26d5ab423b301fd06c70b98470f0956a5ae985
+    - file: heaukulani_2024_volume_curves.pdf
+      title: "Modelling financial volume curves with hierarchical Poisson processes"
+      authors: "Creighton Heaukulani, Abhinav Pandey, Lancelot F. James"
+      publication: "arXiv"
+      date: "2024-06"
+      source: https://arxiv.org/abs/2406.19402
+      licence: CC BY 4.0
+      subject: intraday
+      group: train
+      bytes: 6399481
+      download: "https://export.arxiv.org/pdf/2406.19402"
+      sha256: 2597133c6b3e5d3340143e588887ed1a53d46ff53c106e5067ce0357431fb77d
+    - file: nagumo_2025_call_auction_books.pdf
+      title: "Characterizing limit order books in call auctions of a stock market"
+      authors: "Shota Nagumo, Takashi Shimada"
+      publication: "PLOS One"
+      date: "2025-07-07"
+      source: https://doi.org/10.1371/journal.pone.0327430
+      licence: CC BY 4.0
+      subject: intraday
+      group: train
+      bytes: 4976103
+      download: "https://journals.plos.org/plosone/article/file?id=10.1371/journal.pone.0327430&type=printable"
+      sha256: 3ee81119c7542789f338f39d4afe30460de554f3c7ee7c9dace3087b15f41ac2
+    - file: takahashi_2025_news_order_flow.pdf
+      title: "Returns and Order Flow Imbalances: Intraday Dynamics and Macroeconomic News Effects"
+      authors: "Makoto Takahashi"
+      publication: "arXiv"
+      date: "2025-08"
+      source: https://arxiv.org/abs/2508.06788
+      licence: CC BY 4.0
+      subject: intraday
+      group: test
+      bytes: 721270
+      download: "https://export.arxiv.org/pdf/2508.06788"
+      sha256: 79bb14f8e7d8d859e971187825433511c6d0ce00f1ff267be24887a48bbb95b2
+    - file: luwang_2026_price_change_transitions.pdf
+      title: "Intraday Limit Order Price Change Transition Dynamics Across Market Capitalizations Through Markov Analysis"
+      authors: "Salam Rabindrajit Luwang, Kundan Mukhia, Buddha Nath Sharma, Md. Nurujjaman, Anish Rai, Filippo Petroni"
+      publication: "arXiv"
+      date: "2026-01"
+      source: https://arxiv.org/abs/2601.04959
+      licence: CC BY 4.0
+      subject: intraday
+      group: train
+      bytes: 2156504
+      download: "https://export.arxiv.org/pdf/2601.04959"
+      sha256: c8a1fe77927d699a0f7afbdc65c2af1330f1bc4b9ef3df3ec6742e5844208a81
+    - file: panigrahi_2026_liquidity_recovery.pdf
+      title: "Liquidity Recovery Dynamics Following Volatility Shocks: Evidence from an Emerging Equity Market"
+      authors: "Ashok Kumar Panigrahi, Anita Sharma, Varun Sarda"
+      publication: "International Journal of Financial Studies"
+      date: "2026-05-02"
+      source: https://doi.org/10.3390/ijfs14050111
+      licence: CC BY 4.0
+      subject: intraday
+      group: train
+      bytes: 6523855
+      download: "https://www.mdpi.com/2227-7072/14/5/111/pdf?version=1777720160"
+      sha256: 7caae7975e465f8d7b29786fee1dd733b97728c1df3f36fd57ea5c4be9f68b7f
+    - file: lussange_2023_tick_size_simulation.pdf
+      title: "Order book regulatory impact on stock market quality: a multi-agent reinforcement learning perspective"
+      authors: "Johann Lussange, Boris Gutkin"
+      publication: "arXiv"
+      date: "2023-02"
+      source: https://arxiv.org/abs/2302.04184
+      licence: CC BY 4.0
+      subject: order_book
+      group: test
+      bytes: 912381
+      download: "https://export.arxiv.org/pdf/2302.04184"
+      sha256: 5c44d696eea35390091181f1bff3f113dc432d87a00fcfef9b36d02c1415d32c
+    - file: jain_2023_order_sizes.pdf
+      title: "Limit Order Book Dynamics and Order Size Modelling Using Compound Hawkes Process"
+      authors: "Konark Jain, Nick Firoozye, Jonathan Kochems, Philip Treleaven"
+      publication: "arXiv"
+      date: "2023-12"
+      source: https://arxiv.org/abs/2312.08927
+      licence: CC BY 4.0
+      subject: order_book
+      group: train
+      bytes: 7827011
+      download: "https://export.arxiv.org/pdf/2312.08927"
+      sha256: 67cb5f2ef4e236594f6879359ff4045cad1d300cf9a2e3593b9d49500149b414
+    - file: jain_2024_order_book_review.pdf
+      title: "Limit Order Book Simulations: A Review"
+      authors: "Konark Jain, Nick Firoozye, Jonathan Kochems, Philip Treleaven"
+      publication: "arXiv"
+      date: "2024-02"
+      source: https://arxiv.org/abs/2402.17359
+      licence: CC BY 4.0
+      subject: order_book
+      group: train
+      bytes: 547006
+      download: "https://export.arxiv.org/pdf/2402.17359"
+      sha256: c41db2542bce064ab279639ceb4cce53e0c1fcc1c1338f6f625ffb825fb45ce8
+    - file: cetin_2026_informed_participation.pdf
+      title: "A Limit Order Market with Uncertain Informed Trading Participation"
+      authors: "Umut Çetin, Mingwei Lin"
+      publication: "arXiv"
+      date: "2026-07"
+      source: https://arxiv.org/abs/2607.04221
+      licence: CC BY 4.0
+      subject: order_book
+      group: train
+      bytes: 1509632
+      download: "https://export.arxiv.org/pdf/2607.04221"
+      sha256: 7ce09024143753026c057790f19651e8ad9235b5232720315344eff4286eb8ce
+    - file: naga_2024_intraday_rules.pdf
+      title: "Decision Trees for Intuitive Intraday Trading Strategies"
+      authors: "Prajwal Naga, Dinesh Balivada, Sharath Chandra Nirmala, Poornoday Tiruveedi"
+      publication: "arXiv"
+      date: "2024-05"
+      source: https://arxiv.org/abs/2405.13959
+      licence: CC BY 4.0
+      subject: timing
+      group: test
+      bytes: 645869
+      download: "https://export.arxiv.org/pdf/2405.13959"
+      sha256: f835d6780668d9d8d125c91e7d67b927989e7a0d85e4ba76e8f6b0f4dc54b348
+    - file: mesfin_2026_day_classifier.pdf
+      title: "A Validated Volatility-Volume-Gap Classifier for Regime Identification in MNQ Intraday Data"
+      authors: "Mathias Mesfin"
+      publication: "arXiv"
+      date: "2026-05"
+      source: https://arxiv.org/abs/2605.11423
+      licence: CC BY 4.0
+      subject: timing
+      group: train
+      bytes: 1011490
+      download: "https://export.arxiv.org/pdf/2605.11423"
+      sha256: 70501c60f354060a1ed23f209d82eb7a84482f4372620f0481e18afe894fbe6d
+    - file: kurth_2026_short_term_trends.pdf
+      title: "Is Trend Still Your Friend?: A Microstructural Account of the Demise of Short-Term Trend-Following"
+      authors: "Jutta G. Kurth, Zoltan Eisler, Adam Rej, Jean-Philippe Bouchaud"
+      publication: "arXiv"
+      date: "2026-07"
+      source: https://arxiv.org/abs/2607.01550
+      licence: CC BY 4.0
+      subject: timing
+      group: train
+      bytes: 5126409
+      download: "https://export.arxiv.org/pdf/2607.01550"
+      sha256: b13145a7fb78577a7c4c17717028a2bae2744cc46edd3783caec1b1c648be1d5
+
+# Open articles (CC BY, as listed by OpenAlex) whose publishers refuse automatic downloads. To use one, save the PDF by hand, check the licence in it, and add an entry above.
+# - Institutional trading costs, Robinhood activity, and expected returns (2026), https://doi.org/10.1080/14697688.2026.2691814
+# - Costs and benefits of trading with stock dealers: The case of systematic internalizers (2023), https://doi.org/10.1111/eufm.12430
+# - High-frequency traders’ single-dealer platforms and market quality (2026), https://doi.org/10.1016/j.finmar.2026.101074
+# - Quantifying the High-Frequency Trading "Arms Race" (2021), https://doi.org/10.1093/qje/qjab032
+# - A Century and a Quarter of Stock Market Liquidity and Trading Costs (2026), https://doi.org/10.1111/fima.70070
+# - Broker ID transparency and price impact of trades: evidence from the Korean Exchange (2015), https://doi.org/10.1108/ijmf-05-2013-0059
+# - Negative selection—a new performance measure for automated order execution (2021), https://doi.org/10.1186/s13362-021-00102-x
+# - Comparison of the trading strategies and market impact costs of the National Pension Service's internal and external management (2023), https://doi.org/10.1108/jdqs-12-2022-0027
+# - Dash for Cash: Monthly Market Impact of Institutional Liquidity Needs (2019), https://doi.org/10.1093/rfs/hhz054
+# - Price response functions and spread impact in correlated financial markets (2021), https://doi.org/10.1140/epjb/s10051-021-00077-z
+# - Optimal Execution: A Review (2022), https://doi.org/10.1080/1350486x.2022.2161588
+# - Call auction design and closing price manipulation: Evidence from the Hong Kong stock exchange (2021), https://doi.org/10.1016/j.finmar.2021.100700
+# - To break or not to break: price discovery in morning and afternoon call auctions (2025), https://doi.org/10.1016/j.pacfin.2025.102867
+# - Disposition effect, demographics and risk taking (2021), https://doi.org/10.1108/rausp-08-2019-0164
+# - The disposition effect and admiration seeking (2021), https://doi.org/10.1002/rfe.1146
+# - Trading behavior-stock market volatility nexus among institutional and individual investors (2025), https://doi.org/10.1186/s40854-024-00717-0
+# - The impacts of day trading activity on market quality: evidence from the policy change on the Taiwan stock market (2020), https://doi.org/10.1108/jdqs-06-2020-0015

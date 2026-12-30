@@ -1,11 +1,19 @@
+import random
+from datetime import timedelta
 from decimal import Decimal as D
+from itertools import combinations
 
 import pytest
 from helpers import FIXTURES, fill, utc
 
 from trade_performer.domain.enums import Direction, ExecutionType, ImportProfile, PnlBasis, TradeStatus
 from trade_performer.domain.policies.validation import RowRules, validate_row
-from trade_performer.domain.services.metrics import choose_basis, max_drawdown, outcome_metrics
+from trade_performer.domain.services.metrics import (
+    choose_basis,
+    group_difference_chance,
+    max_drawdown,
+    outcome_metrics,
+)
 from trade_performer.domain.services.trade_builder import build_trades, open_position
 from trade_performer.infrastructure.ingestion.tabular import apply_mapping, read_csv, suggest_mapping
 
@@ -112,3 +120,65 @@ def test_open_position_fifo():
 @pytest.mark.parametrize("pnls,expected", [([5, 3], 0), ([-4, 1], 4), ([10, -3, -4, 9, -1], 7)])
 def test_drawdown(pnls, expected):
     assert max_drawdown([D(p) for p in pnls])[0] == expected
+
+
+# ---- can a difference between groups be only chance?
+def closed(pnls, labels=None):
+    """One trade after the other. The label of a trade is its strategy."""
+    out = []
+    for i, p in enumerate(pnls):
+        kw, start = {"strategy_id": labels and labels[i]}, utc(1, 15) + timedelta(minutes=10 * i)
+        out += [fill("X", "BUY", 1, 1000, start, **kw), fill("X", "SELL", 1, D(1000) + D(str(round(p, 2))), start + timedelta(minutes=5), **kw)]
+    return sorted(build_trades(out).trades, key=lambda t: t.entry_at)
+
+
+def chance(trades, config, key=lambda t: t.strategy_id, basis=PnlBasis.NET, **sample):
+    return group_difference_chance(trades, basis, config.sample.model_copy(update=sample), {"strategy": key})
+
+
+def test_the_chance_of_a_difference_can_be_counted_for_a_few_trades(config):
+    """Seven trades in groups of three and four: there are 35 ways to deal them out, so the right answer can be counted."""
+    pnls, labels = [9, 7, 3, 1, -2, 4, -6], "AAABBBB"
+    mean = sum(pnls) / 7
+
+    def difference(group):
+        rest = [i for i in range(7) if i not in group]
+        return sum(len(g) * (sum(pnls[i] for i in g) / len(g) - mean) ** 2 for g in (group, rest))
+    ways = [difference(g) for g in combinations(range(7), 3)]
+    exact = 100 * sum(w >= difference((0, 1, 2)) - 1e-9 for w in ways) / len(ways)
+    [m] = chance(closed(pnls, labels), config, min_group=3)
+    assert 5 < exact < 30 and float(m.value) == pytest.approx(exact, abs=2.5)
+    assert (m.metric_name, m.unit, m.group_by, m.group_value, m.sample_size, m.basis) == ("group_difference_chance", "%", "strategy", None, 7, PnlBasis.NET)
+
+
+def test_a_clear_difference_is_hardly_ever_chance(config):
+    rng = random.Random(1)
+    labels = ["A", "B"] * 40
+    trades = closed([rng.gauss(60 if x == "A" else -60, 40) for x in labels], labels)
+    [m] = chance(trades, config)
+    assert m.value == D("0.05") and m.warnings == () and [m] == chance(trades, config)       # 1 of 2,001, the smallest possible value, and the same every time
+
+
+def test_random_groups_are_called_unusual_as_rarely_as_they_should_be(config):
+    """Labels that have nothing to do with the results: a value below 5% comes up in about 5% of the cases."""
+    rng = random.Random(3)
+    trades = closed([rng.gauss(0, 100) for _ in range(90)])
+    place, labels = {t.trade_id: i for i, t in enumerate(trades)}, {str(k): rng.choices("ABC", k=90) for k in range(500)}
+    found = group_difference_chance(trades, PnlBasis.NET, config.sample.model_copy(update={"min_group": 10}), {
+        k: lambda t, own=own: own[place[t.trade_id]] for k, own in labels.items()})
+    values = [float(m.value) for m in found]
+    assert len(values) == 500 and 0.03 <= sum(v < 5 for v in values) / 500 <= 0.075 and 45 < sum(values) / 500 < 55
+
+
+def test_only_groups_that_can_be_compared_count(config):
+    few = config.sample.min_group - 1
+    trades = closed([1, -1, 2, -3] * 30, ["A"] * 40 + ["B"] * 40 + ["C"] * few + [None] * (40 - few))
+    [m] = chance(trades, config)
+    assert m.sample_size == 80 and chance(trades, config, lambda t: "all") == [] and chance([], config) == []
+    [small] = chance(trades, config, min_group=1, low_warning=1000)
+    assert small.sample_size == 80 + few and small.warnings == ("LOW_SAMPLE",)
+    assert chance(trades, config, basis=PnlBasis.GROSS)[0].warnings == ("MISSING_FEES",)
+
+
+def test_equal_results_in_all_groups_are_no_difference(config):
+    assert [m.value for m in chance(closed([0.1] * 60, ["A", "B"] * 30), config)] == [100]

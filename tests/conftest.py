@@ -17,12 +17,13 @@ from trade_performer.domain.services.sessions import SessionClock
 from trade_performer.infrastructure.config.settings import ROOT, Settings
 from trade_performer.infrastructure.market_data.router import MarketDataRouter
 from trade_performer.infrastructure.market_data.sources import SampleFileSource
+from trade_performer.infrastructure.models.order_cost_files import load_order_cost_model
 from trade_performer.infrastructure.persistence import repository as repo
 from trade_performer.infrastructure.persistence.database import Database
 from trade_performer.infrastructure.persistence.repository import SqlBarCache
 from trade_performer.infrastructure.persistence.tables import Base
 
-SAMPLES = ROOT / "data" / "samples"
+SAMPLES = ROOT / "tests" / "fixtures" / "samples"       # Fixed examples from January to March 2025, because their results are known
 
 
 @pytest.fixture(autouse=True)
@@ -41,6 +42,14 @@ def clock():
 @pytest.fixture(scope="session")
 def config():
     return AnalysisConfig()
+
+
+@pytest.fixture(scope="session")
+def order_cost():
+    """A small invented cost model with round numbers, so that results can be checked by hand. It has nothing to do with the trained one."""
+    model = load_order_cost_model(ROOT / "tests" / "fixtures" / "order_cost")
+    assert model is not None
+    return model
 
 
 @pytest.fixture(scope="session")

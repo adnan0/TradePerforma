@@ -20,12 +20,14 @@ from trade_performer.infrastructure.persistence import repository as repo
 LOCAL_USER = "Local user"
 DISCLAIMER = "TRADE PERFORMER analyses completed trades in US equities. It does not place orders, predict prices, or give investment advice."
 # Names on screen for stored values. Names that users choose, such as strategies and brokers, are shown as they are.
+TALL_ROW = 64           # A long text in a table continues on the next line only when a row is higher than 4 rem, which is 60 pixels with the font size in .streamlit/config.toml
 VALUE_TEXT = {
     "PRE": "Pre-market", "REGULAR_OPENING": "Opening", "REGULAR_MIDDAY": "Midday", "REGULAR_CLOSING": "Closing", "POST": "After hours", "OVERNIGHT": "Overnight",
     "PEAK": "Peak hours", "OFF_PEAK": "Off-peak hours", "BULLISH": "Bullish", "BEARISH": "Bearish", "NEUTRAL": "Neutral", "UNAVAILABLE": "Not available",
     "ALGO": "Algorithmic", "MANUAL": "Manual", "MIXED": "Partly algorithmic", "UNKNOWN": "Not recorded", "LONG": "Long", "SHORT": "Short", "INFO": "Info", "WARNING": "Review",
     "COUNTER_REGIME": "Against the market trend", "LOW_RISK_REWARD": "Low risk/reward", "RULE_VIOLATION": "Rule violation", "ANOMALOUS_RESULT": "Unusual result",
     "REPEATED_COUNTER_TREND": "Repeated counter-trend trades", "PREMATURE_EXIT": "Early exit", "FALSE_SIGNAL_PATTERN": "False signal pattern", "POSSIBLE_DRIFT": "Possible strategy drift",
+    "OFF_MARKET_PRICE": "Off-market price", "HIGH_SLIPPAGE": "High slippage", "NO_OPENING_TRADE": "No opening trade",
 }
 WARNING_TEXT = {
     "LOW_SAMPLE": "few trades, so this may change with more data",
@@ -33,6 +35,10 @@ WARNING_TEXT = {
     "PARTIAL_COVERAGE": "not available for every trade",
     "PRICE_OUTSIDE_FEED_RANGE": "one or more fills were slightly outside the feed's price range",
     "NO_VOLUME": "the source has no volume",
+    "WITHIN_NORMAL": "within the normal range",
+    "ABOVE_NORMAL": "above the normal range",
+    "BELOW_NORMAL": "better than the normal range",
+    "FIXED_SCALE": "no normal range is known for some orders, so they are scored on a fixed scale up to 25 bps",
 }
 
 
@@ -200,6 +206,9 @@ MEANING = {
     "regime_alignment_rate": "Trades in the direction of the daily trend ÷ trades on days with a clear trend.",
     "price_improvement_bps": "How much better the fill was than the limit price. 1 bp is 0.01%.",
     "planned_risk_reward": "Distance from the entry price to the planned target ÷ distance to the planned stop.",
+    "expected_cost_bps": "What an order like this usually costs, from the price, the trading volume, and the daily price range of the stock, the order value, the order type, the broker if "
+                         "known, and the time of day.",
+    "slippage_range_bps": "9 of 10 ordinary fills lie in this range. It is wider when the price moves more, for example just after the open.",
 }
 
 
