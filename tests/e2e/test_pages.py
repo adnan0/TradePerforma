@@ -15,9 +15,9 @@ from trade_performer.application.use_cases.trade_ticket import LIMIT, Leg, Ticke
 from trade_performer.domain import fix_tags as tags
 from trade_performer.domain.algorithms import ALGORITHMS
 from trade_performer.domain.enums import Side
+from trade_performer.domain.services.fix_writer import fix_message
 from trade_performer.infrastructure.config import settings as settings_module
 from trade_performer.infrastructure.config.settings import ROOT
-from trade_performer.infrastructure.ingestion.fix_writer import fix_message
 from trade_performer.infrastructure.market_data.sources import PACK
 from trade_performer.infrastructure.persistence import repository as repo
 from trade_performer.infrastructure.persistence import tables as t
@@ -214,9 +214,9 @@ def test_the_panel_compares_slippage_with_the_expected_cost(app, session_id):
     at = open_page("Blotter", session_id=session_id, blotter_open=str(first))
     assert not at.exception and "The fills of this trade were" in texts(at) and any(words in texts(at) for _, words, _, _ in VERDICTS.values())
     assert "Calculated from the 20 trading days before the trade" in texts(at) and "which give a usual spread of 1.2 bps" in texts(at)      # Twice the 0.6 of the test model
-    waiting = ticket("MSFT", "391.00", "389.00")                                                     # A limit below the market price of about 391.60 has to wait
+    waiting = ticket("MSFT", "390.50", "389.00")                                                     # A limit below the market price of 390.95 has to wait
     at = open_page("Blotter", session_id=session_id, blotter_open=str(app.tickets.save(
-        session_id, replace(waiting, entry=replace(waiting.entry, order_type=LIMIT, limit_price=Decimal(391))))))
+        session_id, replace(waiting, entry=replace(waiting.entry, order_type=LIMIT, limit_price=Decimal("390.50"))))))
     assert not at.exception and "The fills of this trade were" not in texts(at) and "waited" in texts(at)
 
 
@@ -237,9 +237,9 @@ def test_the_assistant_page_shows_its_cost_and_stops_at_the_limit(app, session_i
 
 def test_metrics_without_market_data_show_na_not_zero(app, session_id):
     app.router.sources.clear()
+    from trade_performer.application.column_mapping import suggest_mapping
     from trade_performer.domain.enums import SourceFormat
     from trade_performer.domain.policies.validation import RowRules
-    from trade_performer.infrastructure.ingestion.tabular import suggest_mapping
     content = (ROOT / "tests" / "fixtures" / "gf01_executions.csv").read_bytes()
     m = suggest_mapping(app.import_trades.read(content, SourceFormat.CSV))
     p = app.import_trades.preview(session_id, "gf.csv", content, SourceFormat.CSV, m.mapping, RowRules(m.profile, "America/New_York"))

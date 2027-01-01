@@ -6,15 +6,14 @@ from uuid import uuid4
 
 import pytest
 from helpers import FIXTURES
+from parts import load_run, make_analysis, make_blotter, make_import_fix, make_import_trades, make_tickets
 from sqlalchemy import func, select
 
+from trade_performer.application.column_mapping import suggest_mapping
 from trade_performer.application.errors import DataUnavailable, ImportRejected, RepeatImport, WrongSession
 from trade_performer.application.use_cases import run_analysis
-from trade_performer.application.use_cases.blotter import UNMATCHED, Blotter
-from trade_performer.application.use_cases.import_fix import ImportFix
-from trade_performer.application.use_cases.import_trades import ImportTrades
-from trade_performer.application.use_cases.read_run import load_run
-from trade_performer.application.use_cases.run_analysis import AnalysisFilter, RunAnalysis
+from trade_performer.application.use_cases.blotter import UNMATCHED
+from trade_performer.application.use_cases.run_analysis import AnalysisFilter
 from trade_performer.application.use_cases.trade_ticket import (
     DELETED,
     LIMIT,
@@ -23,16 +22,14 @@ from trade_performer.application.use_cases.trade_ticket import (
     TICKET_NAME,
     Leg,
     Ticket,
-    TradeTickets,
 )
 from trade_performer.domain import fix_tags as tags
 from trade_performer.domain.algorithms import ALGORITHMS
 from trade_performer.domain.enums import ExecutionType, FindingType, Side, SourceFormat
 from trade_performer.domain.policies.validation import RowRules
+from trade_performer.domain.services.fix_parser import parse_message
+from trade_performer.domain.services.fix_writer import fix_message
 from trade_performer.infrastructure.config.settings import ROOT
-from trade_performer.infrastructure.ingestion.fix_parser import parse_message
-from trade_performer.infrastructure.ingestion.fix_writer import fix_message
-from trade_performer.infrastructure.ingestion.tabular import suggest_mapping
 from trade_performer.infrastructure.persistence import repository as repo
 from trade_performer.infrastructure.persistence import tables as t
 
@@ -56,21 +53,21 @@ def new(ticket=TICKET, **changes):
 
 @pytest.fixture
 def tickets(db, clock):
-    return TradeTickets(db, ImportFix(db, clock), "America/New_York")
+    return make_tickets(db, make_import_fix(db, clock), "America/New_York")
 
 
 @pytest.fixture
 def blotter(db, clock):
-    return Blotter(db, clock)
+    return make_blotter(db, clock)
 
 
 @pytest.fixture
 def analysis(db, router, clock, defaults, order_cost):
-    return RunAnalysis(db, router, clock, defaults, order_cost)
+    return make_analysis(db, router, clock, defaults, order_cost)
 
 
 def upload(db, clock, session_id, name, **commit):
-    use_case, content = ImportTrades(db, clock), (SAMPLES / name).read_bytes() if (SAMPLES / name).exists() else (FIXTURES / name).read_bytes()
+    use_case, content = make_import_trades(db, clock), (SAMPLES / name).read_bytes() if (SAMPLES / name).exists() else (FIXTURES / name).read_bytes()
     suggestion = suggest_mapping(use_case.read(content, SourceFormat.CSV))
     use_case.commit(session_id, use_case.preview(session_id, name, content, SourceFormat.CSV, suggestion.mapping, RowRules(suggestion.profile, "America/New_York")), **commit)
 
@@ -148,7 +145,7 @@ def test_the_algorithm_is_read_from_the_log_of_a_broker(db, clock, blotter, sess
                 fix_message((35, 8), (49, "BROKER"), (56, "FUND"), (34, number), (52, filled), *about, (17, f"E{number}"), (150, "F"), (39, 2), (32, 100), (31, "238.1"),
                             (14, 100), (151, 0), (6, "238.1"), (60, filled), algorithm[0])]                # The report repeats only the name
     log = order(1, 1, 0, (847, 1), (848, "aggr:3"), (849, "0.25"), (168, "20250307-15:00:00")) + order(2, 2, 30, (847, 1001), (849, "0.25"))
-    ImportFix(db, clock).execute(session_id, "own.fix", "\n".join(log).encode())
+    make_import_fix(db, clock).execute(session_id, "own.fix", "\n".join(log).encode())
     [row] = blotter.rows(session_id)
     assert row.trade.execution_type is ExecutionType.ALGO and row.algorithms[1] is None
     assert row.algorithms[0].settings == (("Start time", datetime(2025, 3, 7, 15, tzinfo=UTC)), ("Max % of volume", "25"), ("Settings", "aggr:3"))
@@ -268,7 +265,7 @@ def test_a_short_sale_is_closed_by_a_buy(tickets, blotter, session_id):
 # ---- the blotter
 def test_every_fill_of_every_source_is_in_the_blotter(db, clock, tickets, blotter, session_id):
     upload(db, clock, session_id, "demo_executions.csv", is_synthetic=True)
-    ImportFix(db, clock).execute(session_id, "demo_orders.fix", (SAMPLES / "demo_orders.fix").read_bytes(), is_synthetic=True)
+    make_import_fix(db, clock).execute(session_id, "demo_orders.fix", (SAMPLES / "demo_orders.fix").read_bytes(), is_synthetic=True)
     tickets.save(session_id, new(OPEN, side=Side.SELL, symbol="MSFT", entry=Leg(D("391.60"), at(10, 0, 5))))
     rows = blotter.rows(session_id)
     with db.session() as s:
@@ -286,7 +283,7 @@ def test_every_fill_of_every_source_is_in_the_blotter(db, clock, tickets, blotte
 
 def test_the_original_data_of_each_source_can_be_read(db, clock, tickets, blotter, session_id):
     upload(db, clock, session_id, "demo_executions.csv")
-    ImportFix(db, clock).execute(session_id, "demo_orders.fix", (SAMPLES / "demo_orders.fix").read_bytes())
+    make_import_fix(db, clock).execute(session_id, "demo_orders.fix", (SAMPLES / "demo_orders.fix").read_bytes())
     tickets.save(session_id, TICKET)
     rows = blotter.rows(session_id)
 
@@ -304,7 +301,7 @@ def test_the_original_data_of_each_source_can_be_read(db, clock, tickets, blotte
 def test_private_tags_are_not_shown(db, clock, blotter, session_id):
     line = fix_message((35, 8), (49, "B"), (56, "C"), (34, 1), (52, "20250307-15:00:05"), (1, "ACC-123"), (116, "J.Doe"), (37, 1), (11, 1), (17, 1), (150, "F"),
                        (55, "AAPL"), (54, 1), (38, 10), (32, 10), (31, "238.1"), (60, "20250307-15:00:05"))
-    ImportFix(db, clock).execute(session_id, "own.fix", line.encode())
+    make_import_fix(db, clock).execute(session_id, "own.fix", line.encode())
     [record] = blotter.records(session_id, blotter.rows(session_id)[0])
     assert not {"1", "116"} & {x["Tag"] for x in record.fields} and "ACC-123" not in str(record)
 
@@ -317,8 +314,9 @@ def test_one_trade_gets_the_same_figures_as_in_a_run(db, clock, blotter, analysi
     in_run = {str(x.first.execution_id): x for x in run.trades}
     for row in blotter.rows(session_id)[::9]:
         one, stored = analysis.one_trade(row.trade), in_run[row.key]
-        assert {k: (None if m.value is None else round(m.value, 4), m.warnings) for k, m in one.metrics.items()} == {
-            k: (None if m.value is None else round(m.value, 4), tuple(m.warnings)) for k, m in view.trade_metrics[stored.trade_id].items()}
+        kept = view.trade_metrics[stored.trade_id]
+        assert {k: m.warnings for k, m in one.metrics.items()} == {k: tuple(m.warnings) for k, m in kept.items()}
+        assert all(m.value == kept[k].value if None in (m.value, kept[k].value) else abs(m.value - kept[k].value) <= D("0.000001") for k, m in one.metrics.items())
         assert one.regime.label is run.regimes[stored.trade_id].label and one.trade.net_pnl == stored.net_pnl
         assert one.bars and {s.provider for s in one.sources} == {"Offline sample"}
         fills = row.trade.entries + row.trade.exits                                             # What the expected cost was calculated from

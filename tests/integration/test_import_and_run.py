@@ -5,20 +5,17 @@ from decimal import Decimal as D
 
 import pytest
 from helpers import FIXTURES
+from parts import load_run, make_analysis, make_blotter, make_import_fix, make_import_trades, make_runs
 from sqlalchemy import delete, func, select
 
+from trade_performer.application.column_mapping import suggest_mapping
 from trade_performer.application.errors import RepeatImport, WrongSession
-from trade_performer.application.use_cases.blotter import Blotter
-from trade_performer.application.use_cases.import_fix import ImportFix
-from trade_performer.application.use_cases.import_trades import ImportTrades
-from trade_performer.application.use_cases.read_run import load_run, trade_runs
 from trade_performer.application.use_cases.run_analysis import (
     COSTS,
     GROUPS,
     QUALITY,
     QUALITY_GROUPS,
     AnalysisFilter,
-    RunAnalysis,
 )
 from trade_performer.domain.enums import (
     ExecutionState,
@@ -31,7 +28,6 @@ from trade_performer.domain.enums import (
 from trade_performer.domain.policies.validation import RowRules
 from trade_performer.domain.services.execution_quality import NO_PRICES, NO_VOLUME
 from trade_performer.infrastructure.config.settings import ROOT
-from trade_performer.infrastructure.ingestion.tabular import suggest_mapping
 from trade_performer.infrastructure.market_data.router import MarketDataRouter
 from trade_performer.infrastructure.market_data.sources import SampleFileSource
 from trade_performer.infrastructure.persistence import repository as repo
@@ -43,7 +39,7 @@ pytestmark = pytest.mark.db
 
 
 def load(db, clock, session_id, path, fmt=SourceFormat.CSV, tz="America/New_York", **commit):
-    use_case, content = ImportTrades(db, clock), path.read_bytes()
+    use_case, content = make_import_trades(db, clock), path.read_bytes()
     suggestion = suggest_mapping(use_case.read(content, fmt))
     preview = use_case.preview(session_id, path.name, content, fmt, suggestion.mapping, RowRules(suggestion.profile, tz))
     return preview, use_case.commit(session_id, preview, **commit)
@@ -56,7 +52,7 @@ def value(result, name, group=None):
 def test_gf01_from_file_to_stored_run(db, clock, session_id, defaults):
     _, summary = load(db, clock, session_id, FIXTURES / "gf01_executions.csv")
     assert (summary.accepted, summary.rejected, summary.duplicates) == (11, 0, 0)
-    r = RunAnalysis(db, MarketDataRouter([], clock), clock, defaults).execute(session_id, starting_equity=D(10000))
+    r = make_analysis(db, MarketDataRouter([], clock), clock, defaults).execute(session_id, starting_equity=D(10000))
     assert value(r, "expectancy_per_trade") == D("22.2") and value(r, "total_pnl") == 111
     assert value(r, "arrival_slippage_bps") is None and any(w.startswith("DATA_UNAVAILABLE") for w in r.warnings)
     with db.session() as s:
@@ -91,12 +87,12 @@ def test_candidate_duplicate_waits_for_the_user(db, clock, session_id, tmp_path)
 def test_round_trip_json(db, clock, session_id, router, defaults):
     preview, summary = load(db, clock, session_id, SAMPLES / "demo_round_trips.json", SourceFormat.JSON, None)
     assert preview.rules.profile is ImportProfile.ROUND_TRIP and summary.accepted == 2
-    assert value(RunAnalysis(db, router, clock, defaults).execute(session_id), "trade_count") == 2
+    assert value(make_analysis(db, router, clock, defaults).execute(session_id), "trade_count") == 2
 
 
 def test_demo_run_uses_and_caches_market_data(db, clock, session_id, router, defaults):
     load(db, clock, session_id, SAMPLES / "demo_executions.csv", is_synthetic=True)
-    use_case = RunAnalysis(db, router, clock, defaults)
+    use_case = make_analysis(db, router, clock, defaults)
     first = use_case.execute(session_id)
     assert value(first, "trade_count") == 100
     for name in ("arrival_slippage_bps", "efficiency_score", "regime_alignment_rate"):
@@ -115,7 +111,7 @@ def test_demo_run_uses_and_caches_market_data(db, clock, session_id, router, def
 
 def test_a_run_compares_slippage_with_the_expected_cost(db, clock, session_id, router, defaults, order_cost):
     load(db, clock, session_id, SAMPLES / "demo_executions.csv", is_synthetic=True)
-    run = RunAnalysis(db, router, clock, defaults, order_cost).execute(session_id)
+    run = make_analysis(db, router, clock, defaults, order_cost).execute(session_id)
     view = load_run(db, session_id, run.run_id)
     assert view.run.formula_version == "1.2" and view.run.parameters["order_cost_model"] == order_cost.versions
     with_both = [x for x in run.trades if view.trade_metrics[x.trade_id]["excess_slippage_bps"].value is not None]
@@ -175,7 +171,7 @@ def test_a_new_stock_has_an_expected_cost_from_its_first_day_on(db, clock, sessi
     (tmp_path / "trades.csv").write_text("\n".join(lines) + "\n")
     _, summary = load(db, clock, session_id, tmp_path / "trades.csv")
     assert summary.accepted == 12
-    use_case = RunAnalysis(db, MarketDataRouter([SampleFileSource(tmp_path)], clock, SqlBarCache(db)), clock, defaults, order_cost)
+    use_case = make_analysis(db, MarketDataRouter([SampleFileSource(tmp_path)], clock, SqlBarCache(db)), clock, defaults, order_cost)
 
     def costs(run):
         view = load_run(db, session_id, run.run_id)
@@ -186,7 +182,7 @@ def test_a_new_stock_has_an_expected_cost_from_its_first_day_on(db, clock, sessi
                 "no volume": (None, (NO_VOLUME,)), "no days": (None, (NO_PRICES,))}
     assert costs(use_case.execute(session_id)) == expected and costs(use_case.execute(session_id)) == expected          # From the files, then from the database
 
-    stocks = {row.trade.strategy_id: use_case.one_trade(row.trade).stock for row in Blotter(db, clock).rows(session_id)}
+    stocks = {row.trade.strategy_id: use_case.one_trade(row.trade).stock for row in make_blotter(db, clock).rows(session_id)}
     assert {name for name, stock in stocks.items() if stock is None} == {"first minutes", "no volume", "no days"}
     first, two = stocks["first day"], stocks["two days"]
     assert (first.price, first.dollar_volume, first.range_bps, first.days) == (101, 3_900_000, pytest.approx(200), 0)
@@ -195,7 +191,7 @@ def test_a_new_stock_has_an_expected_cost_from_its_first_day_on(db, clock, sessi
 
 def test_a_shorter_market_trend_does_not_change_the_expected_cost(db, clock, session_id, router, defaults, order_cost):
     load(db, clock, session_id, SAMPLES / "demo_executions.csv", is_synthetic=True)
-    use_case = RunAnalysis(db, router, clock, defaults, order_cost)
+    use_case = make_analysis(db, router, clock, defaults, order_cost)
     short, usual = (use_case.execute(session_id, overrides=o) for o in ({"regime": {"lookback": 5}}, None))
     assert [value(short, name) for name in COSTS] == [value(usual, name) for name in COSTS] and value(usual, "expected_cost_bps") is not None
     assert {x.label for x in short.regimes.values()} != {x.label for x in usual.regimes.values()}
@@ -203,7 +199,7 @@ def test_a_shorter_market_trend_does_not_change_the_expected_cost(db, clock, ses
 
 def test_a_run_without_the_model_has_the_measures_without_values(db, clock, session_id, router, defaults):
     load(db, clock, session_id, SAMPLES / "demo_executions.csv", is_synthetic=True)
-    run = RunAnalysis(db, router, clock, defaults).execute(session_id)
+    run = make_analysis(db, router, clock, defaults).execute(session_id)
     view = load_run(db, session_id, run.run_id)
     of_run = {x.metric_name: x for x in view.metrics if x.group_by is None}
     assert all((of_run[name].value, of_run[name].status, of_run[name].sample_size) == (None, "UNAVAILABLE", 0) for name in COSTS)
@@ -214,7 +210,7 @@ def test_a_run_without_the_model_has_the_measures_without_values(db, clock, sess
 def test_a_run_from_before_the_expected_cost_can_still_be_used(db, clock, session_id, router, defaults, order_cost):
     """It has an older formula version, none of the new measures, and nothing about a cost model. Its figures stay as they are."""
     load(db, clock, session_id, SAMPLES / "demo_executions.csv", is_synthetic=True)
-    use_case, k = RunAnalysis(db, router, clock, defaults, order_cost), t.ExecutionMetric
+    use_case, k = make_analysis(db, router, clock, defaults, order_cost), t.ExecutionMetric
     old = use_case.execute(session_id)
     with db.session() as s:
         s.execute(delete(k).where(k.run_id == old.run_id, k.metric_name.in_((*COSTS, "group_difference_chance"))))
@@ -233,12 +229,12 @@ def test_a_run_from_before_the_expected_cost_can_still_be_used(db, clock, sessio
     assert next(x for x in results if x.metric_name == "trade_count").value == len(trades) > 0 and still_open == []
     assert any(x.metric_name == "group_difference_chance" for x in use_case.one_symbol(session_id, old.run_id, "AAPL", "broker")[2])
     use_case.execute(session_id)
-    assert stored()[1] == before and sorted(x.formula_version for x in trade_runs(db, session_id)) == ["1.1", "1.2"]
+    assert stored()[1] == before and sorted(x.formula_version for x in make_runs(db).analyses(session_id)) == ["1.1", "1.2"]
 
 
 def test_run_of_another_session_is_refused(db, clock, session_id, defaults):
     load(db, clock, session_id, FIXTURES / "gf01_executions.csv")
-    r = RunAnalysis(db, MarketDataRouter([], clock), clock, defaults).execute(session_id)
+    r = make_analysis(db, MarketDataRouter([], clock), clock, defaults).execute(session_id)
     with db.session() as s:
         other = repo.create_session(s, repo.ensure_user(s, "tester", "USER").user_id, "other").session_id
         with pytest.raises(WrongSession):
@@ -247,7 +243,7 @@ def test_run_of_another_session_is_refused(db, clock, session_id, defaults):
 
 def test_demo_fix_log(db, clock, session_id, router, defaults):
     content = (SAMPLES / "demo_orders.fix").read_bytes()
-    r = ImportFix(db, clock).execute(session_id, "demo_orders.fix", content, is_synthetic=True)
+    r = make_import_fix(db, clock).execute(session_id, "demo_orders.fix", content, is_synthetic=True)
     assert r.status_counts[FixStatus.REPLAY] == 1 and r.status_counts[FixStatus.BAD_CHECKSUM] == 1
     orders = {o.root_cl_ord_id: o for o in r.orders}
     assert {k: o.status for k, o in orders.items()} == {"F1": OrderStatus.FILLED, "F2": OrderStatus.FILLED, "F3": OrderStatus.FILLED,
@@ -257,9 +253,9 @@ def test_demo_fix_log(db, clock, session_id, router, defaults):
     with db.session() as s:
         assert s.scalar(select(func.count()).select_from(t.RawFixMessage)) == len(content.splitlines())
         assert s.scalar(select(t.RawFixMessage.raw_message).where(t.RawFixMessage.sequence_no == 1)) == content.decode().splitlines()[0]
-    run = RunAnalysis(db, router, clock, defaults).execute(session_id)
+    run = make_analysis(db, router, clock, defaults).execute(session_id)
     assert value(run, "trade_count") == 2
     with pytest.raises(RepeatImport):
-        ImportFix(db, clock).execute(session_id, "again.fix", content)
-    again = ImportFix(db, clock).execute(session_id, "again.fix", content, confirm_repeat=True)
+        make_import_fix(db, clock).execute(session_id, "again.fix", content)
+    again = make_import_fix(db, clock).execute(session_id, "again.fix", content, confirm_repeat=True)
     assert not again.orders or not any(o.executions for o in again.orders)

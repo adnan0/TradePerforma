@@ -3,10 +3,11 @@ from zlib import crc32
 import pandas as pd
 import streamlit as st
 
-from trade_performer.application.use_cases.blotter import UNMATCHED, BlotterRow
+from trade_performer.application.use_cases.blotter import BlotterRow
 from trade_performer.application.use_cases.run_analysis import AnalysisFilter, TradeCheck
 from trade_performer.domain.enums import PnlBasis
 from trade_performer.domain.services.metrics import choose_basis
+from trade_performer.presenters.trades import STATUS, execution_names, worked_by
 from trade_performer.ui.charts import chart_colors
 from trade_performer.ui.checked import in_short, load_blotter
 from trade_performer.ui.common import (
@@ -20,11 +21,10 @@ from trade_performer.ui.common import (
     value_text,
 )
 from trade_performer.ui.ticket import new_trade
-from trade_performer.ui.trade_panel import trade_panel, worked_by
+from trade_performer.ui.trade_panel import trade_panel
 
 app = get_app()
 session_id = require_session(app)
-STATUS = {"CLOSED": "Closed", "OPEN": "Open", UNMATCHED: "Unmatched"}
 
 
 def find(rows: list[BlotterRow], fill: str | None) -> BlotterRow | None:
@@ -35,7 +35,7 @@ def find(rows: list[BlotterRow], fill: str | None) -> BlotterRow | None:
 def filtered(rows: list[BlotterRow]) -> list[BlotterRow]:
     """Each filter offers every value that occurs, so a choice in one filter never removes a choice in another. An empty filter lets everything through."""
     names = {"Symbol": lambda r: [r.fills[0].execution.symbol], "Broker": lambda r: [r.fills[0].execution.broker or "Not recorded"], "Source": lambda r: r.sources,
-             "Execution": lambda r: [*worked_by(r), *(value_text(f.execution.execution_type.value) for f in r.fills)], "Status": lambda r: [STATUS[r.status]],
+             "Execution": execution_names, "Status": lambda r: [STATUS[r.status]],
              "Findings": lambda r: in_short(checks.get(r.key))}
     version, left = st.session_state.get("blotter_filters", 0), rows
     for column, (label, values) in zip(st.columns(len(names)), names.items()):

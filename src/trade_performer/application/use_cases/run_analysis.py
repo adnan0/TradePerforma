@@ -9,8 +9,6 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from uuid import UUID, uuid4
 
-from sqlalchemy import select
-
 from trade_performer.application.order_costs import LOOK_BACK
 from trade_performer.domain.config import AnalysisConfig
 from trade_performer.domain.enums import (
@@ -23,7 +21,6 @@ from trade_performer.domain.enums import (
     TradeStatus,
 )
 from trade_performer.domain.models import (
-    FORMULA_VERSION,
     Bar,
     DailyBar,
     Fill,
@@ -64,13 +61,12 @@ from trade_performer.domain.services.order_cost import (
 from trade_performer.domain.services.regime import classify_regimes
 from trade_performer.domain.services.sessions import SessionClock
 from trade_performer.domain.services.trade_builder import build_trades
-from trade_performer.infrastructure.market_data.router import MarketDataRouter
-from trade_performer.infrastructure.persistence import repository as repo
-from trade_performer.infrastructure.persistence import tables as t
-from trade_performer.infrastructure.persistence.database import Database
 
 from ..errors import AppError, DataUnavailable
-from ..ports.market_data import Interval, MarketDataResult
+from ..jsonable import jsonable
+from ..ports.market_data import Interval, MarketDataResult, MarketPrices
+from ..ports.runs import NewResults, NewRun, RunStore
+from ..ports.trades import TradeStore
 
 log = logging.getLogger(__name__)
 
@@ -193,9 +189,9 @@ class _Measured:
 
 
 class RunAnalysis:
-    def __init__(self, db: Database, router: MarketDataRouter, clock: SessionClock, defaults: AnalysisConfig, order_cost: OrderCostModel | None = None):
+    def __init__(self, trades: TradeStore, runs: RunStore, prices: MarketPrices, clock: SessionClock, defaults: AnalysisConfig, order_cost: OrderCostModel | None = None):
         """Without `order_cost` there is no expected cost, and slippage is scored with a fixed limit."""
-        self._db, self._router, self._clock, self.defaults, self._order_cost = db, router, clock, defaults, order_cost
+        self._trades, self._runs, self._prices, self._clock, self.defaults, self._order_cost = trades, runs, prices, clock, defaults, order_cost
         self._checked: dict[UUID, dict[tuple, TradeCheck]] = {}         # By session, then by the fills of a trade
 
     def execute(self, session_id: UUID, import_ids: Sequence[UUID] | None = None, *, filters: AnalysisFilter | None = None,
@@ -203,10 +199,9 @@ class RunAnalysis:
         config, filters = self.defaults.override(overrides), filters or AnalysisFilter()
         clock = SessionClock(config.session)
         started, run_id = datetime.now(UTC), uuid4()
-        with self._db.session() as s:
-            if import_ids is None:
-                import_ids = [i.import_id for i in repo.list_imports(s, session_id)]
-            executions = repo.load_executions(s, session_id, import_ids)
+        if import_ids is None:
+            import_ids = [i.import_id for i in self._trades.imports(session_id)]
+        executions = self._trades.fills(session_id, import_ids)
         if not executions:
             raise AppError("There are no executions to analyse. Import trades first.", "NO_DATA")
 
@@ -238,19 +233,19 @@ class RunAnalysis:
 
         per_trade = [r for x in trades for r in self._trade_metrics(x, quality[x.trade_id])]
         result = AnalysisResult(run_id, basis, trades, results, findings, not_evaluated, regimes, warnings, list(used.values()))
-        parameters = {"config": config.model_dump(mode="json"), "filters": repo.jsonable(filters.as_dict()), "basis": basis.value,
-                      "starting_equity": repo.jsonable(starting_equity), "not_evaluated": not_evaluated,
+        parameters = {"config": config.model_dump(mode="json"), "filters": jsonable(filters.as_dict()), "basis": basis.value,
+                      "starting_equity": jsonable(starting_equity), "not_evaluated": not_evaluated,
                       "market_data": [str(k) for k in used if k], "order_cost_model": self._order_cost and self._order_cost.versions}
-        self._save(result, session_id, list(import_ids), parameters, started, per_trade)
+        self._runs.save(NewRun(run_id, session_id, RunType.TRADE_ANALYSIS, list(import_ids), parameters, warnings, started, datetime.now(UTC)),
+                        NewResults(trades, results + per_trade, findings, regimes, {x.symbol: x.reference_id for x in used.values() if x.interval is Interval.DAILY}))
         return result
 
     def one_symbol(self, session_id: UUID, run_id: UUID, symbol: str, group_by: str | None = None, start: date | None = None,
                    end: date | None = None) -> tuple[list[Trade], list[Trade], list[MetricResult]]:
         """The closed and the open trades of a saved run in one symbol and the results of the closed ones, from the same fills, filters, settings, and
         formulas. Nothing is saved, and no market data is needed, so there is no slippage, expected cost, timing, or market trend."""
-        with self._db.session() as s:
-            run = repo.get_run(s, run_id, session_id)
-            stored, executions = run.parameters, repo.load_executions(s, session_id, list(run.import_ids))
+        run = self._runs.run(session_id, run_id)
+        stored, executions = run.parameters, self._trades.fills(session_id, run.import_ids)
         config, saved = self.defaults.override(stored["config"]), AnalysisFilter.from_dict(stored["filters"])
         clock, wanted = SessionClock(config.session), replace(saved, start=start or saved.start, end=end or saved.end)
         trades = [x for x in build_trades(clock.stamp(e) for e in executions).trades if x.symbol == symbol and wanted.accepts(x)]
@@ -307,7 +302,7 @@ class RunAnalysis:
         regimes = self._regimes(trades, config, warnings, used, daily, missing)
         bars = self._minute_bars(trades, config, warnings, used, daily, missing)
         stocks = self._stocks(trades, daily, bars)
-        if not self._router.sources:                        # The same reason for every symbol
+        if not self._prices.sources:                        # The same reason for every symbol
             warnings = [NO_SOURCE]
         return _Measured(regimes, bars, stocks, assess_trades(trades, bars, clock, config, self._order_cost, stocks), used, missing, warnings)
 
@@ -362,7 +357,7 @@ class RunAnalysis:
             by_symbol[x.symbol].append(x)
         entered = {symbol: sorted({x.entry_trade_date for x in group}) for symbol, group in by_symbol.items()}
         lookback = max(config.regime.lookback, LOOK_BACK if self._order_cost else 0)            # The trend may use fewer days than the cost model
-        found = self._router.daily_history_by_symbol({symbol: (days[0], days[-1]) for symbol, days in entered.items()}, lookback)
+        found = self._prices.daily_history_by_symbol({symbol: (days[0], days[-1]) for symbol, days in entered.items()}, lookback)
         out: dict[UUID, RegimeResult] = {}
         for symbol, group in by_symbol.items():
             data = found[symbol]
@@ -393,7 +388,7 @@ class RunAnalysis:
         for x in trades:
             if self._order_cost and self._is_first_day(x, daily):
                 needed[x.symbol][x.entry_trade_date].append(self._clock.hours(x.entry_trade_date)[0])
-        found = self._router.minute_days({(symbol, day): (min(times) - margin, max(times) + margin) for symbol, days in needed.items() for day, times in sorted(days.items())})
+        found = self._prices.minute_days({(symbol, day): (min(times) - margin, max(times) + margin) for symbol, days in needed.items() for day, times in sorted(days.items())})
         series = {}
         for symbol, days in needed.items():
             bars, failed, reason = [], 0, ""
@@ -481,60 +476,6 @@ class RunAnalysis:
                                 trade_id=x.trade_id, warnings=measure.warnings if ok else (measure.reason,))
         return [make(name, getattr(q, attr), *self._unit_and_benchmark(name)) for name, (attr, _, _) in (QUALITY | COSTS).items()] + [
             make("planned_risk_reward", planned_risk_reward(x), "ratio")]
-
-    # ---- storage
-    def _save(self, r: AnalysisResult, session_id, import_ids, parameters, started, per_trade) -> None:
-        with self._db.session() as s:
-            s.add(t.AnalysisRun(run_id=r.run_id, session_id=session_id, run_type=RunType.TRADE_ANALYSIS.value, import_ids=import_ids,
-                                parameters=parameters, formula_version=FORMULA_VERSION, status="COMPLETED", warnings=r.warnings,
-                                started_at=started, finished_at=datetime.now(UTC)))
-            s.flush()
-            daily_ref = {p.symbol: p.reference_id for p in r.provenance if p.interval.value == "1d"}
-            regime_ids = self._save_regimes(s, r, daily_ref)
-            if r.trades:
-                repo.bulk_insert(s, t.TradeRow, [{
-                    "trade_id": x.trade_id, "run_id": r.run_id, "regime_id": regime_ids.get((x.symbol, x.entry_trade_date)), "symbol": x.symbol,
-                    "direction": x.direction.value, "quantity": x.quantity, "entry_at": x.entry_at, "exit_at": x.exit_at,
-                    "exit_trade_date": x.exit_trade_date, "avg_entry": x.avg_entry, "avg_exit": x.avg_exit, "gross_pnl": x.gross_pnl,
-                    "fees": x.fees, "net_pnl": x.net_pnl, "entry_bucket": x.entry_bucket.value if x.entry_bucket else None, "broker": x.broker,
-                    "strategy_id": x.strategy_id, "execution_type": x.execution_type.value, "status": x.status.value} for x in r.trades])
-                repo.bulk_insert(s, t.TradeExecution, [
-                    {"trade_id": x.trade_id, "execution_id": f.execution.execution_id, "role": role, "quantity": f.quantity}
-                    for x in r.trades for role, fills in (("ENTRY", x.entries), ("EXIT", x.exits)) for f in fills])
-            repo.bulk_insert(s, t.ExecutionMetric, [{
-                "run_id": r.run_id, "trade_id": k.trade_id, "metric_name": k.metric_name, "group_by": k.group_by, "group_value": k.group_value,
-                "value": k.value, "unit": k.unit, "status": k.status.value, "basis": k.basis.value if k.basis else None,
-                "sample_size": k.sample_size, "benchmark": k.benchmark, "warnings": list(k.warnings)} for k in r.metrics + per_trade])
-            if r.findings:
-                repo.bulk_insert(s, t.StrategyAudit, [{
-                    "run_id": r.run_id, "trade_id": f.trade_ids[0] if len(f.trade_ids) == 1 else None, "strategy_id": f.strategy_id,
-                    "finding_type": f.finding_type.value, "severity": f.severity.value, "message": f.message,
-                    "evidence": repo.jsonable({**f.evidence, "trade_ids": list(f.trade_ids)}),
-                    "rule_parameters": repo.jsonable(f.rule_parameters)} for f in r.findings])
-
-    @staticmethod
-    def _save_regimes(s, r: AnalysisResult, daily_ref) -> dict[tuple, UUID]:
-        k, wanted = t.MarketRegime, {(v.symbol, v.trade_date): v for v in r.regimes.values()}
-        if not wanted:
-            return {}
-        stored = {(x.symbol, x.trade_date, x.method_version, x.reference_id): x for x in s.scalars(select(k).where(
-            k.symbol.in_({symbol for symbol, _ in wanted}), k.trade_date.in_({day for _, day in wanted})))}
-        ids: dict[tuple, UUID] = {}
-        new = []
-        for key, x in wanted.items():
-            values = {"label": x.label.value, "sma_fast": x.sma_fast, "sma_slow": x.sma_slow, "rsi": x.rsi, "volatility_score": x.volatility_score,
-                      "volatility_state": x.volatility_state.value}
-            ref = daily_ref.get(x.symbol)
-            old = stored.get((*key, x.method_version, ref))
-            if old is not None and all(getattr(old, name) == v for name, v in values.items()):
-                ids[key] = old.regime_id
-                continue
-            # Different indicator settings on the same data are a different method.
-            ids[key] = uuid4()
-            new.append({"regime_id": ids[key], "reference_id": ref, "symbol": x.symbol, "trade_date": x.trade_date, "reason": x.reason,
-                        "method_version": x.method_version if old is None else f"{x.method_version}+{r.run_id}", **values})
-        repo.bulk_insert(s, k, new)
-        return ids
 
 
 __all__ = ["AnalysisFilter", "AnalysisResult", "RunAnalysis", "TradeAnalysis"]

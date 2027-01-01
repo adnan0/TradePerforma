@@ -16,7 +16,7 @@ spec = importlib.util.spec_from_file_location("evaluate_assistant", SCRIPT)
 ev = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ev)
 
-TOOLS = {x["function"]["name"] for x in Toolbox(None, None, None, None, SimpleNamespace(enabled=lambda: True)).schemas()}
+TOOLS = {x["function"]["name"] for x in Toolbox(None, None, None, None, None, SimpleNamespace(enabled=lambda: True)).schemas()}
 STORED = {("win_rate", None, None): Decimal("43"), ("total_pnl", "strategy", "ORB-1"): Decimal("-850.90"),
           ("group_difference_chance", "broker", None): Decimal("34.1829"), ("group_difference_chance", "peak_hour", None): Decimal("0.04997501")}
 CALC = ToolResult("trade_efficiency_calculator", {}, True, {})

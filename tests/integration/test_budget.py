@@ -3,12 +3,12 @@ from datetime import timedelta
 from decimal import Decimal
 
 import pytest
+from parts import make_ask
 from sqlalchemy import select
 
 from trade_performer.agent.graph import Assistant
 from trade_performer.agent.state import ToolResult
 from trade_performer.application.errors import BudgetReached, LlmUnavailable
-from trade_performer.application.use_cases.ask_assistant import AskAssistant
 from trade_performer.infrastructure.config.settings import Settings
 from trade_performer.infrastructure.llm.budget import Budget
 from trade_performer.infrastructure.llm.chat import make_chat_models
@@ -38,7 +38,7 @@ def make(db, api):
                                            llm_base_url=api.url), budget)
         if timeout:
             models["compose"].default_request_timeout = timeout
-        return budget, AskAssistant(db, lambda: Assistant(models, Tools()), budget.check)
+        return budget, make_ask(db, lambda: Assistant(models, Tools()), budget.check)
     return build
 
 

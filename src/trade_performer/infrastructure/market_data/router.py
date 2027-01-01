@@ -9,6 +9,7 @@ from collections.abc import Collection, Iterable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import date, datetime, timedelta
+from threading import Lock
 
 from trade_performer.application.errors import DataUnavailable
 from trade_performer.application.ports.market_data import (
@@ -35,6 +36,7 @@ class MarketDataRouter:
                  symbols: Mapping[tuple[str, str], str] | None = None):
         self.sources, self.clock, self.cache, self._latest = list(sources), clock, cache, latest
         self._symbols = symbols or {}
+        self._loading = Lock()
         self._down: dict[int, tuple[float, str, str]] = {}  # Sources that could not be reached: when, message, and code
 
     def _provider_symbol(self, provider: str, symbol: str) -> str:
@@ -186,10 +188,11 @@ class MarketDataRouter:
                 first = self._first_suitable(request)
                 if first is not None and hasattr(self.sources[first], "fetch_many"):
                     wanted[first].append(request)
-            for i, group in wanted.items():
-                missing = self._not_stored(self.sources[i], group)
-                if len(missing) > 1:
-                    self._load_many(self.sources[i], missing)
+            with self._loading:                 # The blotter and an analysis can need the same prices at the same moment. The second one then finds them stored
+                for i, group in wanted.items():
+                    missing = self._not_stored(self.sources[i], group)
+                    if len(missing) > 1:
+                        self._load_many(self.sources[i], missing)
         except Exception:
             log.warning("Loading many symbols at once failed. They are loaded one by one.", exc_info=True)
 

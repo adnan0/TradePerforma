@@ -401,7 +401,7 @@ def test_a_run_knows_which_trades_are_in_the_same_stock(clock, config, order_cos
     """Two brokers with two equal trades each: one traded the same stock twice, the other one two stocks."""
     trades = [trade(clock, *((*x, {"symbol": symbol, "broker": broker}) for x in (ENTRY, EXIT))) for broker, symbol in (("Same", "X"), ("Same", "X"), ("Two", "X"), ("Two", "Y"))]
     quality = assess_trades(trades, {"X": PRICES, "Y": PRICES}, clock, config, order_cost, {x.trade_id: order_cost.stock(*APPLE) for x in trades})
-    metrics = RunAnalysis(None, None, clock, config, order_cost)._quality_metrics(trades, quality, config)
+    metrics = RunAnalysis(None, None, None, clock, config, order_cost)._quality_metrics(trades, quality, config)
     width = {x.group_value: float(x.value) for x in metrics if x.metric_name == "slippage_range_bps" and x.group_by in (None, "broker")}
     normal = quality[trades[0].trade_id].normal
     everywhere = common(normal.half_spread, normal.cost)

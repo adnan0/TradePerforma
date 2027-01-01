@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import logging
-from collections import defaultdict
+from collections import Counter
 from collections.abc import Callable, Sequence
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -11,22 +11,21 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, ValidationError
-from sqlalchemy import select
 
 from trade_performer.application.errors import AppError, DataUnavailable
+from trade_performer.application.jsonable import jsonable
+from trade_performer.application.ports.market_data import MarketPrices
+from trade_performer.application.ports.runs import RunStore, StoredMetric, StoredRun, StoredTrade
+from trade_performer.application.ports.trades import TradeStore
 from trade_performer.application.use_cases.compare_event import CompareHistoricalEvent
 from trade_performer.application.use_cases.research import RESEARCH_TYPES, STRATEGY_TYPES, Research
 from trade_performer.application.use_cases.run_analysis import GROUPS, AnalysisFilter, RunAnalysis
-from trade_performer.domain.enums import ExecutionState, MarketSession
+from trade_performer.domain.enums import MarketSession
 from trade_performer.domain.models import MetricResult, Trade
 from trade_performer.domain.services.order_cost import OrderCostModel
 from trade_performer.domain.services.sessions import SessionClock
 from trade_performer.domain.services.trade_builder import open_position
 from trade_performer.domain.symbols import canonical_symbol
-from trade_performer.infrastructure.market_data.router import MarketDataRouter
-from trade_performer.infrastructure.persistence import repository as repo
-from trade_performer.infrastructure.persistence import tables as t
-from trade_performer.infrastructure.persistence.database import Database
 
 from ..state import ToolResult
 from .order_cost_tool import ZONE, OrderCostArgs, bps, estimate_order, number_of_shares, price, usd
@@ -103,7 +102,7 @@ class EventArgs(_Args):
     symbol: Symbol
 
 
-def _metric(row: t.ExecutionMetric | MetricResult) -> dict:
+def _metric(row: StoredMetric | MetricResult) -> dict:
     places = {"USD": 2, "%": 2, "count": 0, "ratio": 4}.get(row.unit, 2)
     out = {"metric_name": row.metric_name, "value": None if row.value is None else f"{row.value:.{places}f}", "unit": row.unit,
            "status": row.status, "sample_size": row.sample_size, "warnings": row.warnings}
@@ -130,14 +129,14 @@ def _against_normal(figures: dict[str, Decimal]) -> dict | None:
     return {"slippage_bps": bps(cost + excess), "expected_cost_bps": bps(cost), "normal_from_bps": bps(cost - half), "normal_to_bps": bps(cost + half)}
 
 
-def _judged(measures: dict[str, t.ExecutionMetric]) -> dict | None:
+def _judged(measures: dict[str, StoredMetric]) -> dict | None:
     """The slippage of one trade beside its normal range. None without an expected cost."""
     if (compared := _against_normal({name: r.value for name, r in measures.items()})) is None:
         return None
     return {"verdict": next(w for w in measures["excess_slippage_bps"].warnings if w in VERDICTS), **compared, "excess_cost_usd": usd(measures["excess_cost_usd"].value)}
 
 
-def _reference(rows: Sequence[t.ExecutionMetric]) -> str:
+def _reference(rows: Sequence[StoredMetric]) -> str:
     """What the slippage is compared with, in words that an answer can use."""
     costs, codes = [r for r in rows if r.metric_name == "expected_cost_bps"], {w for r in rows for w in r.warnings}
     known = next((r for r in costs if r.value is not None), None)
@@ -153,7 +152,7 @@ def _reference(rows: Sequence[t.ExecutionMetric]) -> str:
         "ABOVE_NORMAL (more expensive), and BELOW_NORMAL (better) compare slippage_bps with this range.", *(f"{code}: {text}" for code, text in CODES.items() if code in codes)))
 
 
-def _chance(row: t.ExecutionMetric | MetricResult | None) -> dict:
+def _chance(row: StoredMetric | MetricResult | None) -> dict:
     """Whether random groups of the same trades would differ as much as the groups of a split."""
     if row is None or row.value is None:
         return {"chance_percent": None, "reading": "It is not known whether the groups differ more than chance explains. This needs two groups with enough "
@@ -167,14 +166,15 @@ def _chance(row: t.ExecutionMetric | MetricResult | None) -> dict:
 
 
 class Toolbox:
-    def __init__(self, db: Database, analysis: RunAnalysis, router: MarketDataRouter, research: Research, events: CompareHistoricalEvent,
+    def __init__(self, runs: RunStore, trades: TradeStore, analysis: RunAnalysis, prices: MarketPrices, research: Research, events: CompareHistoricalEvent,
                  order_cost: OrderCostModel | None = None):
-        self._db, self._analysis, self._router, self._research, self._events, self._costs = db, analysis, router, research, events, order_cost
+        self._runs, self._trades, self._analysis, self._prices = runs, trades, analysis, prices
+        self._research, self._events, self._costs = research, events, order_cost
         self._tools: dict[str, tuple[type[_Args], Callable[[_Args, UUID, UUID | None], tuple[object, list[dict]]]]] = {
             "trade_efficiency_calculator": (EfficiencyArgs, self._efficiency),
             "regime_alignment_checker": (RegimeArgs, self._regime),
             "market_data_retriever": (MarketArgs, self._market),
-            "order_cost_estimator": (OrderCostArgs, lambda a, *_: (estimate_order(a, self._costs, self._router), [])),
+            "order_cost_estimator": (OrderCostArgs, lambda a, *_: (estimate_order(a, self._costs, self._prices), [])),
             "strategy_knowledge_search": (StrategyArgs, lambda a, *_: self._search(a.query, STRATEGY_TYPES)),
             "financial_research_search": (ResearchArgs, lambda a, *_: self._search(
                 a.query, RESEARCH_TYPES, published_from=a.published_from, published_to=a.published_to, publication=a.publication)),
@@ -205,7 +205,7 @@ class Toolbox:
         for attempt in (1, 2):
             try:
                 data, citations = handler(args, session_id, run_id)
-                return ToolResult(name, clean, True, repo.jsonable(data), citations=citations)
+                return ToolResult(name, clean, True, jsonable(data), citations=citations)
             except AppError as exc:
                 reasons = "; ".join(exc.reasons) if isinstance(exc, DataUnavailable) else ""
                 return ToolResult(name, clean, False, error_code=exc.code, error=f"{exc.message} {reasons}".strip())
@@ -218,30 +218,23 @@ class Toolbox:
         """The active run, or a new run by the same engine when the question asks for a different period."""
         if run_id is None:
             raise AppError("No analysis run is selected. Run an analysis first.", "NO_RUN")
-        with self._db.session() as s:
-            run = repo.get_run(s, run_id, session_id)
-            stored, import_ids = run.parameters, list(run.import_ids)
-        old = stored["filters"]
+        run = self._runs.run(session_id, run_id)
+        old = run.parameters["filters"]
         start, end = args.start_date or old.get("start"), args.end_date or old.get("end")
         if str(start) == str(old.get("start")) and str(end) == str(old.get("end")):
             return run_id
         filters = AnalysisFilter.from_dict({**old, "start": start, "end": end})
-        return self._analysis.execute(session_id, import_ids, filters=filters, overrides=stored["config"]).run_id
+        return self._analysis.execute(session_id, run.import_ids, filters=filters, overrides=run.parameters["config"]).run_id
 
     def _metrics(self, session_id: UUID, run_id: UUID, names: tuple[str, ...], group_by: str | None) -> dict:
-        m = t.ExecutionMetric
-        with self._db.session() as s:
-            run = repo.get_run(s, run_id, session_id)
-            q = select(m).where(m.run_id == run_id, m.trade_id.is_(None), m.metric_name.in_((*names, CHANCE)))
-            rows = s.scalars(q.where(m.group_by == group_by) if group_by else q.where(m.group_by.is_(None))).all()
-            dates = s.scalars(select(t.TradeRow.exit_trade_date).where(t.TradeRow.run_id == run_id, t.TradeRow.exit_trade_date.is_not(None))).all()
-            data = self._table(run, dates, rows, names, group_by)
-            if "expected_cost_bps" in names:
-                data["slippage_reference"] = _reference(rows)
-            return data
+        run, rows = self._runs.run(session_id, run_id), self._runs.metrics(run_id, (*names, CHANCE), group_by)
+        data = self._table(run, self._runs.exit_days(run_id), rows, names, group_by)
+        if "expected_cost_bps" in names:
+            data["slippage_reference"] = _reference(rows)
+        return data
 
     @staticmethod
-    def _table(run: t.AnalysisRun, dates: list[date], rows: list, names: tuple[str, ...], group_by: str | None) -> dict:
+    def _table(run: StoredRun, dates: list[date], rows: list, names: tuple[str, ...], group_by: str | None) -> dict:
         """The figure for a whole split is not a result of one of its groups, so it stands beside the list."""
         listed = sorted((r for r in rows if r.metric_name in names and r.metric_name != CHANCE), key=lambda r: (r.group_value or "", names.index(r.metric_name)))
         metrics = [_metric(r) for r in listed]
@@ -255,18 +248,9 @@ class Toolbox:
         return data
 
     def _new_york(self, moment: datetime) -> str:
-        return f"{moment.astimezone(self._router.clock.tz):%Y-%m-%d %H:%M}"
+        return f"{moment.astimezone(self._prices.clock.tz):%Y-%m-%d %H:%M}"
 
-    def _stored_trades(self, run_id: UUID, symbol: str, start: date, end: date) -> list[tuple[t.TradeRow, dict[str, t.ExecutionMetric]]]:
-        """The closed trades of a run in one symbol, each with its own measures."""
-        m, x, measures = t.ExecutionMetric, t.TradeRow, defaultdict(dict)
-        with self._db.session() as s:
-            rows = s.scalars(select(x).where(x.run_id == run_id, x.symbol == symbol, x.exit_trade_date.between(start, end)).order_by(x.entry_at)).all()
-            for r in s.scalars(select(m).where(m.trade_id.in_([row.trade_id for row in rows]), m.metric_name.in_((*SLIPPAGE, *SCORES)))):
-                measures[r.trade_id][r.metric_name] = r
-        return [(row, measures[row.trade_id]) for row in rows]
-
-    def _single_trades(self, trades: list[tuple[t.TradeRow, dict[str, t.ExecutionMetric]]]) -> dict:
+    def _single_trades(self, trades: list[tuple[StoredTrade, dict[str, StoredMetric]]]) -> dict:
         """The slippage of each trade in one symbol beside its own normal range. These ranges cannot be merged into one, so the trades are counted."""
         judged = [(row, measures["excess_cost_usd"].value, found) for row, measures in trades if (found := _judged(measures))]
         out = {"trades_with_expected_cost": len(judged), **{name: sum(found["verdict"] == name for _, _, found in judged) for name in VERDICTS},
@@ -276,7 +260,7 @@ class Toolbox:
             out["largest_outside_normal"] = [{"entry_new_york": self._new_york(row.entry_at), "direction": row.direction, **found} for row, _, found in outside[:FEW_TRADES]]
         return out | {"reference": _reference([r for _, measures in trades for r in measures.values()])}
 
-    def _described(self, row: t.TradeRow, measures: dict[str, t.ExecutionMetric]) -> dict:
+    def _described(self, row: StoredTrade, measures: dict[str, StoredMetric]) -> dict:
         """One closed trade with the facts that the side panel of the blotter shows."""
         def shown(name: str) -> str | None:
             return bps(r.value) if (r := measures.get(name)) and r.value is not None else None
@@ -296,12 +280,9 @@ class Toolbox:
 
     def _no_trades(self, session_id: UUID, symbol: str) -> str:
         """Why an analysis has nothing about a symbol. The user may know of trades that are not part of it."""
-        e = t.ExecutionRow
-        with self._db.session() as s:
-            recorded = s.scalar(select(e.execution_id).where(e.session_id == session_id, e.symbol == symbol, e.state == ExecutionState.ACTIVE.value).limit(1))
         return f"This analysis has no trades in {symbol} for the period." + (
             f" The blotter has fills in {symbol}, so they are from another time, were left out of this analysis, or were added after it. A new analysis can include them."
-            if recorded else "")
+            if self._trades.has_fills(session_id, symbol) else "")
 
     def _one_symbol(self, a: EfficiencyArgs, session_id: UUID, run_id: UUID | None) -> dict:
         if run_id is None:
@@ -312,10 +293,9 @@ class Toolbox:
         if not closed and not still_open:
             raise AppError(self._no_trades(session_id, a.symbol), "NO_DATA")
         names, notes = _names(a), ["Averages of slippage, timing, and efficiency are not calculated for one symbol."]
-        with self._db.session() as s:
-            data = self._table(repo.get_run(s, run_id, session_id), [x.exit_trade_date for x in closed], results, names, a.group_by)
+        data = self._table(self._runs.run(session_id, run_id), [x.exit_trade_date for x in closed], results, names, a.group_by)
         if closed:
-            stored = self._stored_trades(run_id, a.symbol, **data["period"])
+            stored = self._runs.closed_trades(run_id, a.symbol, **data["period"], names=(*SLIPPAGE, *SCORES))
             if "expected_cost_bps" in names:
                 data["slippage_of_single_trades"] = self._single_trades(stored)
             if len(stored) <= FEW_TRADES:
@@ -334,8 +314,7 @@ class Toolbox:
             run_id = self._run_for(a, session_id, run_id)
             data = self._metrics(session_id, run_id, _names(a), a.group_by)
         if a.group_by in ("peak_hour", "session"):
-            with self._db.session() as s:
-                stored = repo.get_run(s, run_id, session_id).parameters["config"]
+            stored = self._runs.run(session_id, run_id).parameters["config"]
             clock, last = SessionClock(self._analysis.defaults.override(stored).session), data["period"]["end"] or datetime.now(UTC).date()
             data["peak_hours"] = clock.peak_hours(last.year)
         if a.group_by:
@@ -344,17 +323,9 @@ class Toolbox:
             if small:
                 data["not_comparable"] = {"groups": small, "reason": f"Fewer than {minimum} closed trades"}
         if a.include_findings:
-            with self._db.session() as s:
-                q = select(t.StrategyAudit).where(t.StrategyAudit.run_id == run_id)
-                if a.symbol:
-                    q = q.join(t.TradeRow, t.TradeRow.trade_id == t.StrategyAudit.trade_id).where(
-                        t.TradeRow.symbol == a.symbol, t.TradeRow.exit_trade_date.between(data["period"]["start"], data["period"]["end"]))
-                rows = s.scalars(q).all()
-                counts: dict[str, int] = {}
-                for r in rows:
-                    counts[r.finding_type] = counts.get(r.finding_type, 0) + 1
-                data["finding_counts"] = counts
-                data["finding_examples"] = [{"type": r.finding_type, "message": r.message} for r in rows][:12]
+            rows = self._runs.findings(run_id, a.symbol, **data["period"]) if a.symbol else self._runs.findings(run_id)
+            data["finding_counts"] = dict(Counter(r.finding_type for r in rows))
+            data["finding_examples"] = [{"type": r.finding_type, "message": r.message} for r in rows][:12]
         return data, []
 
     def _regime(self, a: RegimeArgs, session_id, run_id):
@@ -369,13 +340,13 @@ class Toolbox:
     # ---- market data
     def _market(self, a: MarketArgs, *_):
         if a.request_type == "latest":
-            p = self._router.latest(a.symbol)
+            p = self._prices.latest(a.symbol)
             return {"symbol": p.symbol, "price": price(p.price), "at": f"{self._new_york(p.at)} {ZONE}", "provider": p.provider, "coverage": p.coverage_label}, []
         end = a.end_date or datetime.now(UTC).date() - timedelta(days=1)
         start = a.start_date or end - timedelta(days=30)
         if start > end:
             raise AppError("The start date is after the end date.", "INVALID_ARGUMENTS")
-        r = self._router.daily_range(a.symbol, start, end)
+        r = self._prices.daily_range(a.symbol, start, end)
         data = {"symbol": r.symbol, "provider": r.provider, "dataset": r.dataset, "coverage": r.coverage_label, "adjustment": r.adjustment_mode,
                 "first_day": r.bars[0].start.date(), "last_day": r.bars[-1].start.date(), "daily_bars": len(r.bars), "warnings": r.warnings,
                 "display_allowed": r.display_allowed}

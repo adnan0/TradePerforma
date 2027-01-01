@@ -8,16 +8,16 @@ import pytest
 import yaml
 
 from trade_performer.application.errors import AppError
+from trade_performer.application.ports.research import LibraryPassage
 from trade_performer.application.use_cases.search_training import (
-    Passage,
     check_split,
     compare,
     fingerprint,
     has_content,
-    load_catalogue,
     score_model,
 )
 from trade_performer.infrastructure.config.settings import ROOT
+from trade_performer.infrastructure.persistence.library import load_catalogue
 
 spec = importlib.util.spec_from_file_location("prepare_training_data", ROOT / "scripts" / "prepare_training_data.py")
 prepare = importlib.util.module_from_spec(spec)
@@ -29,7 +29,7 @@ WORDS = "volume rises near the closing auction because index funds trade then " 
 
 
 def passage(paper="a.pdf", index=0, section="1. Introduction", text=WORDS, title="Paper A"):
-    return Passage(paper, index, section, 1, title, text)
+    return LibraryPassage(paper, index, section, 1, title, text)
 
 
 # ---- which text may be used

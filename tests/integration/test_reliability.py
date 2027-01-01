@@ -7,15 +7,13 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from helpers import FIXTURES
+from parts import load_run, make_analysis, make_flags, make_import_fix
 from sqlalchemy import create_engine, func, inspect, select, text
 from test_import_and_run import SAMPLES, load, value
 
 from trade_performer.application.errors import WrongSession
 from trade_performer.application.ports.market_data import BarRequest, Interval
-from trade_performer.application.use_cases.compare_event import FLAG, FeatureFlags
-from trade_performer.application.use_cases.import_fix import ImportFix
-from trade_performer.application.use_cases.read_run import load_run
-from trade_performer.application.use_cases.run_analysis import RunAnalysis
+from trade_performer.application.use_cases.compare_event import FLAG
 from trade_performer.infrastructure.config.settings import ROOT
 from trade_performer.infrastructure.market_data.router import MarketDataRouter
 from trade_performer.infrastructure.persistence import repository as repo
@@ -38,15 +36,15 @@ def test_a_new_database_can_be_opened_in_two_windows_at_once(db):
                 other.result(timeout=0.5)
         assert other.result(timeout=10) == user
 
-        assert FeatureFlags(db, True).is_enabled() and not FeatureFlags(db, False).is_enabled()     # Reading stores nothing
+        assert make_flags(db, True).is_enabled() and not make_flags(db, False).is_enabled()     # Reading stores nothing
         with db.session() as s:
             s.add(t.FeatureSetting(setting_key=FLAG, boolean_value=False, updated_at=datetime.now(UTC), updated_by="maintainer"))
             s.flush()
-            change = other_window.submit(FeatureFlags(db, False).set, True, True)
+            change = other_window.submit(make_flags(db, False).set, True, True)
             with pytest.raises(TimeoutError):
                 change.result(timeout=0.5)
         change.result(timeout=10)
-    assert FeatureFlags(db, False).is_enabled()
+    assert make_flags(db, False).is_enabled()
 
 
 def test_migrations_go_up_and_down_on_an_empty_database(db):
@@ -72,13 +70,13 @@ def test_migrations_go_up_and_down_on_an_empty_database(db):
 
 def test_results_survive_a_restart_and_a_new_run_changes_nothing(db, clock, session_id, router, defaults, order_cost):
     load(db, clock, session_id, SAMPLES / "demo_executions.csv")
-    first = RunAnalysis(db, router, clock, defaults, order_cost).execute(session_id)
+    first = make_analysis(db, router, clock, defaults, order_cost).execute(session_id)
 
     def stored(database):
         v = load_run(database, session_id, first.run_id)
         return sorted((m.metric_name, m.group_by or "", m.group_value or "", m.value) for m in v.metrics if m.value is not None), len(v.trades), len(v.findings)
     before = stored(db)
-    RunAnalysis(db, router, clock, defaults).execute(session_id, overrides={"regime": {"sma_slow": 60}})
+    make_analysis(db, router, clock, defaults).execute(session_id, overrides={"regime": {"sma_slow": 60}})
     again = Database(db.engine.url.render_as_string(hide_password=False))           # A new connection, as after a restart
     assert stored(again) == before
     again.engine.dispose()
@@ -91,7 +89,7 @@ def test_failed_import_leaves_only_a_failed_entry(db, clock, session_id, monkeyp
     with pytest.raises(RuntimeError):
         load(db, clock, session_id, FIXTURES / "gf01_executions.csv")
     with pytest.raises(RuntimeError):
-        ImportFix(db, clock, 25).execute(session_id, "demo.fix", (ROOT / "tests/fixtures/samples/demo_orders.fix").read_bytes())
+        make_import_fix(db, clock, 25).execute(session_id, "demo.fix", (ROOT / "tests/fixtures/samples/demo_orders.fix").read_bytes())
     with db.session() as s:
         assert [s.scalar(select(func.count()).select_from(x)) for x in (t.ImportRecord, t.ExecutionRow, t.RawFixMessage, t.FixOrderLifecycle)] == [0] * 4
         assert [(i.status, i.accepted_count) for i in repo.list_imports(s, session_id)] == [("FAILED", 0)] * 2
@@ -109,7 +107,7 @@ def test_deleting_a_session_removes_its_data_and_nothing_else(db, clock, session
     for one in (session_id, other):
         with db.session() as s:
             ids = [i.import_id for i in repo.list_imports(s, one)]
-        RunAnalysis(db, MarketDataRouter([], clock), clock, defaults).execute(one, ids)
+        make_analysis(db, MarketDataRouter([], clock), clock, defaults).execute(one, ids)
     with pytest.raises(WrongSession), db.session() as s:
         repo.delete_session(s, stranger, session_id)
     tables = (t.DataImport, t.ImportRecord, t.ExecutionRow, t.AnalysisRun, t.TradeRow, t.TradeExecution, t.ExecutionMetric)
@@ -127,7 +125,7 @@ def test_deleting_a_session_removes_its_data_and_nothing_else(db, clock, session
 
 def test_peak_split_and_small_groups(db, clock, session_id, router, defaults):
     load(db, clock, session_id, SAMPLES / "demo_executions.csv")
-    r = RunAnalysis(db, router, clock, defaults).execute(session_id)
+    r = make_analysis(db, router, clock, defaults).execute(session_id)
     split = {x.group_value: x for x in r.metrics if x.metric_name == "trade_count" and x.group_by == "peak_hour"}
     assert set(split) == {"PEAK", "OFF_PEAK"} and sum(x.value for x in split.values()) == 100
     sessions = {x.group_value: x.value for x in r.metrics if x.metric_name == "trade_count" and x.group_by == "session"}
@@ -146,7 +144,7 @@ def test_only_the_needed_bars_are_loaded_and_older_orders_still_find_theirs(db, 
     path = tmp_path / "older_order.csv"
     path.write_text("\n".join(rows) + "\n")
     load(db, clock, session_id, path)
-    use_case = RunAnalysis(db, router, clock, defaults)
+    use_case = make_analysis(db, router, clock, defaults)
     first, second = use_case.execute(session_id), use_case.execute(session_id)          # The first run also stores the whole days from the file
     minute = [{p.reference_id: len(p.bars) for p in r.provenance if p.interval.value == "1m"} for r in (first, second)]
     with db.session() as s:
@@ -170,10 +168,10 @@ def test_a_run_says_beforehand_which_prices_it_needs(db, clock, session_id, rout
     monkeypatch.setattr(router, "prepare_minutes", lambda days: asked.append({day: set(symbols) for day, symbols in days.items()}), raising=False)
     monkeypatch.setattr(router, "prepare_daily", lambda periods, lookback: asked.append((dict(periods), lookback)), raising=False)
     first, second = date(2025, 1, 7), date(2025, 1, 8)
-    prepared = RunAnalysis(db, router, clock, defaults).execute(session_id)
+    prepared = make_analysis(db, router, clock, defaults).execute(session_id)
     assert asked == [({"AAPL": (first, first), "MSFT": (second, second)}, defaults.regime.lookback), {first: {"AAPL"}, second: {"AAPL", "MSFT"}}]
     monkeypatch.undo()
-    assert value(RunAnalysis(db, router, clock, defaults).execute(session_id), "arrival_slippage_bps") == value(prepared, "arrival_slippage_bps") is not None
+    assert value(make_analysis(db, router, clock, defaults).execute(session_id), "arrival_slippage_bps") == value(prepared, "arrival_slippage_bps") is not None
 
 
 def test_the_cache_knows_which_requests_it_cannot_answer(db, router, clock):

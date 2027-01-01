@@ -15,13 +15,14 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
 from trade_performer.application.errors import LlmUnavailable
+from trade_performer.application.ports.assistant import MAX_HISTORY, tool_text
 
 from . import grounding
-from .state import AgentState, ToolResult, tool_text
+from .state import AgentState, ToolResult
 from .tools.order_cost_tool import ZONE
 
 log = logging.getLogger(__name__)
-MAX_CALLS, MAX_PER_TOOL, MAX_SECONDS, MAX_HISTORY = 6, 2, 60.0, 10
+MAX_CALLS, MAX_PER_TOOL, MAX_SECONDS = 6, 2, 60.0
 MAX_ROUNDS = 3                  # Requests to the model to choose tools. It can ask for several tools at once.
 # What is sent to the model, in characters. Input is charged with every request.
 HISTORY_CHARS, MESSAGE_CHARS, RESULT_CHARS, PREVIEW_CHARS = 6000, 2000, 32000, 300

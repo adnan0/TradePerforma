@@ -5,7 +5,6 @@ import streamlit as st
 
 from trade_performer.domain.enums import FixStatus, ImportProfile, RecordStatus, SourceFormat
 from trade_performer.domain.policies.validation import EXECUTION_FIELDS, OPTIONAL_FIELDS, ROUND_TRIP_FIELDS, RowRules
-from trade_performer.infrastructure.ingestion.tabular import suggest_mapping
 from trade_performer.ui.checked import show_new_findings
 from trade_performer.ui.common import (
     get_app,
@@ -31,13 +30,13 @@ def trades_tab() -> None:
         return
     content, fmt = file.getvalue(), SourceFormat.JSON if file.name.lower().endswith(".json") else SourceFormat.CSV
     table = app.import_trades.read(content, fmt)
-    first = suggest_mapping(table)
+    first = app.import_trades.suggest(table)
     st.subheader("File format", anchor=False)
     left, right = st.columns(2, gap="large")
     profile = left.radio("Row type", list(ImportProfile), index=list(ImportProfile).index(first.profile), format_func=PROFILE_TEXT.get)
     zone = right.selectbox("Timezone, for times without an offset", ZONES, index=ZONES.index(table.source_timezone) if table.source_timezone in ZONES else 0)
     time_format = right.text_input("Date format, if the times are not recognised", placeholder="%m/%d/%Y %H:%M:%S")
-    suggestion = suggest_mapping(table, profile)
+    suggestion = app.import_trades.suggest(table, profile)
     required = EXECUTION_FIELDS if profile is ImportProfile.EXECUTION else ROUND_TRIP_FIELDS
     mapping = {}
     with st.expander("Column mapping", icon=":material/table_chart:", expanded=bool(suggestion.missing or suggestion.ambiguous)):

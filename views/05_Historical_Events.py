@@ -1,6 +1,5 @@
 import streamlit as st
 
-from trade_performer.application.use_cases.read_run import load_run
 from trade_performer.ui.common import (
     format_value,
     get_app,
@@ -26,7 +25,7 @@ with show_errors():
         st.stop()
     a, b = st.columns([3, 1])
     event = events[a.selectbox("Event", list(events), format_func=lambda i: f"{events[i].name} ({events[i].start_date} to {events[i].end_date})")]
-    symbol = b.selectbox("Symbol", sorted({x.symbol for x in load_run(app.db, session_id, run_id).trades}))
+    symbol = b.selectbox("Symbol", sorted({x.symbol for x in app.runs.view(session_id, run_id).trades}))
     st.write(event.description)
     for ref in event.source_references:
         st.caption(f"Source: {ref}")
@@ -44,7 +43,7 @@ with show_errors():
                      + [{"Measure": "Trading days", f"Event ({e.start} to {e.end})": str(e.trading_days), f"Your period ({u.start} to {u.end})": str(u.trading_days)}],
                      hide_index=True)
         st.subheader("Your results in the selected run", anchor=False)
-        view = load_run(app.db, session_id, run_id)
+        view = app.runs.view(session_id, run_id)
         st.dataframe([{"Measure": label, "Value": format_value(view.metric(name)), "Trades": r.user_metrics[name]["sample_size"]}
                       for label, name in (("Net P&L" if view.basis == "NET" else "Gross P&L", "total_pnl"), ("Win rate", "win_rate"), ("Expectancy per trade", "expectancy_per_trade"),
                                           ("Max drawdown", "max_drawdown")) if name in r.user_metrics], hide_index=True)

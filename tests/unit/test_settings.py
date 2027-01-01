@@ -8,8 +8,8 @@ from pydantic import ValidationError
 
 from trade_performer.application.errors import DataUnavailable
 from trade_performer.domain.enums import FixStatus
+from trade_performer.domain.services.fix_parser import SOH, parse_message
 from trade_performer.infrastructure.config.settings import ROOT, Settings, load_analysis_defaults
-from trade_performer.infrastructure.ingestion.fix_parser import SOH, parse_message
 from trade_performer.infrastructure.market_data.sources import with_retries
 
 TEXT = {".py", ".md", ".yaml", ".toml", ".ini", ".csv", ".json", ".fix", ".lock", ".example", ".mako"}

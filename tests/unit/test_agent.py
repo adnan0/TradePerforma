@@ -21,10 +21,11 @@ from trade_performer.agent.graph import (
     _cost_table,
     results_table,
 )
-from trade_performer.agent.state import TOOL_TEXT, ToolResult
+from trade_performer.agent.state import ToolResult
 from trade_performer.agent.tools import order_cost_tool
 from trade_performer.agent.tools.toolbox import EfficiencyArgs, EventArgs, MarketArgs, Toolbox, _chance
 from trade_performer.application.errors import DataUnavailable, LlmUnavailable
+from trade_performer.application.ports.assistant import TOOL_TEXT
 from trade_performer.application.ports.market_data import Interval, MarketDataResult
 from trade_performer.domain.models import Bar, MetricResult
 from trade_performer.domain.services.sessions import SessionClock
@@ -199,7 +200,7 @@ def test_every_tool_takes_the_usual_notations_of_a_symbol(text, symbol):
     asked = []
     price = {"price": 1, "at": datetime(2026, 12, 28, 20, 59, tzinfo=UTC), "provider": "x", "coverage_label": "x"}
     prices = SimpleNamespace(clock=SessionClock(), latest=lambda s: asked.append(s) or SimpleNamespace(symbol=s, **price))
-    box = Toolbox(None, None, prices, None, SimpleNamespace(enabled=lambda: True))
+    box = Toolbox(None, None, None, prices, None, SimpleNamespace(enabled=lambda: True))
     r = box.run("market_data_retriever", {"symbol": text, "request_type": "latest"}, SESSION, None)
     assert r.ok and asked == [symbol] and r.arguments["symbol"] == symbol and r.data["at"] == "2026-12-28 15:59 New York time"
 
@@ -256,7 +257,7 @@ def cost(order_cost, monkeypatch):
     def ask(prices=None, model=order_cost, **args):
         prices = prices or Prices()
         on(getattr(prices, "today", TODAY))
-        return Toolbox(None, None, prices, None, SimpleNamespace(enabled=lambda: True), model).run("order_cost_estimator", args, SESSION, None)
+        return Toolbox(None, None, None, prices, None, SimpleNamespace(enabled=lambda: True), model).run("order_cost_estimator", args, SESSION, None)
     on(TODAY)
     return ask
 
@@ -386,7 +387,7 @@ def test_trading_volume_in_words(value, text):
 
 
 def test_an_answer_about_order_costs_is_checked(cost, order_cost):
-    box = Toolbox(None, None, Prices(), None, SimpleNamespace(enabled=lambda: False), order_cost)
+    box = Toolbox(None, None, None, Prices(), None, SimpleNamespace(enabled=lambda: False), order_cost)
     call = [("order_cost_estimator", {"symbol": "MSFT", "value_usd": 20_000})]
     good = ("A $20,000 market order in MSFT usually costs about 0.4 bps ($0.80). Among ten US brokers the average lies between 0.30 and 0.60 bps. This is "
             "cheap, because the stock trades $10 billion a day and its usual spread is only 1.2 bps. It is cheapest around 15:30 New York time and calmest around "
@@ -425,7 +426,7 @@ def test_single_trades_are_listed_without_a_written_answer():
 
 
 def test_every_tool_has_a_name_on_screen_and_the_prompts_name_real_tools():
-    tools = {x["function"]["name"]: x["function"] for x in Toolbox(None, None, None, None, SimpleNamespace(enabled=lambda: True)).schemas()}
+    tools = {x["function"]["name"]: x["function"] for x in Toolbox(None, None, None, None, None, SimpleNamespace(enabled=lambda: True)).schemas()}
     assert set(tools) == set(TOOL_TEXT) and set(re.findall(r"[a-z]+(?:_[a-z]+)+", PROMPTS["plan"])) <= set(tools)
     assert all(x["description"] and "description" not in x["parameters"] for x in tools.values())            # The text is sent, and paid for, once
     symbol = tools["order_cost_estimator"]["parameters"]

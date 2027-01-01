@@ -3,28 +3,17 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Sequence
 from functools import cached_property
 from pathlib import Path
-from typing import Protocol
 
 import numpy as np
 
 from trade_performer.application.errors import AppError
+from trade_performer.application.ports.research import Embedder
 from trade_performer.infrastructure.config.settings import ROOT, Settings
 
 # Models that fastembed can run but does not list: the length of their vectors, and the text that they need before a question
 MORE_MODELS = {"Snowflake/snowflake-arctic-embed-m-v1.5": (768, "Represent this sentence for searching relevant passages: ")}
-
-
-class Embedder(Protocol):
-    name: str
-
-    def documents(self, texts: Sequence[str]) -> np.ndarray: ...
-
-    def query(self, text: str) -> np.ndarray: ...
-
-    def token_counts(self, words: Sequence[str]) -> list[int]: ...
 
 
 def _normalised(vectors) -> np.ndarray:

@@ -3,20 +3,22 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
-from datetime import UTC, date, datetime
-from decimal import Decimal
-from enum import Enum
+from dataclasses import fields
+from datetime import UTC, datetime
 from operator import attrgetter
 from typing import Any
 from uuid import UUID, uuid4
 
 from psycopg.types.json import Jsonb
 from sqlalchemy import ARRAY, DateTime, Text, Uuid, cast, delete, func, select, text, true
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.orm import Session
 
 from trade_performer.application.errors import WrongSession
+from trade_performer.application.jsonable import jsonable
 from trade_performer.application.ports.market_data import BarRequest, MarketDataResult, MarketDataSource, Span
+from trade_performer.application.ports.runs import StoredRun
+from trade_performer.application.ports.trades import ImportInfo
 from trade_performer.domain.enums import ExecutionState, ExecutionType, MarketSession, Side
 from trade_performer.domain.fix_tags import WAITING_TYPES
 from trade_performer.domain.models import Bar, Execution
@@ -30,15 +32,14 @@ SHARED = ("execution_id", "exec_id", "exec_ref_id", "pair_id", "symbol", "source
 ENUMS = {"side": Side, "market_session": MarketSession, "execution_type": ExecutionType, "state": ExecutionState}
 
 
-def jsonable(value: Any) -> Any:
-    """Decimals, dates, and UUIDs become text so that JSONB keeps exact values."""
-    if isinstance(value, dict):
-        return {str(k): jsonable(v) for k, v in value.items()}
-    if isinstance(value, (list, tuple, set)):
-        return [jsonable(v) for v in value]
-    if isinstance(value, Enum):
-        return value.value
-    return str(value) if isinstance(value, (Decimal, UUID, date, datetime)) else value
+# ---- data classes of the application, whose fields have the names of the columns
+def read[T](s: Session, kind: type[T], table: type[t.Base], *conditions: Any, order_by: Sequence[Any] = ()) -> list[T]:
+    """Only the columns that the data class has are read."""
+    return [kind(*row) for row in s.execute(select(*(getattr(table, f.name) for f in fields(kind))).where(*conditions).order_by(*order_by))]
+
+
+def copied[T](kind: type[T], row: t.Base) -> T:
+    return kind(**{f.name: getattr(row, f.name) for f in fields(kind)})
 
 
 # ---- sessions
@@ -91,23 +92,8 @@ def bulk_insert(s: Session, model: type[t.Base], rows: Sequence[Mapping[str, Any
 
 
 # ---- imports and executions
-def find_import(s: Session, session_id: UUID, file_hash: str) -> t.DataImport | None:
-    """The earlier import of the same file. A failed one stored nothing, so it does not count."""
-    return s.scalar(select(t.DataImport).where(t.DataImport.session_id == session_id, t.DataImport.file_hash == file_hash,
-                                               t.DataImport.status != "FAILED").limit(1))
-
-
-def record_failed_import(db: Database, session_id: UUID, **details: Any) -> None:
-    """The import itself was undone. This leaves a line in the history that says so."""
-    with db.session() as s:
-        row = t.DataImport(session_id=session_id, status="FAILED", accepted_count=0, rejected_count=0, duplicate_count=0, **details)
-        s.add(row)
-        s.flush()
-        audit(s, "user", "IMPORT", str(row.import_id), "FAILED")
-
-
-def list_imports(s: Session, session_id: UUID) -> list[t.DataImport]:
-    return list(s.scalars(select(t.DataImport).where(t.DataImport.session_id == session_id).order_by(t.DataImport.created_at.desc())))
+def list_imports(s: Session, session_id: UUID) -> list[ImportInfo]:
+    return read(s, ImportInfo, t.DataImport, t.DataImport.session_id == session_id, order_by=(t.DataImport.created_at.desc(),))
 
 
 def add_executions(s: Session, session_id: UUID, import_id: UUID, items: Iterable[tuple[Execution, UUID | None, UUID | None]]) -> None:
@@ -127,6 +113,11 @@ def load_executions(s: Session, session_id: UUID, import_ids: Sequence[UUID] | N
     return [Execution(**{k: getattr(r, k) for k in SHARED}, **{k: kind(getattr(r, k)) for k, kind in ENUMS.items()}, waits=r.lifecycle_id in waiting) for r in s.scalars(q)]
 
 
+def has_executions(s: Session, session_id: UUID, symbol: str) -> bool:
+    e = t.ExecutionRow
+    return s.scalar(select(e.execution_id).where(e.session_id == session_id, e.symbol == symbol, e.state == ExecutionState.ACTIVE.value).limit(1)) is not None
+
+
 def execution_origins(s: Session, session_id: UUID) -> dict[UUID, tuple[UUID, UUID | None]]:
     """The import that each fill of the session came with, and its order when the import was a FIX log."""
     e = t.ExecutionRow
@@ -136,20 +127,21 @@ def execution_origins(s: Session, session_id: UUID) -> dict[UUID, tuple[UUID, UU
 def algorithm_messages(s: Session, session_id: UUID) -> list[tuple[UUID, dict[str, str]]]:
     """The tags of every FIX message that names an algorithm (847), each with its order, in the sequence of the log."""
     m, event, order = t.RawFixMessage, t.FixOrderEvent, t.FixOrderLifecycle
-    return s.execute(select(event.lifecycle_id, m.parsed_tags).join(m, m.raw_fix_id == event.raw_fix_id).join(order, order.lifecycle_id == event.lifecycle_id)
-                     .where(order.session_id == session_id, m.parsed_tags.has_key("847")).order_by(m.import_id, m.sequence_no)).all()
+    found = s.execute(select(event.lifecycle_id, m.parsed_tags).join(m, m.raw_fix_id == event.raw_fix_id).join(order, order.lifecycle_id == event.lifecycle_id)
+                      .where(order.session_id == session_id, m.parsed_tags.has_key("847")).order_by(m.import_id, m.sequence_no))
+    return [(order_id, tags) for order_id, tags in found]
 
 
 # ---- runs
-def get_run(s: Session, run_id: UUID, session_id: UUID) -> t.AnalysisRun:
-    run = s.get(t.AnalysisRun, run_id)
-    if run is None or run.session_id != session_id:
+def get_run(s: Session, run_id: UUID, session_id: UUID) -> StoredRun:
+    found = read(s, StoredRun, t.AnalysisRun, t.AnalysisRun.run_id == run_id, t.AnalysisRun.session_id == session_id)
+    if not found:
         raise WrongSession("This analysis run does not belong to the current session.")
-    return run
+    return found[0]
 
 
-def list_runs(s: Session, session_id: UUID) -> list[t.AnalysisRun]:
-    return list(s.scalars(select(t.AnalysisRun).where(t.AnalysisRun.session_id == session_id).order_by(t.AnalysisRun.started_at.desc())))
+def list_runs(s: Session, session_id: UUID) -> list[StoredRun]:
+    return read(s, StoredRun, t.AnalysisRun, t.AnalysisRun.session_id == session_id, order_by=(t.AnalysisRun.started_at.desc(),))
 
 
 # ---- audit
@@ -221,26 +213,26 @@ class SqlBarCache:
         return [x for x in requests if not is_stored(x)]
 
     def save(self, results: Sequence[MarketDataResult]) -> None:
-        """All in one transaction."""
+        """All in one transaction. Two analyses can bring the same prices at the same moment: the first ones are kept, and both use them."""
         bars: list[dict[str, Any]] = []
         with self._db.session() as s:
-            for x in results:
+            for x in sorted(results, key=lambda x: (x.symbol, x.interval.value, x.requested_start)):    # In one order, so that two of them never wait for each other
                 # A range that has not finished yet would be incomplete if it were reused later.
                 if x.requested_end > datetime.now(UTC) or not x.bars:
                     stored_end = x.bars[-1].start if x.bars else x.requested_start
                 else:
                     stored_end = x.requested_end
                 r = t.MarketDataReference
-                old = s.scalar(select(r.reference_id).where(
+                new = s.scalar(insert(r).values(
+                    reference_id=uuid4(), provider=x.provider, dataset=x.dataset, schema=x.schema, symbol=x.symbol, interval=x.interval.value,
+                    requested_start=x.requested_start, requested_end=stored_end, returned_start=x.bars[0].start, returned_end=x.bars[-1].start,
+                    adjustment_mode=x.adjustment_mode, coverage_label=x.coverage_label, display_allowed=x.display_allowed, retrieved_at=x.retrieved_at,
+                    warnings=list(x.warnings)).on_conflict_do_nothing(constraint="uq_market_data_references_cache_key").returning(r.reference_id))
+                x.reference_id = new or s.scalars(select(r.reference_id).where(
                     r.provider == x.provider, r.dataset == x.dataset, r.symbol == x.symbol, r.interval == x.interval.value,
-                    r.requested_start == x.requested_start, r.requested_end == stored_end, r.adjustment_mode == x.adjustment_mode))
-                x.reference_id = old or uuid4()
-                if old is not None:
+                    r.requested_start == x.requested_start, r.requested_end == stored_end, r.adjustment_mode == x.adjustment_mode)).one()
+                if new is None:
                     continue
-                s.add(r(reference_id=x.reference_id, provider=x.provider, dataset=x.dataset, schema=x.schema, symbol=x.symbol, interval=x.interval.value,
-                        requested_start=x.requested_start, requested_end=stored_end, returned_start=x.bars[0].start, returned_end=x.bars[-1].start,
-                        adjustment_mode=x.adjustment_mode, coverage_label=x.coverage_label, display_allowed=x.display_allowed, retrieved_at=x.retrieved_at,
-                        warnings=list(x.warnings)))
                 bars += ({"reference_id": x.reference_id, "bar_start": b.start, "open": b.open, "high": b.high, "low": b.low, "close": b.close, "volume": b.volume}
                          for b in x.bars)
             bulk_insert(s, t.MarketBar, bars)

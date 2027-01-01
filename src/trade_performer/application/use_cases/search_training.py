@@ -5,48 +5,16 @@ import hashlib
 import re
 from collections import Counter
 from collections.abc import Sequence
-from dataclasses import dataclass
-from pathlib import Path
 
 import numpy as np
-import yaml
-from sqlalchemy import select
-
-from trade_performer.infrastructure.llm.embeddings import Embedder
-from trade_performer.infrastructure.persistence import tables as t
-from trade_performer.infrastructure.persistence.database import Database
 
 from ..errors import AppError
+from ..ports.research import Embedder, LibraryPassage
 
 TRAINING_LICENCE = "CC BY 4.0"
 NOT_CONTENT = re.compile(r"(?i)\b(acknowledge?ments?|references|bibliography|declaration|data availability|credit author|front matter)\b")
 CUTOFF = 10                     # A passage below this place counts as not found
 REQUIRED_SUPPORT = 0.95         # Share of resamples in which the candidate must be better
-
-
-@dataclass(frozen=True, slots=True)
-class Passage:
-    paper: str
-    index: int
-    section: str
-    page: int
-    title: str
-    text: str
-    vector_id: int | None = None      # Its place in the search index of the app
-
-
-def load_catalogue(folder: Path) -> dict[str, dict]:
-    return {c["file"]: c for c in yaml.safe_load((folder / "catalogue.yaml").read_text(encoding="utf-8"))}
-
-
-def load_passages(db: Database, folder: Path) -> list[Passage]:
-    """Every searchable passage, with the file name of its paper in the catalogue."""
-    files = {hashlib.sha256((folder / f).read_bytes()).hexdigest(): f for f in load_catalogue(folder) if (folder / f).exists()}
-    c, d = t.ResearchChunk, t.ResearchDocument
-    with db.session() as s:
-        rows = s.execute(select(d.file_hash, c.chunk_index, c.section, c.page_start, d.title, c.text, c.vector_id).join(d).where(d.status == "READY").order_by(
-            d.title, c.chunk_index)).all()
-    return [Passage(files.get(h, f"not in catalogue: {h[:12]}"), *rest) for h, *rest in rows]
 
 
 def check_split(split: dict[str, list[str]], catalogue: dict[str, dict]) -> None:
@@ -63,16 +31,16 @@ def check_split(split: dict[str, list[str]], catalogue: dict[str, dict]) -> None
         raise AppError(f"Only {TRAINING_LICENCE} papers may be used for training. Not allowed: {closed}.", "LICENCE_NOT_ALLOWED")
 
 
-def fingerprint(passages: Sequence[Passage]) -> str:
+def fingerprint(passages: Sequence[LibraryPassage]) -> str:
     return hashlib.sha256("\n".join(f"{p.paper}#{p.index}\n{p.text}" for p in sorted(passages, key=lambda p: (p.paper, p.index))).encode()).hexdigest()[:16]
 
 
-def has_content(p: Passage) -> bool:
+def has_content(p: LibraryPassage) -> bool:
     """Leaves out tables, formulas, and formal sections, from which no sensible question can be made."""
     return len(p.text.split()) >= 80 and sum(ch.isdigit() for ch in p.text) / len(p.text) < 0.08 and not NOT_CONTENT.search(p.section)
 
 
-def score_model(embedder: Embedder, vectors: np.ndarray, passages: Sequence[Passage], unseen: Sequence[dict], general: Sequence[dict]) -> dict:
+def score_model(embedder: Embedder, vectors: np.ndarray, passages: Sequence[LibraryPassage], unseen: Sequence[dict], general: Sequence[dict]) -> dict:
     """`unseen`: questions with the passages that answer them, from papers no model has learned from. `general`: questions with the title of the right paper."""
     place = {(p.paper, p.index): i for i, p in enumerate(passages)}
     rows = []

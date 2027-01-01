@@ -8,21 +8,17 @@ from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from uuid import UUID
 
-from sqlalchemy import and_, or_, select
-
 from trade_performer.domain import fix_tags as tags
 from trade_performer.domain.algorithms import ALGORITHMS, NAME, PARAMETERS, PARTICIPATION_RATE, Kind, Setting
 from trade_performer.domain.enums import ExecutionType, SourceFormat
-from trade_performer.domain.models import Fill, Trade
+from trade_performer.domain.models import Execution, Fill, Trade
 from trade_performer.domain.policies.validation import CANONICAL_FIELDS
+from trade_performer.domain.services.fix_parser import SOH, parse_utc
+from trade_performer.domain.services.fix_writer import fix_value
 from trade_performer.domain.services.sessions import SessionClock
 from trade_performer.domain.services.trade_builder import build_trades
-from trade_performer.infrastructure.ingestion.fix_parser import SOH, parse_utc
-from trade_performer.infrastructure.ingestion.fix_writer import fix_value
-from trade_performer.infrastructure.persistence import repository as repo
-from trade_performer.infrastructure.persistence import tables as t
-from trade_performer.infrastructure.persistence.database import Database
 
+from ..ports.trades import ImportInfo, TradeStore
 from .import_fix import PRIVATE_TAGS
 from .trade_ticket import TICKET
 
@@ -42,7 +38,7 @@ class BlotterRow:
     """A trade, or a sell that has no open position in the data."""
     trade: Trade | None
     fills: tuple[Fill, ...]
-    imports: tuple[t.DataImport, ...]                   # The tickets and files that the fills come from
+    imports: tuple[ImportInfo, ...]                   # The tickets and files that the fills come from
     algorithms: tuple[OrderAlgorithm | None, ...]       # For each fill, if it is algorithmic and the source names a known algorithm
 
     @property
@@ -63,7 +59,7 @@ class BlotterRow:
         return tuple(sorted({i.file_name for i in self.imports}))
 
     @property
-    def tickets(self) -> list[t.DataImport]:
+    def tickets(self) -> list[ImportInfo]:
         return [i for i in self.imports if i.profile == TICKET]
 
 
@@ -119,23 +115,29 @@ def _in_order(values: dict) -> list[tuple[str, object]]:
 
 
 class Blotter:
-    def __init__(self, db: Database, clock: SessionClock):
-        self._db, self._clock = db, clock
+    def __init__(self, store: TradeStore, clock: SessionClock):
+        self._store, self._clock = store, clock
+
+    def imports(self, session_id: UUID) -> list[ImportInfo]:
+        """The tickets and files of a session, also those that failed. The latest comes first."""
+        return self._store.imports(session_id)
+
+    def fills(self, session_id: UUID) -> list[Execution]:
+        """Every active fill, in order of time."""
+        return self._store.fills(session_id)
 
     def rows(self, session_id: UUID) -> list[BlotterRow]:
         """Every active fill is in one of the rows, so that no entry is out of sight. The latest comes first."""
-        with self._db.session() as s:
-            imports = {i.import_id: i for i in repo.list_imports(s, session_id)}
-            executions, origin = repo.load_executions(s, session_id), repo.execution_origins(s, session_id)
-            said = {}
-            for order, message in repo.algorithm_messages(s, session_id):       # A report can repeat only the name, so the settings of the order stay
-                before = said.get(order, {})
-                said[order] = (before if before.get("847") == message["847"] else {}) | message
+        stored, said = self._store.session_trades(session_id), {}
+        imports = {i.import_id: i for i in stored.imports}
+        for order, message in stored.algorithm_messages:                        # A report can repeat only the name, so the settings of the order stay
+            before = said.get(order, {})
+            said[order] = (before if before.get("847") == message["847"] else {}) | message
         algorithms = {order: read_algorithm(message) for order, message in said.items()}
-        built = build_trades(self._clock.stamp(e) for e in executions)
+        built = build_trades(self._clock.stamp(e) for e in stored.fills)
 
         def row(trade: Trade | None, fills: tuple[Fill, ...]) -> BlotterRow:
-            files, orders = zip(*(origin[f.execution.execution_id] for f in fills))
+            files, orders = zip(*(stored.origins[f.execution.execution_id] for f in fills))
             return BlotterRow(trade, fills, tuple(imports[i] for i in dict.fromkeys(files)),
                               tuple(algorithms.get(o) if f.execution.execution_type is ExecutionType.ALGO else None for f, o in zip(fills, orders)))
         rows = [row(x, x.entries + x.exits) for x in built.trades] + [row(None, (f,)) for f in built.unmatched_sells]
@@ -143,18 +145,8 @@ class Blotter:
 
     def records(self, session_id: UUID, row: BlotterRow) -> list[Record]:
         """What the ticket, the file, or the broker's log said about these fills, in order of time."""
-        e, m, event = t.ExecutionRow, t.RawFixMessage, t.FixOrderEvent
-        with self._db.session() as s:
-            fills = s.scalars(select(e).where(e.session_id == session_id, e.execution_id.in_({f.execution.execution_id for f in row.fills}))).all()
-            at = {f.record_id: f.executed_at for f in sorted(fills, key=lambda f: f.executed_at, reverse=True)}
-            lines = s.scalars(select(t.ImportRecord).where(t.ImportRecord.record_id.in_({f.record_id for f in fills if f.record_id}))).all()
-            orders = select(event.raw_fix_id).where(event.lifecycle_id.in_({f.lifecycle_id for f in fills if f.lifecycle_id}))
-            fix_logs = {i.import_id for i in row.imports if i.source_format == SourceFormat.FIX.value}
-            late = [and_(m.import_id == f.import_id, m.parsed_tags["17"].astext == f.exec_id) for f in fills
-                    if f.import_id in fix_logs and f.lifecycle_id is None]                     # A later fill of an order that an earlier log had already
-            messages = s.scalars(select(m).where(or_(m.raw_fix_id.in_(orders), *late)).order_by(m.import_id, m.sequence_no)).all()
-        found = [Record(message_title(x.raw_message), parse_utc(x.parsed_tags.get("60")) or parse_utc(x.parsed_tags.get("52")), explain_message(x.raw_message))
-                 for x in messages]
-        found += [Record(f"Row {x.source_position}", at[x.record_id], [{"Column": k, "Value": "" if v is None else str(v)} for k, v in _in_order(x.original_values)])
-                  for x in lines]
+        fix_logs = {i.import_id for i in row.imports if i.source_format == SourceFormat.FIX.value}
+        data = self._store.original_data(session_id, {f.execution.execution_id for f in row.fills}, fix_logs)
+        found = [Record(message_title(raw), parse_utc(said.get("60")) or parse_utc(said.get("52")), explain_message(raw)) for raw, said in data.messages]
+        found += [Record(f"Row {x.position}", x.at, [{"Column": k, "Value": "" if v is None else str(v)} for k, v in _in_order(x.values)]) for x in data.lines]
         return sorted(found, key=lambda r: (r.at is None, r.at))

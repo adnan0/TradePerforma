@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
-from trade_performer.domain.enums import FixStatus
+from ..enums import FixStatus
 
 SOH = "\x01"
 SUPPORTED_TYPES = {"D", "G", "F", "8"}

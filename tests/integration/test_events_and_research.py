@@ -10,6 +10,7 @@ from types import SimpleNamespace
 import numpy as np
 import pymupdf
 import pytest
+from parts import make_analysis, make_events, make_flags, make_research, make_toolbox
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from test_import_and_run import load
@@ -18,9 +19,8 @@ from trade_performer.agent.graph import Assistant
 from trade_performer.agent.tools import order_cost_tool
 from trade_performer.agent.tools.toolbox import FEW_TRADES, OUTCOMES, SCORES, SLIPPAGE, VERDICTS, Toolbox
 from trade_performer.application.errors import AppError, DataUnavailable, FeatureDisabled, IndexProblem, MaintainerOnly
-from trade_performer.application.use_cases.compare_event import CompareHistoricalEvent, FeatureFlags
-from trade_performer.application.use_cases.research import DocumentInfo, Research
-from trade_performer.application.use_cases.run_analysis import AnalysisFilter, RunAnalysis
+from trade_performer.application.use_cases.research import DocumentInfo
+from trade_performer.application.use_cases.run_analysis import AnalysisFilter
 from trade_performer.infrastructure.config.settings import ROOT, Settings
 from trade_performer.infrastructure.llm.chat import make_chat_models
 from trade_performer.infrastructure.market_data.router import MarketDataRouter
@@ -67,7 +67,7 @@ def info(permission="OPEN_LICENSE", title="Volume paper", **kw):
 
 @pytest.fixture
 def research(db, tmp_path):
-    return Research(db, WordEmbedder(), tmp_path / "index", is_maintainer=True)
+    return make_research(db, WordEmbedder(), tmp_path / "index", is_maintainer=True)
 
 
 # ---- research
@@ -124,13 +124,13 @@ def test_missing_and_outdated_index(research, db, tmp_path):
     other = WordEmbedder()
     other.name = "test:other"
     with pytest.raises(IndexProblem) as outdated:
-        Research(db, other, tmp_path / "index").search("volume")
+        make_research(db, other, tmp_path / "index").search("volume")
     assert (missing.value.code, outdated.value.code) == ("INDEX_UNAVAILABLE", "INDEX_OUTDATED")
 
 
 def test_only_maintainers_change_the_library(db, tmp_path):
     with pytest.raises(MaintainerOnly):
-        Research(db, WordEmbedder(), tmp_path).ingest(info(), VOLUME)
+        make_research(db, WordEmbedder(), tmp_path).ingest(info(), VOLUME)
 
 
 def test_scanned_pdf_is_reported(research):
@@ -141,12 +141,12 @@ def test_scanned_pdf_is_reported(research):
 @pytest.fixture
 def run_id(db, clock, session_id, router, defaults):
     load(db, clock, session_id, SAMPLES / "demo_executions.csv", is_synthetic=True)
-    return RunAnalysis(db, router, clock, defaults).execute(session_id).run_id
+    return make_analysis(db, router, clock, defaults).execute(session_id).run_id
 
 
 @pytest.fixture
 def events(db, router, clock, defaults):
-    return CompareHistoricalEvent(db, router, clock, defaults.events, FeatureFlags(db, False))
+    return make_events(db, router, clock, defaults.events, make_flags(db, False))
 
 
 def add_event(db, **kw):
@@ -165,10 +165,10 @@ def test_both_periods_come_from_one_source(db, clock, session_id, run_id, defaul
         def unsuitable(self, request):
             return "starts in 2024" if request.start.year < 2024 else super().unsuitable(request)
     recent, full = Recent(SAMPLES / "market"), SampleFileSource(SAMPLES / "market")
-    event_id, flags = add_event(db), FeatureFlags(db, True)
+    event_id, flags = add_event(db), make_flags(db, True)
 
     def compare(*sources):
-        return CompareHistoricalEvent(db, MarketDataRouter(sources, clock), clock, defaults.events, flags).execute(event_id, "MSFT", session_id, run_id)
+        return make_events(db, MarketDataRouter(sources, clock), clock, defaults.events, flags).execute(event_id, "MSFT", session_id, run_id)
     assert compare(recent, full).provider == "Offline sample"
     with pytest.raises(DataUnavailable) as e:
         compare(recent)
@@ -198,7 +198,7 @@ def test_event_without_a_source_cannot_be_active(db):
 def test_tools_use_stored_results(db, events, router, clock, defaults, research, session_id, run_id):
     research.ingest(info(), VOLUME)
     research.rebuild_index()
-    box = Toolbox(db, RunAnalysis(db, router, clock, defaults), router, research, events)
+    box = make_toolbox(db, make_analysis(db, router, clock, defaults), router, research, events)
     assert "historical_event_comparator" not in [x["function"]["name"] for x in box.schemas()]
 
     r = box.run("trade_efficiency_calculator", {"group_by": "strategy", "include_findings": True}, session_id, run_id)
@@ -210,7 +210,7 @@ def test_tools_use_stored_results(db, events, router, clock, defaults, research,
     assert box.run("regime_alignment_checker", {}, session_id, run_id).ok
 
     market = box.run("market_data_retriever", {"symbol": "AAPL", "start_date": "2025-01-06", "end_date": "2025-01-10"}, session_id, run_id)
-    assert market.ok and market.data["daily_bars"] == 4 and "Kaggle" in market.data["coverage"]     # Closed on 9 January 2025
+    assert market.ok and market.data["daily_bars"] == 4 and "Invented prices" in market.data["coverage"]     # Closed on 9 January 2025
     assert all(re.fullmatch(r"\d+\.\d{2,4}", market.data[k]) for k in ("first_open", "last_close", "highest", "lowest"))
 
     router.sources[0].fetch, original = (lambda request: replace(original(request), display_allowed=False)), router.sources[0].fetch
@@ -228,7 +228,7 @@ def test_tools_use_stored_results(db, events, router, clock, defaults, research,
 
 
 def test_results_for_one_symbol_match_the_stored_ones(db, events, router, clock, defaults, research, session_id, run_id):
-    box = Toolbox(db, RunAnalysis(db, router, clock, defaults), router, research, events)
+    box = make_toolbox(db, make_analysis(db, router, clock, defaults), router, research, events)
 
     def ask(**args):
         r = box.run("trade_efficiency_calculator", args, session_id, run_id)
@@ -255,7 +255,7 @@ def test_results_for_one_symbol_match_the_stored_ones(db, events, router, clock,
 
 
 def test_one_symbol_keeps_the_period_and_explains_what_is_missing(db, events, router, clock, defaults, research, session_id, run_id):
-    box = Toolbox(db, RunAnalysis(db, router, clock, defaults), router, research, events)
+    box = make_toolbox(db, make_analysis(db, router, clock, defaults), router, research, events)
     part = box.run("trade_efficiency_calculator", {"symbol": "MSFT", "start_date": "2025-02-01", "group_by": "peak_hour"}, session_id, run_id)
     assert part.ok and part.data["period"]["start"] >= "2025-02-01" and "not calculated for one symbol" in part.data["note"]
     small = {x["group"]["peak_hour"] for x in part.data["metrics"] if x["metric_name"] == "trade_count" and x["sample_size"] < defaults.sample.min_group}
@@ -263,7 +263,7 @@ def test_one_symbol_keeps_the_period_and_explains_what_is_missing(db, events, ro
     for args, code in [({"symbol": "NVDA"}, "NO_DATA"), ({"symbol": "MSFT", "group_by": "regime"}, "INVALID_ARGUMENTS"), ({"symbol": "msft; drop"}, "INVALID_ARGUMENTS")]:
         assert box.run("trade_efficiency_calculator", args, session_id, run_id).error_code == code
     assert box.run("trade_efficiency_calculator", {"symbol": "MSFT"}, session_id, None).error_code == "NO_RUN"
-    saved = RunAnalysis(db, router, clock, defaults).execute(session_id, filters=AnalysisFilter(symbols=("AAPL",), end=date(2025, 2, 1))).run_id
+    saved = make_analysis(db, router, clock, defaults).execute(session_id, filters=AnalysisFilter(symbols=("AAPL",), end=date(2025, 2, 1))).run_id
     assert box.run("trade_efficiency_calculator", {"symbol": "MSFT"}, session_id, saved).error_code == "NO_DATA"           # The run's own filter still applies
     kept = box.run("trade_efficiency_calculator", {"symbol": "AAPL"}, session_id, saved)
     assert kept.ok and kept.data["period"]["end"] <= "2025-02-01"
@@ -274,8 +274,8 @@ def test_one_symbol_keeps_the_period_and_explains_what_is_missing(db, events, ro
 def priced(db, clock, session_id, router, defaults, research, events, order_cost):
     """A run with expected costs, and the tools for it."""
     load(db, clock, session_id, SAMPLES / "demo_executions.csv", is_synthetic=True)
-    analysis = RunAnalysis(db, router, clock, defaults, order_cost)
-    run_id, box = analysis.execute(session_id).run_id, Toolbox(db, analysis, router, research, events, order_cost)
+    analysis = make_analysis(db, router, clock, defaults, order_cost)
+    run_id, box = analysis.execute(session_id).run_id, make_toolbox(db, analysis, router, research, events, order_cost)
 
     def ask(name="trade_efficiency_calculator", **args):
         r = box.run(name, args, session_id, run_id)
@@ -371,8 +371,8 @@ def test_open_and_later_trades_are_explained(db, clock, session_id, router, defa
         load(db, clock, session_id, tmp_path / name)
     add("a.csv", "1,GM,BUY,1000,10.00,2026-12-21 10:00:00,1,X,S", "2,GM,SELL,700,12.505,2026-12-21 11:00:00,1,X,S", "3,F,BUY,100,0.1234,2026-12-21 15:30:00,1,X,S",
         "4,F,SELL,100,0.2,2026-12-22 11:00:00,1,X,S")
-    analysis = RunAnalysis(db, router, clock, defaults)
-    run_id, box = analysis.execute(session_id).run_id, Toolbox(db, analysis, router, research, events)
+    analysis = make_analysis(db, router, clock, defaults)
+    run_id, box = analysis.execute(session_id).run_id, make_toolbox(db, analysis, router, research, events)
     add("b.csv", "5,KO,BUY,100,70,2026-12-22 10:00:00,1,X,S", "6,KO,SELL,100,71,2026-12-22 11:00:00,1,X,S")
 
     def ask(symbol, **more):
@@ -393,8 +393,8 @@ def test_open_and_later_trades_are_explained(db, clock, session_id, router, defa
 
 
 def test_runs_without_expected_costs_say_why(priced, db, events, router, clock, defaults, research, session_id):
-    analysis = RunAnalysis(db, router, clock, defaults)
-    without, box = analysis.execute(session_id).run_id, Toolbox(db, analysis, router, research, events)
+    analysis = make_analysis(db, router, clock, defaults)
+    without, box = analysis.execute(session_id).run_id, make_toolbox(db, analysis, router, research, events)
     data = box.run("trade_efficiency_calculator", {}, session_id, without).data
     assert data["slippage_reference"].startswith("No expected cost is available") and next(x for x in data["metrics"] if x["metric_name"] == "expected_cost_bps")["value"] is None
     assert box.run("order_cost_estimator", {"symbol": "MSFT"}, session_id, without).error_code == "NOT_AVAILABLE"
@@ -408,7 +408,7 @@ def test_runs_without_expected_costs_say_why(priced, db, events, router, clock, 
 
 def test_order_costs_need_no_run_and_come_from_the_daily_prices(router, events, order_cost, monkeypatch):
     monkeypatch.setattr(order_cost_tool, "datetime", SimpleNamespace(now=lambda tz: datetime(2025, 3, 10, 12, tzinfo=tz)))            # The sample prices end on 7 March 2025
-    box = Toolbox(None, None, router, None, events, order_cost)
+    box = Toolbox(None, None, None, router, None, events, order_cost)
     bars = router.daily_range("TSLA", date(2025, 2, 3), date(2025, 3, 7)).bars
     last, usual = bars[-1], median(float(b.close * b.volume) for b in bars[-20:])
     for _ in range(2):                                              # The second answer comes from the cache

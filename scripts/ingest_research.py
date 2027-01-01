@@ -4,7 +4,8 @@ import time
 
 import yaml
 
-from trade_performer.application.use_cases.research import DocumentInfo, Research
+from trade_performer.application.use_cases.research import DocumentInfo
+from trade_performer.bootstrap import make_research
 from trade_performer.infrastructure.config.settings import ROOT, get_settings
 from trade_performer.infrastructure.llm.embeddings import make_embedder
 from trade_performer.infrastructure.persistence.database import Database
@@ -13,7 +14,7 @@ from trade_performer.infrastructure.persistence.database import Database
 def main() -> int:
     settings, folder = get_settings(), ROOT / "data" / "research"
     db = Database(settings.database_url.get_secret_value())
-    research = Research(db, make_embedder(settings), settings.path(settings.faiss_index_path), is_maintainer=True)
+    research = make_research(db, make_embedder(settings), settings.path(settings.faiss_index_path), is_maintainer=True)
     started = time.perf_counter()
     for item in yaml.safe_load((folder / "catalogue.yaml").read_text(encoding="utf-8")):
         path = (folder / item["file"]).resolve()

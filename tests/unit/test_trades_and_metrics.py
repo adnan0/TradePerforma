@@ -6,6 +6,7 @@ from itertools import combinations
 import pytest
 from helpers import FIXTURES, fill, utc
 
+from trade_performer.application.column_mapping import apply_mapping, suggest_mapping
 from trade_performer.domain.enums import Direction, ExecutionType, ImportProfile, PnlBasis, TradeStatus
 from trade_performer.domain.policies.validation import RowRules, validate_row
 from trade_performer.domain.services.metrics import (
@@ -15,7 +16,7 @@ from trade_performer.domain.services.metrics import (
     outcome_metrics,
 )
 from trade_performer.domain.services.trade_builder import build_trades, open_position
-from trade_performer.infrastructure.ingestion.tabular import apply_mapping, read_csv, suggest_mapping
+from trade_performer.infrastructure.ingestion.tabular import read_csv
 
 
 @pytest.fixture(scope="module")

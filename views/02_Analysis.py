@@ -4,10 +4,9 @@ from decimal import Decimal
 import pandas as pd
 import streamlit as st
 
-from trade_performer.application.use_cases.read_run import load_run, trade_runs
 from trade_performer.application.use_cases.run_analysis import AnalysisFilter
 from trade_performer.application.use_cases.trade_ticket import TICKET
-from trade_performer.infrastructure.persistence import repository as repo
+from trade_performer.presenters.results import CHANCE_LIMIT, MOST_GROUPS, NO_FINDINGS
 from trade_performer.ui.charts import chart_colors, group_bars, running_total
 from trade_performer.ui.common import (
     TALL_ROW,
@@ -37,8 +36,7 @@ from trade_performer.ui.costs import (
 app = get_app()
 session_id = require_session(app)
 page_header("Performance", "P&L, execution quality, and rule findings for one analysis run")
-with app.db.session() as s:
-    imports = {i.import_id: i for i in repo.list_imports(s, session_id) if i.accepted_count}
+imports = {i.import_id: i for i in app.blotter.imports(session_id) if i.accepted_count}
 if not imports:
     st.info("There is nothing to analyse yet. Import trades first, or enter one in the blotter.")
     page_link("views/01_Data_Import.py", "Go to Import", ":material/arrow_forward:")
@@ -47,8 +45,7 @@ if not imports:
 
 
 def new_run() -> None:
-    with app.db.session() as s:
-        fills = repo.load_executions(s, session_id)
+    fills = app.blotter.fills(session_id)
     if not fills:
         st.info("There are no active fills in this session.")
         return
@@ -121,11 +118,11 @@ def breakdown(view, group_by: str) -> None:
                                 "Efficiency": st.column_config.NumberColumn(format="%.1f")})
     small = [value_text(g) for g, m in groups.items() if m["trade_count"].sample_size < minimum]
     if small:
-        st.caption(f"Fewer than {minimum} trades, so not comparable: {', '.join(small) if len(small) <= MOST_BARS else f'{len(small)} of {len(groups)} groups'}")
+        st.caption(f"Fewer than {minimum} trades, so not comparable: {', '.join(small) if len(small) <= MOST_GROUPS else f'{len(small)} of {len(groups)} groups'}")
     if group_by in ("session", "peak_hour"):
         st.caption("A trade belongs to the time of its first entry.")
     chance_note(chance)
-    checks, partly, ends = [], False, MOST_BARS // 2
+    checks, partly, ends = [], False, MOST_GROUPS // 2
     for g, m in groups.items():
         if c := cost_check(m):
             checks.append((value_text(g), c))
@@ -133,8 +130,8 @@ def breakdown(view, group_by: str) -> None:
     left, right = st.columns([2, 3], gap="large") if checks else (st.container(), None)
     with left:
         st.subheader(f"{PNL} by group", anchor=False)
-        st.altair_chart(group_bars(pd.DataFrame(rows if len(rows) <= MOST_BARS else rows[:ends] + rows[-ends:]), PNL), theme=None)
-        if len(rows) > MOST_BARS:
+        st.altair_chart(group_bars(pd.DataFrame(rows if len(rows) <= MOST_GROUPS else rows[:ends] + rows[-ends:]), PNL), theme=None)
+        if len(rows) > MOST_GROUPS:
             st.caption(f"The chart shows the {ends} best and the {ends} worst of {len(rows)} groups. The table has all of them.")
     if checks:
         with right:
@@ -162,20 +159,18 @@ def order_costs(view) -> None:
             st.caption(basis_text(c, f"Covers {c.trades:,} of {counted(len(closed), 'closed trade')}"))
 
 
-with st.expander("New analysis", icon=":material/tune:", expanded=not trade_runs(app.db, session_id)), show_errors():
+with st.expander("New analysis", icon=":material/tune:", expanded=not app.runs.analyses(session_id)), show_errors():
     new_run()
 run_id = run_picker(app, session_id)
 if run_id is None:
     st.stop()
-view = load_run(app.db, session_id, run_id)
+view = app.runs.view(session_id, run_id)
 closed = [x for x in view.trades if x.status == "CLOSED"]
 if not closed:
     st.info("No closed trades match this selection.")
     st.stop()
 NET = view.basis == "NET"
 PNL, MONEY = "Net P&L" if NET else "Gross P&L", st.column_config.NumberColumn(format="dollar")
-CHANCE_LIMIT = 5                            # In percent: the usual limit below which a difference is not put down to chance
-MOST_BARS = 12                              # With more groups, for example 60 symbols, the chart shows only the best and the worst
 with st.container(horizontal=True, gap="small"):
     if view.is_synthetic:
         st.badge("Demo data, not real results", icon=":material/science:", color="orange", help="This run includes synthetic demo trades.")
@@ -220,7 +215,7 @@ with findings_tab:
                      column_config={"Finding": st.column_config.TextColumn(width=620), "Type": st.column_config.TextColumn(width=190),
                                     "Level": st.column_config.TextColumn(width=70), "Strategy": st.column_config.TextColumn(width=80)})
     else:
-        st.success("Nothing unusual was found.")
+        st.success(NO_FINDINGS)
     if skipped:
         st.caption("Not checked, because no limit is set: " + ", ".join(x.split(".")[1].replace("_", " ") for x in skipped))
 with trades_tab:

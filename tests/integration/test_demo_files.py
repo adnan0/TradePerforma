@@ -16,13 +16,11 @@ from types import SimpleNamespace
 
 import pytest
 import yaml
+from parts import load_run, make_analysis, make_import_fix, make_import_trades
 from sqlalchemy import text
 
+from trade_performer.application.column_mapping import suggest_mapping
 from trade_performer.application.ports.market_data import Interval
-from trade_performer.application.use_cases.import_fix import ImportFix
-from trade_performer.application.use_cases.import_trades import ImportTrades
-from trade_performer.application.use_cases.read_run import load_run
-from trade_performer.application.use_cases.run_analysis import RunAnalysis
 from trade_performer.domain.algorithms import ALGORITHMS
 from trade_performer.domain.config import AnalysisConfig
 from trade_performer.domain.enums import (
@@ -40,11 +38,10 @@ from trade_performer.domain.enums import (
 )
 from trade_performer.domain.policies.validation import RowRules
 from trade_performer.domain.services.findings import FindingContext, evaluate
+from trade_performer.domain.services.fix_parser import parse_log
 from trade_performer.domain.services.sessions import MINUTE
 from trade_performer.domain.symbols import canonical_symbol
 from trade_performer.infrastructure.config.settings import ROOT
-from trade_performer.infrastructure.ingestion.fix_parser import parse_log
-from trade_performer.infrastructure.ingestion.tabular import suggest_mapping
 from trade_performer.infrastructure.market_data.router import MarketDataRouter
 from trade_performer.infrastructure.market_data.sources import PACK, SampleFileSource
 from trade_performer.infrastructure.models.order_cost_files import load_order_cost_model
@@ -62,7 +59,7 @@ spec.loader.exec_module(make)
 
 
 def load(db, clock, session_id, name, fmt=SourceFormat.CSV, tz="America/New_York"):
-    use_case, content = ImportTrades(db, clock), (SAMPLES / name).read_bytes()
+    use_case, content = make_import_trades(db, clock), (SAMPLES / name).read_bytes()
     suggestion = suggest_mapping(use_case.read(content, fmt))
     preview = use_case.preview(session_id, name, content, fmt, suggestion.mapping, RowRules(suggestion.profile, tz))
     return preview, use_case.commit(session_id, preview, is_synthetic=True)
@@ -71,7 +68,7 @@ def load(db, clock, session_id, name, fmt=SourceFormat.CSV, tz="America/New_York
 def analysis(db, clock):
     """With the offline prices and with the trained cost model, when they are installed."""
     router = MarketDataRouter([SampleFileSource(MARKET)], clock, SqlBarCache(db))
-    return RunAnalysis(db, router, clock, AnalysisConfig(), load_order_cost_model(ROOT / "data" / "models" / "order_cost"))
+    return make_analysis(db, router, clock, AnalysisConfig(), load_order_cost_model(ROOT / "data" / "models" / "order_cost"))
 
 
 @pytest.fixture(scope="module")
@@ -165,7 +162,7 @@ def test_rows_with_errors_and_finished_trades(db, clock, session_id):
 
 def test_the_fix_log(db, clock, session_id):
     content = (SAMPLES / "demo_orders.fix").read_bytes()
-    r = ImportFix(db, clock).execute(session_id, "demo_orders.fix", content, is_synthetic=True)
+    r = make_import_fix(db, clock).execute(session_id, "demo_orders.fix", content, is_synthetic=True)
     assert r.status_counts[FixStatus.REPLAY] == 1 and r.status_counts[FixStatus.BAD_CHECKSUM] == 1
     assert not r.warnings and not any(o.warnings for o in r.orders)
     orders = {o.root_cl_ord_id: o for o in r.orders}

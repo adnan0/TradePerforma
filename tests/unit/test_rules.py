@@ -4,6 +4,8 @@ from decimal import Decimal as D
 import pytest
 from helpers import fill, utc
 
+from trade_performer.application.column_mapping import suggest_mapping
+from trade_performer.application.ports.files import UnsupportedFormat
 from trade_performer.application.use_cases.trade_ticket import Leg, Ticket, TradeTickets
 from trade_performer.domain.config import AnalysisConfig, SessionConfig
 from trade_performer.domain.enums import FindingType, ImportProfile, MarketSession, PnlBasis, RecordStatus, Regime, Side
@@ -13,12 +15,12 @@ from trade_performer.domain.policies.validation import RowRules, validate_row
 from trade_performer.domain.services.execution_quality import BarSeries, assess_trade, planned_risk_reward
 from trade_performer.domain.services.findings import FindingContext, evaluate
 from trade_performer.domain.services.fix_lifecycle import LifecycleReconstructor
+from trade_performer.domain.services.fix_parser import parse_message
+from trade_performer.domain.services.fix_writer import fix_message
 from trade_performer.domain.services.regime import classify_regime
 from trade_performer.domain.services.sessions import SessionClock
 from trade_performer.domain.services.trade_builder import build_trades
-from trade_performer.infrastructure.ingestion.fix_parser import parse_message
-from trade_performer.infrastructure.ingestion.fix_writer import fix_message
-from trade_performer.infrastructure.ingestion.tabular import UnsupportedFormat, read_csv, read_json, suggest_mapping
+from trade_performer.infrastructure.ingestion.tabular import read_csv, read_json
 
 NY = RowRules(ImportProfile.EXECUTION, "America/New_York")
 ROW = {"symbol": "TESTA", "side": "BUY", "quantity": "10", "price": "50", "executed_at": "2026-12-14 09:35:00"}

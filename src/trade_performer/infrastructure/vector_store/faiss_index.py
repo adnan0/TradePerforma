@@ -22,6 +22,7 @@ class FaissIndex:
         return self._folder / "chunks.faiss", self._folder / "manifest.json"
 
     def build(self, ids: Sequence[int], vectors: np.ndarray) -> None:
+        vectors = np.asarray(vectors)
         index = faiss.IndexIDMap2(faiss.IndexFlatIP(vectors.shape[1]))
         index.add_with_ids(vectors, np.asarray(ids, dtype="int64"))
         self._write(index)

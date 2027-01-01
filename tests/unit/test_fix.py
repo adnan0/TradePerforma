@@ -9,8 +9,8 @@ from trade_performer.domain.algorithms import ALGORITHMS
 from trade_performer.domain.enums import ExecutionState, ExecutionType, FixStatus, OrderStatus
 from trade_performer.domain.fix_tags import APP_ID, NO_BROKER, meaning, tag_name
 from trade_performer.domain.services.fix_lifecycle import LifecycleReconstructor
-from trade_performer.infrastructure.ingestion.fix_parser import parse_log, parse_message
-from trade_performer.infrastructure.ingestion.fix_writer import fix_message, fix_value, is_safe
+from trade_performer.domain.services.fix_parser import parse_log, parse_message
+from trade_performer.domain.services.fix_writer import fix_message, fix_value, is_safe
 
 GF02 = (FIXTURES / "gf02.fix").read_text().split()
 

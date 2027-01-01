@@ -2,8 +2,8 @@
 import logging
 
 import streamlit as st
-from sqlalchemy.exc import OperationalError
 
+from trade_performer.application.errors import DatabaseUnavailable
 from trade_performer.ui.common import DISCLAIMER, get_app, show_logo
 
 st.set_page_config(page_title="TRADE PERFORMER", page_icon=":material/query_stats:", layout="wide")
@@ -11,10 +11,9 @@ show_logo()
 
 try:
     show_events = get_app().flags.is_enabled()
-except OperationalError as exc:                 # The first question to the database
-    logging.getLogger("trade_performer").error("The database does not answer: %s", exc.orig)
-    st.error("The app cannot reach its database. Start Docker Desktop, wait until it is running, and reload this page. If this does not help, or if you work without Docker, "
-             "see \"Set up\" in README.md. The exact reason is in the terminal.")
+except DatabaseUnavailable as exc:              # The first question to the database
+    logging.getLogger("trade_performer").error("The database does not answer: %s", exc.__cause__)
+    st.error(exc.message)
     st.stop()
 
 # The files are in `views/` because Streamlit builds its own menu from any folder called `pages`, whatever is chosen here.

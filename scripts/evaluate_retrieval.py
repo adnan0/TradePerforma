@@ -10,7 +10,8 @@ from statistics import median
 
 import yaml
 
-from trade_performer.application.use_cases.research import TOP_K, Research
+from trade_performer.application.use_cases.research import TOP_K
+from trade_performer.bootstrap import make_research
 from trade_performer.infrastructure.config.settings import ROOT, get_settings
 from trade_performer.infrastructure.llm.embeddings import make_embedder
 from trade_performer.infrastructure.persistence.database import Database
@@ -63,7 +64,7 @@ def main(argv: list[str] | None = None) -> int:
     name = parser.parse_args(argv).track
     s = get_settings()
     embedder = make_embedder(s)
-    research = Research(Database(s.database_url.get_secret_value()), embedder, s.path(s.faiss_index_path))
+    research = make_research(Database(s.database_url.get_secret_value()), embedder, s.path(s.faiss_index_path))
     if not research.index_is_current():
         print("The search index does not match the library or the model. Run scripts/ingest_research.py first.")
         return 1

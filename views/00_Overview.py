@@ -1,9 +1,9 @@
 import pandas as pd
 import streamlit as st
 
-from trade_performer.application.use_cases.read_run import load_run
 from trade_performer.application.use_cases.trade_ticket import TICKET
-from trade_performer.infrastructure.persistence import repository as repo
+from trade_performer.presenters.imports import IMPORT_STATUS
+from trade_performer.presenters.results import NO_FINDINGS
 from trade_performer.ui.charts import running_total
 from trade_performer.ui.common import (
     counted,
@@ -17,12 +17,10 @@ from trade_performer.ui.common import (
     sentence,
     session_picker,
     show_errors,
-    user_id,
     value_text,
 )
 
 app = get_app()
-STATUS = {"COMPLETED": "Imported", "NOTHING_ACCEPTED": "No usable rows", "FAILED": "Failed, nothing stored"}
 
 
 def new_session() -> None:
@@ -30,20 +28,20 @@ def new_session() -> None:
         name = st.text_input("Session name", placeholder="Q1 execution review")
         simulated = st.checkbox("Simulated trading", help="Marks every result of this session as simulated, not live, trading")
         if st.form_submit_button("Create session", type="primary"):
-            if name.strip():
-                with app.db.session() as s:
-                    st.session_state.session_id = repo.create_session(s, user_id(app), name.strip(), simulated).session_id
+            if not name.strip():
+                st.warning("Give the session a name.")
+                return
+            with show_errors():
+                st.session_state.session_id = app.sessions.create(name, simulated).session_id
                 forget_choices()
                 st.rerun()
-            st.warning("Give the session a name.")
 
 
 def delete_session(session_id) -> None:
     st.write("This removes the session's imports, results, and conversations. It cannot be undone. Your original files are not touched.")
     sure = st.checkbox("Yes, delete everything in this session", key=f"sure_{session_id}")
     if st.button("Delete session", disabled=not sure):
-        with app.db.session() as s:
-            repo.delete_session(s, user_id(app), session_id)
+        app.sessions.delete(session_id)
         st.session_state.pop("session_id", None)
         forget_choices()
         st.rerun()
@@ -68,7 +66,7 @@ def latest_results(view) -> None:
         st.subheader("Findings to review", anchor=False)
         kinds = pd.Series([f.finding_type for f in view.findings], dtype=str).value_counts()
         if kinds.empty:
-            st.write("Nothing unusual was found.")
+            st.write(NO_FINDINGS)
         else:
             st.dataframe([{"Finding": value_text(k), "Count": int(n)} for k, n in kinds.items()], hide_index=True,
                          column_config={"Count": st.column_config.NumberColumn(width="small")})
@@ -100,10 +98,10 @@ with st.container(horizontal=True, horizontal_alignment="distribute", vertical_a
             new_session()
         with st.popover("Delete session", icon=":material/delete:", type="tertiary"), show_errors():
             delete_session(session_id)
-with show_errors(), app.db.session() as s:
-    imports, runs = repo.list_imports(s, session_id), repo.list_runs(s, session_id)
+with show_errors():
+    imports, runs = app.blotter.imports(session_id), app.runs.list(session_id)
 
-view = load_run(app.db, session_id, run_id) if run_id else None
+view = app.runs.view(session_id, run_id) if run_id else None
 if view and any(x.status == "CLOSED" for x in view.trades):
     if view.is_synthetic:
         st.badge("Demo data, not real results", icon=":material/science:", color="orange")
@@ -123,7 +121,7 @@ with left:
     tickets = sum(i.profile == TICKET and i.accepted_count > 0 for i in imports)
     imports = [i for i in imports if i.profile != TICKET]
     if imports:
-        st.dataframe([{"File": i.file_name, "Status": STATUS.get(i.status, i.status), "Accepted": i.accepted_count, "Rejected": i.rejected_count,
+        st.dataframe([{"File": i.file_name, "Status": IMPORT_STATUS.get(i.status, i.status), "Accepted": i.accepted_count, "Rejected": i.rejected_count,
                        "Duplicates": i.duplicate_count, "Imported": local_time(i.created_at), "Demo": i.is_synthetic, "Format": i.source_format} for i in imports], hide_index=True)
     else:
         st.info("Nothing has been imported yet.")

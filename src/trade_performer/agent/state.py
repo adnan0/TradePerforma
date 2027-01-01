@@ -1,30 +1,11 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 from typing import Any, Literal, TypedDict
 from uuid import UUID
 
+from trade_performer.application.ports.assistant import ToolResult
+
 Intent = Literal["ANALYTICS", "RESEARCH", "MIXED", "MARKET_DATA", "EVENT", "UNSUPPORTED"]
-TOOL_TEXT = {"trade_efficiency_calculator": "Your results", "regime_alignment_checker": "Trend alignment", "market_data_retriever": "Market prices",
-             "order_cost_estimator": "Order costs", "strategy_knowledge_search": "Your trading rules", "financial_research_search": "Knowledge base",
-             "historical_event_comparator": "Historical events"}
-
-
-def tool_text(name: str) -> str:
-    """The name of a tool on screen."""
-    return TOOL_TEXT.get(name, name.replace("_", " ").capitalize())
-
-
-@dataclass(slots=True)
-class ToolResult:
-    """What a tool returned. `data` is shown to the model; `numbers` may be quoted in the answer."""
-    tool: str
-    arguments: dict[str, Any]
-    ok: bool
-    data: Any = None
-    error_code: str | None = None
-    error: str | None = None
-    citations: list[dict[str, Any]] = field(default_factory=list)
 
 
 class AgentState(TypedDict, total=False):

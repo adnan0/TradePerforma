@@ -12,16 +12,15 @@ import zipfile
 import yaml
 
 from trade_performer.application.errors import AppError
+from trade_performer.application.passages import CHUNK_TOKENS, OVERLAP_TOKENS
 from trade_performer.application.use_cases.search_training import (
     check_split,
     fingerprint,
     has_content,
-    load_catalogue,
-    load_passages,
 )
 from trade_performer.infrastructure.config.settings import ROOT, get_settings
-from trade_performer.infrastructure.ingestion.pdf_text import CHUNK_TOKENS, OVERLAP_TOKENS
 from trade_performer.infrastructure.persistence.database import Database
+from trade_performer.infrastructure.persistence.library import load_catalogue, load_passages
 
 RESEARCH, TRAINING, OUT = ROOT / "data" / "research", ROOT / "data" / "training", ROOT / ".local" / "training"
 QUESTIONS = ROOT / "tests" / "evaluation" / "passage_questions.yaml"

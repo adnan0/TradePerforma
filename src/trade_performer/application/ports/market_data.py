@@ -1,15 +1,18 @@
 """Contract between the application and market-data sources (TIP Section 6.4)."""
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
 from typing import Protocol
 from uuid import UUID
 
 from trade_performer.domain.models import Bar
+from trade_performer.domain.services.sessions import SessionClock
+
+from ..errors import DataUnavailable
 
 
 class Interval(StrEnum):
@@ -97,3 +100,31 @@ class BarCache(Protocol):
 
     def missing(self, source: MarketDataSource, requests: Sequence[BarRequest]) -> list[BarRequest]:
         """The requests that have no stored result."""
+
+
+class StockPrices(Protocol):
+    """The prices of one symbol. Raises DataUnavailable with the reasons when there are none."""
+
+    def daily_range(self, symbol: str, first: date, last: date) -> MarketDataResult: ...
+
+    def minute_day(self, symbol: str, day: date, only: Span | None = None) -> MarketDataResult:
+        """All one-minute bars that belong to a trade date, from 20:00 the evening before. `only` is the part that the caller needs."""
+
+
+class MarketPrices(StockPrices, Protocol):
+    """All sources together, as the use cases ask for prices. The adapter is `infrastructure/market_data/router.py`. One source serves a whole request, and the
+    result says which one. When many prices are asked for, DataUnavailable is not raised but stands in the place of a result."""
+    clock: SessionClock
+    sources: Sequence[MarketDataSource]         # Empty when no provider is set up
+
+    def latest(self, symbol: str) -> LatestPrice: ...
+
+    def daily_histories(self, symbol: str, periods: Sequence[tuple[date, date]], lookback: int) -> list[MarketDataResult]:
+        """For periods that will be compared, all from one source. Each covers `lookback` trading days before its first day up to the day before its last day.
+        Raises DataUnavailable when no source has all of them."""
+
+    def daily_history_by_symbol(self, periods: Mapping[str, tuple[date, date]], lookback: int) -> dict[str, MarketDataResult | DataUnavailable]:
+        """The same for many symbols with one period each: symbol -> first and last day."""
+
+    def minute_days(self, wanted: Mapping[tuple[str, date], Span | None]) -> dict[tuple[str, date], MarketDataResult | DataUnavailable]:
+        """Like `minute_day`, for many symbols and days, each with the part that is needed."""

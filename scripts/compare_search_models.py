@@ -13,11 +13,12 @@ import numpy as np
 import yaml
 
 from trade_performer.application.errors import AppError
-from trade_performer.application.use_cases.research import Research
-from trade_performer.application.use_cases.search_training import compare, fingerprint, load_passages, score_model
+from trade_performer.application.use_cases.search_training import compare, fingerprint, score_model
+from trade_performer.bootstrap import make_research
 from trade_performer.infrastructure.config.settings import ROOT, get_settings
 from trade_performer.infrastructure.llm.embeddings import LocalEmbedder, make_embedder
 from trade_performer.infrastructure.persistence.database import Database
+from trade_performer.infrastructure.persistence.library import load_passages
 
 EVALUATION, CACHE = ROOT / "tests" / "evaluation", ROOT / ".local" / "evaluation" / "vectors"
 
@@ -87,7 +88,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     current = make_embedder(s)
     try:
-        stored = current_vectors(Research(db, current, s.path(s.faiss_index_path)), passages)
+        stored = current_vectors(make_research(db, current, s.path(s.faiss_index_path)), passages)
     except AppError as e:
         print(e.message)
         return 2

@@ -32,11 +32,11 @@ from trade_performer.domain.algorithms import ALGORITHMS, PARAMETERS, PARTICIPAT
 from trade_performer.domain.config import RegimeConfig, VolatilityConfig
 from trade_performer.domain.enums import Regime
 from trade_performer.domain.models import DailyBar
+from trade_performer.domain.services.fix_parser import SOH
+from trade_performer.domain.services.fix_writer import fix_message
 from trade_performer.domain.services.regime import classify_regime
 from trade_performer.domain.services.sessions import SessionClock
 from trade_performer.infrastructure.config.settings import ROOT, get_settings
-from trade_performer.infrastructure.ingestion.fix_parser import SOH
-from trade_performer.infrastructure.ingestion.fix_writer import fix_message
 
 OUT, PRICES = ROOT / "data" / "samples", ROOT / ".local" / "demo_prices"
 NY, SECOND, MINUTE = ZoneInfo("America/New_York"), timedelta(seconds=1), timedelta(minutes=1)

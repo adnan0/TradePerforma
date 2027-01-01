@@ -8,19 +8,16 @@ from datetime import UTC, date, datetime
 from statistics import mean, stdev
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, select
-from sqlalchemy.dialects.postgresql import insert
-
 from trade_performer.domain.config import EventsConfig
 from trade_performer.domain.enums import RunType
-from trade_performer.domain.models import FORMULA_VERSION, Bar
+from trade_performer.domain.models import Bar
 from trade_performer.domain.services.sessions import SessionClock
-from trade_performer.infrastructure.market_data.router import MarketDataRouter
-from trade_performer.infrastructure.persistence import repository as repo
-from trade_performer.infrastructure.persistence import tables as t
-from trade_performer.infrastructure.persistence.database import Database
 
 from ..errors import AppError, DataUnavailable, FeatureDisabled, MaintainerOnly
+from ..jsonable import jsonable
+from ..ports.events import EventStore, FlagStore, HistoricalEvent
+from ..ports.market_data import MarketPrices
+from ..ports.runs import NewRun, RunStore
 
 FLAG = "historical_event_comparison_enabled"
 USER_METRICS = ("trade_count", "win_rate", "expectancy_per_trade", "total_pnl", "max_drawdown")
@@ -29,21 +26,17 @@ USER_METRICS = ("trade_count", "win_rate", "expectancy_per_trade", "total_pnl", 
 class FeatureFlags:
     """The value from the settings file counts until an administrator changes the switch. Only a change is stored."""
 
-    def __init__(self, db: Database, initial: bool):
-        self._db, self._initial = db, initial
+    def __init__(self, store: FlagStore, initial: bool):
+        self._store, self._initial = store, initial
 
     def is_enabled(self) -> bool:
-        with self._db.session() as s:
-            row = s.get(t.FeatureSetting, FLAG)
-            return self._initial if row is None else row.boolean_value
+        changed = self._store.flag(FLAG)
+        return self._initial if changed is None else changed
 
     def set(self, value: bool, is_maintainer: bool) -> None:
         if not is_maintainer:
             raise MaintainerOnly("Only an administrator can change this setting.")
-        new = {"boolean_value": value, "updated_at": datetime.now(UTC), "updated_by": "maintainer"}
-        with self._db.session() as s:
-            s.execute(insert(t.FeatureSetting).values(setting_key=FLAG, **new).on_conflict_do_update(index_elements=["setting_key"], set_=new))
-            repo.audit(s, "maintainer", "SET_FLAG", FLAG, "ON" if value else "OFF")
+        self._store.set_flag(FLAG, value)
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,7 +65,7 @@ class EventComparison:
     limitations: list[str] = field(default_factory=list)
 
     def as_dict(self) -> dict:
-        return repo.jsonable({k: v for k, v in asdict(self).items()})
+        return jsonable(asdict(self))
 
 
 def period_context(bars: Sequence[Bar], start: date, end: date, context_sessions: int) -> PeriodContext:
@@ -96,8 +89,8 @@ def period_context(bars: Sequence[Bar], start: date, end: date, context_sessions
 
 
 class CompareHistoricalEvent:
-    def __init__(self, db: Database, router: MarketDataRouter, clock: SessionClock, config: EventsConfig, flags: FeatureFlags):
-        self._db, self._router, self._clock, self._config, self.flags = db, router, clock, config, flags
+    def __init__(self, events: EventStore, runs: RunStore, prices: MarketPrices, clock: SessionClock, config: EventsConfig, flags: FeatureFlags):
+        self._events, self._runs, self._prices, self._clock, self._config, self.flags = events, runs, prices, clock, config, flags
 
     def enabled(self) -> bool:
         return self.flags.is_enabled()
@@ -106,15 +99,13 @@ class CompareHistoricalEvent:
         if not self.enabled():
             raise FeatureDisabled("Historical event comparison is turned off.")
 
-    def active_events(self) -> list[t.HistoricalEvent]:
+    def active_events(self) -> list[HistoricalEvent]:
         self._require_enabled()
-        with self._db.session() as s:
-            return list(s.scalars(select(t.HistoricalEvent).where(t.HistoricalEvent.is_active).order_by(t.HistoricalEvent.start_date)))
+        return self._events.active()
 
     def by_name(self, name: str, symbol: str, session_id: UUID, run_id: UUID) -> EventComparison:
         self._require_enabled()
-        with self._db.session() as s:
-            found = s.scalars(select(t.HistoricalEvent).where(t.HistoricalEvent.is_active, t.HistoricalEvent.name.icontains(name, autoescape=True))).all()
+        found = self._events.active(name)
         if len(found) != 1:
             raise AppError("No single active event matches that name.", "UNKNOWN_EVENT")
         return self.execute(found[0].event_id, symbol, session_id, run_id)
@@ -122,21 +113,17 @@ class CompareHistoricalEvent:
     def execute(self, event_id: UUID, symbol: str, session_id: UUID, run_id: UUID) -> EventComparison:
         self._require_enabled()
         started = datetime.now(UTC)
-        with self._db.session() as s:
-            run = repo.get_run(s, run_id, session_id)
-            event = s.get(t.HistoricalEvent, event_id)
-            if event is None or not event.is_active:
-                raise AppError("This event is not active.", "UNKNOWN_EVENT")
-            r = t.TradeRow
-            first, last = s.execute(select(func.min(r.entry_at), func.max(func.coalesce(r.exit_at, r.entry_at))).where(r.run_id == run_id)).one()
-            if first is None:
-                raise AppError("This run has no trades.", "NO_DATA")
-            symbol_days = [self._clock.classify(x)[0] for x in s.scalars(select(r.entry_at).where(r.run_id == run_id, r.symbol == symbol))]
-            m = t.ExecutionMetric
-            rows = s.scalars(select(m).where(m.run_id == run_id, m.trade_id.is_(None), m.group_by.is_(None), m.metric_name.in_(USER_METRICS)))
-            user = {x.metric_name: {"value": None if x.value is None else f"{x.value:.2f}", "unit": x.unit, "sample_size": x.sample_size} for x in rows}
-        periods = [(event.start_date, event.end_date), (self._clock.classify(first)[0], self._clock.classify(last)[0])]
-        data = self._router.daily_histories(symbol, [(a, self._clock.next_session(b)) for a, b in periods], self._config.context_sessions)
+        run, event = self._runs.run(session_id, run_id), self._events.event(event_id)
+        if event is None or not event.is_active:
+            raise AppError("This event is not active.", "UNKNOWN_EVENT")
+        if (traded := self._runs.period(run_id)) is None:
+            raise AppError("This run has no trades.", "NO_DATA")
+        symbol_days = [self._clock.classify(x)[0] for x in self._runs.entry_times(run_id, symbol)]
+        user = {x.metric_name: {"value": None if x.value is None else f"{x.value:.2f}", "unit": x.unit, "sample_size": x.sample_size}
+                for x in self._runs.metrics(run_id, USER_METRICS)}
+        first, last = (self._clock.classify(x)[0] for x in traded)
+        periods = [(event.start_date, event.end_date), (first, last)]
+        data = self._prices.daily_histories(symbol, [(a, self._clock.next_session(b)) for a, b in periods], self._config.context_sessions)
         contexts = []
         for (a, b), d in zip(periods, data):
             expected = len(self._clock.sessions_between(a, b))
@@ -157,10 +144,8 @@ class CompareHistoricalEvent:
             limits.append("You have no trades during the event in this run. The comparison uses market data only.")
         result = EventComparison(uuid4(), event.name, symbol, data[0].provider, data[0].coverage_label, data[0].adjustment_mode, *contexts, user, overlap,
                                  limits)
-        with self._db.session() as s:
-            s.add(t.AnalysisRun(run_id=result.run_id, session_id=session_id, run_type=RunType.EVENT_COMPARISON.value, import_ids=run.import_ids,
-                                event_id=event_id, parameters=repo.jsonable({"base_run_id": run_id, "symbol": symbol, "result": result.as_dict()}),
-                                formula_version=FORMULA_VERSION, status="COMPLETED", warnings=limits, started_at=started, finished_at=datetime.now(UTC)))
+        parameters = jsonable({"base_run_id": run_id, "symbol": symbol, "result": result.as_dict()})
+        self._runs.save(NewRun(result.run_id, session_id, RunType.EVENT_COMPARISON, run.import_ids, parameters, limits, started, datetime.now(UTC), event_id))
         return result
 
 

@@ -3,25 +3,22 @@ so there is only one way in which fills are checked, stored, and traced back."""
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from itertools import count
 from uuid import UUID, uuid4
-
-from sqlalchemy import delete, select
 
 from trade_performer.domain import fix_tags as tags
 from trade_performer.domain.algorithms import ALGORITHMS, PARAMETERS, PARTICIPATION_RATE, Kind
 from trade_performer.domain.enums import FixStatus, ImportProfile, Side
 from trade_performer.domain.models import Execution, FieldError
 from trade_performer.domain.policies.validation import RowRules, read_time, validate_row
-from trade_performer.infrastructure.ingestion.fix_writer import fix_message, fix_value, is_safe
-from trade_performer.infrastructure.persistence import repository as repo
-from trade_performer.infrastructure.persistence import tables as t
-from trade_performer.infrastructure.persistence.database import Database
+from trade_performer.domain.services.fix_writer import fix_message, fix_value, is_safe
+from trade_performer.domain.symbols import canonical_symbol
 
-from ..errors import ImportRejected, RepeatImport, WrongSession
+from ..errors import ImportRejected, RepeatImport
+from ..ports.trades import TradeStore
 from .import_fix import ImportFix
 
 TICKET, TICKET_NAME = "TICKET", "Trade ticket"          # Stored as profile and file name. The profile of a file is a member of ImportProfile
@@ -68,8 +65,8 @@ class Ticket:
 
 
 class TradeTickets:
-    def __init__(self, db: Database, import_fix: ImportFix, timezone: str, now: Callable[[], datetime] = lambda: datetime.now(UTC)):
-        self._db, self._import, self._timezone, self._now = db, import_fix, timezone, now
+    def __init__(self, store: TradeStore, import_fix: ImportFix, timezone: str, now: Callable[[], datetime] = lambda: datetime.now(UTC)):
+        self._store, self._import, self._timezone, self._now = store, import_fix, timezone, now
 
     def check(self, ticket: Ticket) -> list[str]:
         """What has to be corrected before the ticket can be saved."""
@@ -79,13 +76,22 @@ class TradeTickets:
         """The FIX messages of a ticket that has no problems."""
         return self._write(ticket, self._read(ticket)[0])
 
+    def draft(self, ticket: Ticket) -> list[str]:
+        """The messages as far as the ticket is filled in, for the screen while a person still types. What is missing or wrong is left out. They are never stored."""
+        fills, problems = self._read(ticket)
+        if not problems:
+            return self._write(ticket, fills)
+        typed = [ticket.broker, ticket.strategy, *(x for _, leg in ticket.orders for x in (leg.exec_id, *leg.settings.values()) if isinstance(x, str))]
+        if not all(map(is_safe, typed)):                    # Such a text could look like another tag
+            return []
+        return self._write(ticket, [self._sketch(ticket, side, leg, closing=number == 1) for number, (side, leg) in enumerate(ticket.orders)])
+
     def save(self, session_id: UUID, ticket: Ticket, *, confirm_repeat: bool = False) -> UUID:
         """Store the ticket and return the ID of its opening fill."""
         fills, problems = self._read(ticket)
         if problems:
             raise ImportRejected(". ".join(problems) + ".")
-        with self._db.session() as s:
-            stored = {_same(e) for e in repo.load_executions(s, session_id)}
+        stored = {_same(e) for e in self._store.fills(session_id)}
         repeat = next((e for e in fills if _same(e) in stored), None)
         if repeat and not confirm_repeat:
             raise RepeatImport(f"The blotter already has a fill with the same symbol, side, quantity, price, time, and broker: "
@@ -101,16 +107,7 @@ class TradeTickets:
 
     def delete(self, session_id: UUID, import_id: UUID) -> None:
         """Remove a ticket with its messages and fills. Earlier runs keep their figures and get a notice."""
-        with self._db.session() as s:
-            row, e = s.get(t.DataImport, import_id), t.ExecutionRow
-            if row is None or row.session_id != session_id or row.profile != TICKET:
-                raise WrongSession("This trade ticket does not belong to the current session.")
-            orders = select(e.lifecycle_id).where(e.import_id == import_id)
-            s.execute(delete(t.FixOrderLifecycle).where(t.FixOrderLifecycle.lifecycle_id.in_(orders)))     # With its fills
-            s.execute(delete(t.DataImport).where(t.DataImport.import_id == import_id))                    # With its messages
-            for run in s.scalars(select(t.AnalysisRun).where(t.AnalysisRun.import_ids.contains([import_id]))):
-                run.warnings = [*(w for w in run.warnings if w != DELETED), DELETED]
-            repo.audit(s, "user", "DELETE_TICKET", str(import_id), "COMPLETED")
+        self._store.delete_ticket(session_id, import_id, TICKET, DELETED)
 
     # ---- checks
     def _read(self, x: Ticket) -> tuple[list[Execution], list[str]]:
@@ -127,14 +124,31 @@ class TradeTickets:
             problems.append("The closing order must be filled after the opening order")
         return fills, list(dict.fromkeys(problems))
 
-    def _read_order(self, x: Ticket, side: Side, leg: Leg, closing: bool) -> tuple[Execution | None, list[str]]:
-        """The same rules as for a row of a file, and those that only a ticket can check."""
+    def _check_row(self, x: Ticket, side: Side, leg: Leg, closing: bool) -> tuple[list[Execution], list[FieldError]]:
+        """The same rules as for a row of a file."""
         limit = leg.limit_price if leg.order_type in (LIMIT, STOP_LIMIT) else None
         values = {"symbol": x.symbol, "side": side.value, "quantity": x.quantity, "price": leg.price, "executed_at": leg.filled_at, "order_time": leg.order_time,
                   "limit_price": limit, "fees": leg.fees, "broker": x.broker, "strategy_id": x.strategy}
         if not closing:
             values |= {"planned_stop_price": x.planned_stop, "planned_target_price": x.planned_target}
-        found, errors = validate_row({k: str(v) for k, v in values.items() if v is not None}, RowRules(ImportProfile.EXECUTION, self._timezone))
+        return validate_row({k: str(v) for k, v in values.items() if v is not None}, RowRules(ImportProfile.EXECUTION, self._timezone))
+
+    def _sketch(self, x: Ticket, side: Side, leg: Leg, closing: bool) -> Execution:
+        """An order with the entries that are in order so far. The others are None, although a stored fill always has them."""
+        found, errors = self._check_row(x, side, leg, closing)
+        if found:
+            return found[0]
+        wrong = {e.field for e in errors}
+        values = {"quantity": x.quantity, "price": leg.price, "limit_price": leg.limit_price if leg.order_type in (LIMIT, STOP_LIMIT) else None, "fees": leg.fees,
+                  **({} if closing else {"planned_stop_price": x.planned_stop, "planned_target_price": x.planned_target})}
+        times = {name: read_time(name, value, self._timezone)[0] for name, value in (("executed_at", leg.filled_at), ("order_time", leg.order_time)) if value and name not in wrong}
+        blank = Execution(None if "symbol" in wrong else canonical_symbol(x.symbol.strip().upper()), side, None, None, None, strategy_id=x.strategy.strip() or None)
+        return replace(blank, **{k: v for k, v in values.items() if k not in wrong}, **times)
+
+    def _read_order(self, x: Ticket, side: Side, leg: Leg, closing: bool) -> tuple[Execution | None, list[str]]:
+        """The rules for a row of a file, and those that only a ticket can check."""
+        limit = leg.limit_price if leg.order_type in (LIMIT, STOP_LIMIT) else None
+        found, errors = self._check_row(x, side, leg, closing)
         problems = [_in_words(e) for e in errors if not (closing and e.field in SHARED)]
         if limit is None and leg.order_type in (LIMIT, STOP_LIMIT):
             problems.append("Limit price is required for this order type")

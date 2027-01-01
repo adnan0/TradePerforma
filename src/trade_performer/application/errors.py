@@ -18,6 +18,19 @@ class RepeatImport(AppError):
     code = "REPEAT_IMPORT"
 
 
+class InvalidEntry(AppError):
+    """Something that a person typed or chose cannot be used. The message says what to change."""
+    code = "INVALID_ENTRY"
+
+
+class NotFound(AppError):
+    code = "NOT_FOUND"
+
+
+class DatabaseUnavailable(AppError):
+    code = "DATABASE_UNAVAILABLE"
+
+
 class DataUnavailable(AppError):
     code = "DATA_UNAVAILABLE"
 

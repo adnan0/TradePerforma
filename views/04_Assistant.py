@@ -1,6 +1,6 @@
 import streamlit as st
 
-from trade_performer.agent.state import tool_text
+from trade_performer.application.ports.assistant import tool_text
 from trade_performer.ui.common import (
     get_app,
     page_header,

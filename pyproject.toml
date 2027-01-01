@@ -29,6 +29,9 @@ dependencies = [
   "databento>=0.94",
   "alpaca-py>=0.45",
   "httpx",
+  "fastapi>=0.169,<1",
+  "uvicorn>=0.58,<1",
+  "python-multipart>=0.0.37",
 ]
 
 [project.optional-dependencies]

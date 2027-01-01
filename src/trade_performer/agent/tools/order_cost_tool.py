@@ -11,17 +11,16 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from trade_performer.application.errors import AppError, DataUnavailable
 from trade_performer.application.order_costs import stock_figures
-from trade_performer.application.ports.market_data import MarketDataResult
+from trade_performer.application.ports.market_data import MarketDataResult, MarketPrices
 from trade_performer.domain.services.order_cost import SESSIONS, CostEstimate, OrderCostModel, StockFigures
 from trade_performer.domain.services.sessions import FULL_DAY
 from trade_performer.domain.symbols import canonical_symbol
-from trade_performer.infrastructure.market_data.router import MarketDataRouter
 
 EXAMPLE_ORDER = 10_000                          # USD, when the question names no size
 OPENS, MOVE_MINUTES = 9 * 60 + 30, 5            # The regular open in New York, in minutes, and the time for which the usual price movement is given
 DAY_TIMES = {"09:31": "just after the open", "10:00": "", "12:30": "midday", "15:30": "", "15:55": "just before the close"}
 ZONE, REGULAR = "New York time", "09:30 to 16:00 New York time"
-NO_BARS = "No bars were returned"              # Reason of the router when a source answers without prices
+NO_BARS = "No bars were returned"              # Reason that the port `MarketPrices` gives when a source answers without prices
 
 
 class OrderCostArgs(BaseModel):
@@ -122,10 +121,10 @@ def _notes(a: OrderCostArgs, minute: int | None, cost: CostEstimate, stock: Stoc
 
 
 class _Prices:
-    """The router for one question. It keeps the last answer, because the result also says where the price comes from, and the reasons why there are no prices."""
+    """The prices for one question. It keeps the last answer, because the result also says where the price comes from, and the reasons why there are no prices."""
 
-    def __init__(self, router: MarketDataRouter):
-        self._router, self.answer, self.reasons = router, None, []
+    def __init__(self, prices: MarketPrices):
+        self._prices, self.answer, self.reasons = prices, None, []
 
     def _ask(self, request, *args) -> MarketDataResult:
         try:
@@ -136,16 +135,16 @@ class _Prices:
         return self.answer
 
     def daily_range(self, *args) -> MarketDataResult:
-        return self._ask(self._router.daily_range, *args)
+        return self._ask(self._prices.daily_range, *args)
 
     def minute_day(self, *args) -> MarketDataResult:
-        return self._ask(self._router.minute_day, *args)
+        return self._ask(self._prices.minute_day, *args)
 
 
-def _stock(model: OrderCostModel, router: MarketDataRouter, symbol: str) -> tuple[StockFigures, str | None]:
+def _stock(model: OrderCostModel, market: MarketPrices, symbol: str) -> tuple[StockFigures, str | None]:
     """The figures of the stock, and in words where its price comes from. None instead of words when the source does not allow the price on screen."""
-    prices, today = _Prices(router), datetime.now(router.clock.tz).date()
-    stock = stock_figures(model, prices, router.clock, symbol, today)
+    prices, today = _Prices(market), datetime.now(market.clock.tz).date()
+    stock = stock_figures(model, prices, market.clock, symbol, today)
     if stock is None and prices.answer:
         raise AppError(f"There are not enough prices with a trading volume to calculate the expected cost of an order in {symbol}.", "TOO_FEW_PRICES")
     if stock is None and any(NO_BARS in x for x in prices.reasons):                 # A source could be asked, and it does not know the symbol
@@ -157,12 +156,12 @@ def _stock(model: OrderCostModel, router: MarketDataRouter, symbol: str) -> tupl
     return stock, f"last daily close, {max(b.start for b in prices.answer.bars).date()}" if stock.days else "last price today, the first trading day"
 
 
-def estimate_order(a: OrderCostArgs, model: OrderCostModel | None, router: MarketDataRouter) -> dict:
+def estimate_order(a: OrderCostArgs, model: OrderCostModel | None, market: MarketPrices) -> dict:
     """The result for the assistant."""
     if model is None:
         raise AppError("Expected order costs are not available in this installation.", "NOT_AVAILABLE")
     symbol = canonical_symbol(a.symbol)
-    stock, price_from = _stock(model, router, symbol)
+    stock, price_from = _stock(model, market, symbol)
     value = a.quantity * stock.price if a.quantity else a.value_usd or EXAMPLE_ORDER
     shares, share_of_volume = a.quantity or value / stock.price, _percent(value / stock.dollar_volume)
 

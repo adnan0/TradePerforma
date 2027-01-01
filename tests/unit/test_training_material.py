@@ -4,8 +4,9 @@ from collections import Counter
 
 import yaml
 
-from trade_performer.application.use_cases.search_training import TRAINING_LICENCE, load_catalogue
+from trade_performer.application.use_cases.search_training import TRAINING_LICENCE
 from trade_performer.infrastructure.config.settings import ROOT
+from trade_performer.infrastructure.persistence.library import load_catalogue
 
 MATERIAL = yaml.safe_load((ROOT / "data" / "training" / "materials.yaml").read_text(encoding="utf-8"))
 PAPERS = MATERIAL["papers"]["files"]

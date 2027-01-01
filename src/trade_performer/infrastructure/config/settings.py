@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     historical_event_comparison_enabled: bool = False
     upload_max_mb: int = 25
     log_level: str = "INFO"
+    web_port: int = 8600                                # Of the website and its API
     databento_api_key: SecretStr | None = None
     twelve_data_api_key: SecretStr | None = None
     alpaca_api_key: SecretStr | None = None

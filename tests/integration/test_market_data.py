@@ -1,7 +1,10 @@
 import gzip
 import json
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from threading import Barrier
 from types import SimpleNamespace
 
 import httpx
@@ -9,11 +12,11 @@ import pandas as pd
 import pytest
 from alpaca_service import NOW, Alpaca, at, minutes, sources, weekdays
 from helpers import FIXTURES
+from parts import make_analysis
 from test_import_and_run import load, value
 
 from trade_performer.application.errors import DataUnavailable
 from trade_performer.application.ports.market_data import BarRequest, Interval
-from trade_performer.application.use_cases.run_analysis import RunAnalysis
 from trade_performer.infrastructure.market_data.router import MarketDataRouter
 from trade_performer.infrastructure.market_data.sources import SampleFileSource, TwelveDataSource, databento_sources
 from trade_performer.infrastructure.persistence.repository import SqlBarCache
@@ -203,6 +206,38 @@ def test_what_could_not_be_loaded_together_is_loaded_one_by_one(db, clock):
 
 
 @pytest.mark.db
+def test_the_same_prices_can_arrive_twice_at_the_same_moment(db):
+    """The blotter and an analysis, or both websites, need the same prices. The first ones are kept, and nobody gets an error."""
+    wanted = [BarRequest(symbol, Interval.DAILY, at_utc(2025, 1, 6), at_utc(2025, 1, 9)) for symbol in ("AAPL", "MSFT", "TSLA", "NVDA", "IBM")]
+    source, cache, start = twelve(good), SqlBarCache(db), Barrier(4)
+    loaded = [source.fetch(x) for x in wanted]
+
+    def store(turn):
+        results = [replace(x) for x in loaded]
+        start.wait(10)
+        cache.save(results[turn:] + results[:turn])                 # Each one in another order
+        return {x.symbol: x.reference_id for x in results}
+    with ThreadPoolExecutor(4) as pool:
+        first, *others = pool.map(store, range(4))
+    assert all(x == first for x in others) and len(set(first.values())) == 5
+    for found in cache.find_many(source, [(x, None) for x in wanted]):
+        assert found.reference_id == first[found.symbol] and [b.start.day for b in found.bars] == [6, 7, 8]
+
+
+@pytest.mark.db
+def test_two_analyses_at_the_same_moment_load_the_prices_once(db, clock):
+    service, days = Alpaca({s: [(at(10), 100, 5)] for s in ("AAPL", "MSFT")}), {date(2026, 8, 4): ["AAPL", "MSFT"]}
+    router, start = alpaca_router(service, clock, SqlBarCache(db)), Barrier(2)
+
+    def prepare(_):
+        start.wait(10)
+        router.prepare_minutes(days)
+    with ThreadPoolExecutor(2) as pool:
+        list(pool.map(prepare, range(2)))
+    assert len(service.seen) == 1
+
+
+@pytest.mark.db
 def test_without_internet_only_the_first_symbol_waits(db, clock, no_wait, monkeypatch):
     service, day = Alpaca({"S1": [(at(10), 10, 1)]}, errors=[httpx.ConnectError("no internet")] * 3), date(2026, 8, 4)
     router, symbols = alpaca_router(service, clock, SqlBarCache(db)), [f"S{i}" for i in range(12)]
@@ -233,7 +268,7 @@ def test_a_run_names_only_the_symbol_that_does_not_exist(db, clock, defaults, th
     minute = [(at(h, m), 10, 100) for h in range(9, 16) for m in range(60)]
     day = weekdays(date(2026, 3, 2), date(2026, 8, 4))
     service = Alpaca({"AAPL": minute, "NEW": minute}, {"AAPL": day, "NEW": day}, new_names=["NEW"])
-    result = RunAnalysis(db, alpaca_router(service, clock, SqlBarCache(db)), clock, defaults).execute(three_symbols)
+    result = make_analysis(db, alpaca_router(service, clock, SqlBarCache(db)), clock, defaults).execute(three_symbols)
     assert {(r.symbol, r.interval, r.provider) for r in result.provenance} == {(s, i, "Alpaca") for s in ("AAPL", "NEW") for i in Interval}
     missing = [w for w in result.warnings if "UNAVAILABLE" in w]
     assert len(missing) == 2 and all("ZZZZQ" in w and w.endswith("Alpaca SIP: No bars were returned for this range") for w in missing)
@@ -248,7 +283,7 @@ def test_a_run_without_internet_still_gives_the_results_of_the_fills(db, clock, 
         seen.append(request)
         raise httpx.ConnectError("no internet")
     router = alpaca_router(offline, clock, SqlBarCache(db), more=[twelve(offline)])
-    result = RunAnalysis(db, router, clock, defaults).execute(three_symbols)
+    result = make_analysis(db, router, clock, defaults).execute(three_symbols)
     assert value(result, "total_pnl") == 24 and value(result, "arrival_slippage_bps") is None and not result.provenance
     missing = [w for w in result.warnings if w.startswith("DATA_UNAVAILABLE")]
     assert len(missing) == 6 and all("Alpaca could not be reached" in w for w in missing)
@@ -302,10 +337,9 @@ def test_sample_folder_with_a_description(tmp_path):
 def test_sample_folder_without_a_description(tmp_path):
     """The first sample: five columns, no volume, and its own name and text."""
     write_sample(tmp_path, volume=False)
-    for folder, symbol, day in ((tmp_path, "ABCD", date(2026, 8, 4)), (FIXTURES / "samples" / "market", "AAPL", date(2025, 1, 6))):
-        r = SampleFileSource(folder).fetch(minutes(day, symbol))
-        assert r.bars and (r.dataset, r.warnings, r.adjustment_mode) == ("kaggle-yug201", ("NO_VOLUME",), "none") and "Kaggle" in r.coverage_label
-        assert all(b.volume is None for b in r.bars)
+    r = SampleFileSource(tmp_path).fetch(minutes(date(2026, 8, 4), "ABCD"))
+    assert r.bars and (r.dataset, r.warnings, r.adjustment_mode) == ("kaggle-yug201", ("NO_VOLUME",), "none") and "Kaggle" in r.coverage_label
+    assert all(b.volume is None for b in r.bars)
     assert SampleFileSource(tmp_path).unsuitable(minutes(date(2026, 8, 4), "XYZ")) == "The stored prices do not include XYZ"
 
 

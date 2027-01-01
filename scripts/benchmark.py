@@ -30,6 +30,8 @@ from trade_performer.infrastructure.persistence import repository as repo
 from trade_performer.infrastructure.persistence import tables as t
 from trade_performer.infrastructure.persistence.database import Database
 from trade_performer.infrastructure.persistence.repository import SqlBarCache
+from trade_performer.infrastructure.persistence.run_store import SqlRunStore
+from trade_performer.infrastructure.persistence.trade_store import SqlTradeStore
 
 NAME, SYMBOLS, DATES, LIMIT = "trade_performer_test_benchmark", 50, 250, 30
 
@@ -108,7 +110,7 @@ def main(scale: float) -> int:
         print(f"{len(fills)} fills, {len({s for s, _ in used})} symbols, {len({d for _, d in used})} dates, {bars:,} cached bars (prepared in {time.perf_counter() - start:.0f} s)")
         order_cost = load_order_cost_model(ROOT / "data/models/order_cost") or load_order_cost_model(ROOT / "tests/fixtures/order_cost")
         start, worked = time.perf_counter(), time.process_time()
-        r = RunAnalysis(db, MarketDataRouter([CacheOnly()], clock, SqlBarCache(db)), clock, AnalysisConfig(), order_cost).execute(session_id)
+        r = RunAnalysis(SqlTradeStore(db), SqlRunStore(db), MarketDataRouter([CacheOnly()], clock, SqlBarCache(db)), clock, AnalysisConfig(), order_cost).execute(session_id)
         took, worked = time.perf_counter() - start, time.process_time() - worked
         slippage, cost = (next(x.sample_size for x in r.metrics if x.metric_name == name and x.group_by is None) for name in ("arrival_slippage_bps", "expected_cost_bps"))
         print(f"Analysis took {took:.1f} s ({worked:.1f} s of processor time) for {len(r.trades)} trades, slippage known for {slippage}, expected cost for {cost} "
