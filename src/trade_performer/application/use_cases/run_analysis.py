@@ -23,6 +23,7 @@ from trade_performer.domain.enums import (
 from trade_performer.domain.models import (
     Bar,
     DailyBar,
+    Execution,
     Fill,
     Finding,
     MetricResult,
@@ -60,7 +61,7 @@ from trade_performer.domain.services.order_cost import (
 )
 from trade_performer.domain.services.regime import classify_regimes
 from trade_performer.domain.services.sessions import SessionClock
-from trade_performer.domain.services.trade_builder import build_trades
+from trade_performer.domain.services.trade_builder import BuildResult, build_trades
 
 from ..errors import AppError, DataUnavailable
 from ..jsonable import jsonable
@@ -205,9 +206,7 @@ class RunAnalysis:
         if not executions:
             raise AppError("There are no executions to analyse. Import trades first.", "NO_DATA")
 
-        # Trades are built from every selected fill before filtering, so a filter never cuts a position in half.
-        built = build_trades(clock.stamp(e) for e in executions)
-        trades = [x for x in built.trades if filters.accepts(x)]
+        built, trades = self._chosen(executions, filters, clock)
         warnings = self._build_warnings([] if filters.trades else built.unmatched_sells, trades)
         basis = m.choose_basis(trades)
         if basis is PnlBasis.GROSS:
@@ -239,6 +238,16 @@ class RunAnalysis:
         self._runs.save(NewRun(run_id, session_id, RunType.TRADE_ANALYSIS, list(import_ids), parameters, warnings, started, datetime.now(UTC)),
                         NewResults(trades, results + per_trade, findings, regimes, {x.symbol: x.reference_id for x in used.values() if x.interval is Interval.DAILY}))
         return result
+
+    def matching(self, session_id: UUID, import_ids: Sequence[UUID], filters: AnalysisFilter) -> list[Trade]:
+        """The trades that an analysis of this selection would have. Nothing is saved."""
+        return self._chosen(self._trades.fills(session_id, import_ids), filters, self._clock)[1]
+
+    @staticmethod
+    def _chosen(executions: Sequence[Execution], filters: AnalysisFilter, clock: SessionClock) -> tuple[BuildResult, list[Trade]]:
+        """Trades are built from every selected fill before filtering, so a filter never cuts a position in half."""
+        built = build_trades(clock.stamp(e) for e in executions)
+        return built, [x for x in built.trades if filters.accepts(x)]
 
     def one_symbol(self, session_id: UUID, run_id: UUID, symbol: str, group_by: str | None = None, start: date | None = None,
                    end: date | None = None) -> tuple[list[Trade], list[Trade], list[MetricResult]]:

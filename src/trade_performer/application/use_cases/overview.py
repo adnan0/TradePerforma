@@ -8,7 +8,7 @@ from uuid import UUID
 from ..ports.runs import StoredRun
 from ..ports.trades import ImportInfo
 from .blotter import Blotter
-from .read_run import ReadRuns, RunView
+from .read_run import ReadRuns, RunView, is_outdated
 from .trade_ticket import TICKET
 
 LATEST = 10                                             # As many analyses are listed
@@ -34,9 +34,9 @@ class Overview:
         brought = [i for i in imports if i.accepted_count]
         chosen = next((r for r in analyses if r.run_id == run_id), analyses[0] if analyses else None)
         results = self._runs.view(session_id, chosen.run_id) if chosen else None
-        if results and not any(x.status == "CLOSED" for x in results.trades):
+        if results and not results.closed:
             results = None
         return SessionOverview(
             files=[i for i in imports if i.profile != TICKET], tickets=sum(i.profile == TICKET for i in brought), runs=self._runs.list(session_id)[:LATEST], results=results,
             next_step=None if results else "analysis" if brought else "import",
-            is_outdated=results is not None and any(i.created_at > results.run.started_at and i.import_id not in results.run.import_ids for i in brought))
+            is_outdated=results is not None and is_outdated(results.run, brought))

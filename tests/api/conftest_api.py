@@ -13,7 +13,8 @@ OWN = {HEADER: "1", "origin": ADDRESS, "sec-fetch-site": "same-origin"}        #
 
 
 def make_settings(url, folder, **changes):
-    return Settings(database_url=url, faiss_index_path=folder, market_sample_dir=SAMPLES / "market", order_cost_path=ROOT / "tests" / "fixtures" / "order_cost", **changes)
+    places = {"market_sample_dir": SAMPLES / "market", "order_cost_path": ROOT / "tests" / "fixtures" / "order_cost"}
+    return Settings(**{"database_url": url, "faiss_index_path": folder, **places, **changes})
 
 
 @pytest.fixture

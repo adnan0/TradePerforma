@@ -15,6 +15,10 @@ export interface TableColumn<T> {
   readonly isExtra?: boolean;
   /** A long text, which may take several lines */
   readonly isLong?: boolean;
+  /** A drawing of values that other columns have as well, so it is not in the CSV file */
+  readonly isChart?: boolean;
+  /** Its heading is only for a screen reader, and nobody sorts by it */
+  readonly isSilent?: boolean;
   /** An icon in front of the text */
   readonly mark?: (row: T) => Point['level'] | null;
 }
@@ -44,5 +48,6 @@ export function sortBy<T>(rows: readonly T[], value: (row: T) => string | number
 
 /** All columns, also those that are hidden. */
 export function tableCsv<T>(rows: readonly T[], columns: readonly TableColumn<T>[]): string {
-  return toCsv(columns.map((c) => c.label), rows.map((r) => columns.map((c) => c.value(r))));
+  const saved = columns.filter((c) => !c.isChart);
+  return toCsv(saved.map((c) => c.label), rows.map((r) => saved.map((c) => c.value(r))));
 }

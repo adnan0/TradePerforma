@@ -108,6 +108,7 @@ class RunContents:
     findings: list[StoredFinding]               # Those to review first
     sources: list[PriceSource]
     is_synthetic: bool                          # At least one of its trades is demo data
+    openings: Mapping[UUID, UUID] = field(default_factory=dict)                 # By trade_id: the fill that opened it, as long as that fill is stored
 
 
 @dataclass(frozen=True, slots=True)

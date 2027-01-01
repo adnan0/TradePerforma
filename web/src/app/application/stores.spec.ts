@@ -39,7 +39,7 @@ describe('sessions', () => {
     expect([session.currentId(), session.run()?.id]).toEqual(['s2', 'r1']);
     await session.delete('s2');
     await settle();
-    expect([session.currentId(), f.address.place()]).toEqual(['s1', { session: 's1', run: null, trade: null }]);
+    expect([session.currentId(), f.address.place()]).toEqual(['s1', { session: 's1', run: null, trade: null, tab: null, view: null }]);
   });
 
   it('a new one is opened, and the newest analysis is shown', async () => {

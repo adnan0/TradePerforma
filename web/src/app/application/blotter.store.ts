@@ -204,12 +204,17 @@ export class BlotterStore {
     this.reload();
   }
 
-  /** After a ticket was saved, on whatever page: an old filter could hide its trade. */
-  showSaved(key: string): void {
+  /** From another page: an old filter could hide the trade. */
+  showTrade(key: string): void {
     this.clearFilters();
+    this.address.open('/blotter', { trade: key });
+  }
+
+  /** After a ticket was saved, on whatever page. */
+  showSaved(key: string): void {
     this.reload();
     if (this.openKey() === key) this.reloadTrade();
-    this.address.open('/blotter', { trade: key });
+    this.showTrade(key);
   }
 
   reload(): void {

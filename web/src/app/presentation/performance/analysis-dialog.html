@@ -1,0 +1,54 @@
+<form class="flex min-h-0 flex-1 flex-col" (submit)="start($event)">
+  <div class="flex items-start gap-3 border-b border-line pt-5 pr-5 pb-4 pl-7 max-sm:pl-[18px]">
+    <div class="min-w-0 flex-1">
+      <h2 mat-dialog-title class="m-0! p-0! text-title! leading-7! font-semibold! before:hidden!">New analysis</h2>
+      <p class="text-ink-2">Choose the trades. The results are stored beside your earlier analyses.</p>
+    </div>
+    <button matIconButton type="button" [disabled]="store.isRunning()" (click)="window.close()" aria-label="Close without an analysis"><mat-icon svgIcon="x" /></button>
+  </div>
+
+  @if (store.choices(); as choices) {
+    <div class="flex min-h-0 flex-1 flex-col gap-[18px] overflow-y-auto px-7 pt-5 pb-6 max-sm:px-[18px]">
+      <div>
+        <p class="mb-2 font-semibold" id="analysis-sources">Trades from</p>
+        <mat-chip-listbox multiple class="max-h-[152px] overflow-y-auto" [formControl]="form.controls.sources" aria-labelledby="analysis-sources">
+          @for (file of choices.files; track file.id) {
+            <mat-chip-option [value]="file.id">{{ file.file }}</mat-chip-option>
+          }
+          @if (choices.tickets) {
+            <mat-chip-option [value]="tickets">Trade tickets ({{ choices.tickets.toLocaleString('en-US') }})</mat-chip-option>
+          }
+        </mat-chip-listbox>
+      </div>
+      <div class="grid grid-cols-[repeat(auto-fit,minmax(min(200px,100%),1fr))] gap-x-3.5 gap-y-4">
+        <tp-many-field label="Symbols" words="symbols" [control]="form.controls.symbols" [options]="choices.symbols" />
+        @if (choices.strategies.length) {
+          <tp-many-field label="Strategies" words="strategies" [control]="form.controls.strategies" [options]="choices.strategies" />
+        }
+        @if (choices.brokers.length) {
+          <tp-many-field label="Brokers" words="brokers" [control]="form.controls.brokers" [options]="choices.brokers" />
+        }
+      </div>
+      <div class="grid grid-cols-[repeat(auto-fit,minmax(min(260px,100%),1fr))] gap-x-3.5 gap-y-4">
+        <tp-day-field label="From" [control]="form.controls.start" [min]="firstDay()" [max]="lastDay()" />
+        <tp-day-field label="To" [control]="form.controls.end" [min]="firstDay()" [max]="lastDay()" />
+        <tp-text-field label="Starting equity in USD, optional" placeholder="100,000" [isAmount]="true" [control]="form.controls.startingEquity" hint="Needed only for the drawdown as a percentage" />
+        <tp-text-field label="Loss limit per trade in USD, optional" placeholder="250" [isAmount]="true" [control]="form.controls.lossLimit" hint="Trades that lose more are listed under Findings" />
+      </div>
+    </div>
+  } @else if (!store.problem()) {
+    <p class="px-7 py-10 text-ink-2">Loading your trades…</p>
+  }
+
+  @if (store.problem(); as problem) {
+    <p class="border-t border-line bg-loss-soft px-7 py-3.5 text-loss max-sm:px-[18px]" role="alert">{{ problem.message }}</p>
+  }
+  @if (store.isRunning()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Analysing" />
+  }
+  <div class="flex flex-wrap items-center gap-x-3 gap-y-2.5 border-t border-line bg-wash px-7 py-3.5 max-sm:px-[18px]">
+    <span class="flex-1 text-ink-2" role="status">{{ isBackwards() ? 'The first day is after the last one' : (store.match()?.text ?? '') }}</span>
+    <button matButton="outlined" type="button" [disabled]="store.isRunning()" (click)="window.close()">Cancel</button>
+    <button matButton="filled" type="submit" [disabled]="!canStart()">{{ store.isRunning() ? 'Analysing…' : 'Run analysis' }}</button>
+  </div>
+</form>

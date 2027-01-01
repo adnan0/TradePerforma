@@ -200,6 +200,36 @@ html {
       container-shape: 12px,
     )
   );
+  @include mat.chips-overrides(
+    (
+      container-shape-radius: 9px,
+      outline-color: var(--line-2),
+      label-text-color: var(--ink-2),
+      label-text-weight: 500,
+      elevated-selected-container-color: var(--plum-soft),
+      selected-label-text-color: var(--ink),
+      with-icon-selected-icon-color: var(--plum),
+      focus-outline-color: var(--plum),
+    )
+  );
+  @include mat.expansion-overrides(
+    (
+      container-shape: 0,
+      container-elevation-shadow: none,
+      container-background-color: transparent,
+      container-text-color: var(--ink),
+      container-text-size: 14px,
+      container-text-line-height: 20px,
+      header-text-size: 14px,
+      header-text-weight: 500,
+      header-text-tracking: 0,
+      header-collapsed-state-height: 48px,
+      header-expanded-state-height: 48px,
+      header-indicator-color: var(--ink-2),
+      header-hover-state-layer-color: var(--wash),
+      header-focus-state-layer-color: var(--wash),
+    )
+  );
   @include mat.slide-toggle-overrides(
     (
       label-text-size: 14px,
@@ -249,6 +279,10 @@ html {
   border: 0;
   border-radius: 10px;
   background: var(--wash-2);
+}
+// Many choices take as many lines as they need
+.mat-button-toggle-group.mat-button-toggle-group-appearance-standard.many-choices {
+  flex-wrap: wrap;
 }
 .mat-button-toggle-appearance-standard.mat-button-toggle-appearance-standard.mat-button-toggle {
   border: 0;
@@ -382,6 +416,29 @@ html {
     padding-top: 9px;
     padding-bottom: 9px;
     white-space: normal;
+  }
+}
+// The scale below a column of drawings
+.mat-mdc-table .mat-mdc-footer-row {
+  height: 40px;
+}
+.mat-mdc-table .mat-mdc-footer-cell {
+  padding: 0 7px;
+  border: 0;
+}
+// Parts of a page that open. Their own text has the edge of the page
+.mat-expansion-panel.page-panel {
+  border-top: 1px solid var(--line);
+  .mat-expansion-panel-header {
+    padding: 0 28px;
+  }
+  .mat-expansion-panel-body {
+    padding: 0;
+  }
+  @media (width < 720px) {
+    .mat-expansion-panel-header {
+      padding: 0 18px;
+    }
   }
 }
 // The column with the buttons stays in sight when the table is wider than its place

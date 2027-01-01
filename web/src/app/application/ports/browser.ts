@@ -5,6 +5,9 @@ export interface Place {
   readonly session: string | null;
   readonly run: string | null;
   readonly trade: string | null;
+  /** The chosen tab of this page, and what is chosen on it. Another page starts without them */
+  readonly tab: string | null;
+  readonly view: string | null;
 }
 
 export abstract class Address {

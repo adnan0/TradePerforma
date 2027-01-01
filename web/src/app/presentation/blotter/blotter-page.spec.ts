@@ -119,6 +119,22 @@ describe('the trade at the side', () => {
     await vi.waitFor(() => expect(f.address.place().trade).toBeNull());
   });
 
+  it('the Escape key closes an open list first, and then the trade', async () => {
+    await open(trade());
+    [...page().querySelectorAll<HTMLElement>('[role=tab]')].find((x) => x.textContent.includes('File rows'))!.click();
+    for (let i = 0; i < 5; i++) await made.whenStable();
+    const list = page().querySelector<HTMLElement>('tp-trade-panel mat-select')!;
+    const escape = () => list.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
+    list.querySelector<HTMLElement>('.mat-mdc-select-trigger')!.click();
+    await made.whenStable();
+    expect(list.getAttribute('aria-expanded')).toBe('true');
+    escape();
+    await made.whenStable();
+    expect([list.getAttribute('aria-expanded'), f.address.place().trade]).toEqual(['false', trade().row.key]);
+    escape();
+    expect(f.address.place().trade).toBeNull();
+  });
+
   it('says when a trade of the address is not there any more', async () => {
     f.trades.trade.mockRejectedValue(new Problem('NOT_FOUND', 'This trade is not in the blotter any more.'));
     f.address.change({ session: 's1', trade: 'gone' });

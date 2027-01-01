@@ -15,10 +15,11 @@ import { TicketStore } from '../../application/ticket.store';
 import { NOT_RECORDED } from '../../domain/blotter-table';
 import { sameName } from '../../domain/ticket';
 import type { ClosingTicket } from '../../domain/trade';
+import { provideDays } from '../parts/days';
+import { onEscape } from '../parts/escape';
+import { TextField } from '../parts/fields';
 import { RecordFields } from '../parts/record-fields';
-import { TextField } from './fields';
 import { OrderFields } from './order-fields';
-import { provideDays } from './days';
 import { markProblems, readForm, ticketForm } from './ticket-form';
 
 export interface TicketWindow {
@@ -39,7 +40,7 @@ const PAUSE = 250; // Milliseconds after the last key, before the entries are ch
   ],
   providers: [TicketStore, provideDays()],
   templateUrl: './ticket-dialog.html',
-  host: { class: 'flex! max-h-[calc(100vh-48px)] flex-col', '(keydown.escape)': 'leave()' },
+  host: { class: 'flex! max-h-[calc(100vh-48px)] flex-col' },
 })
 export class TicketDialog {
   protected readonly window = inject<MatDialogRef<TicketDialog, string>>(MatDialogRef);
@@ -67,6 +68,7 @@ export class TicketDialog {
   protected readonly open = computed(() => (this.store.problems().length === 1 ? '1 entry' : `${this.store.problems().length} entries`));
 
   constructor() {
+    onEscape(this.window, () => this.leave());
     this.form.valueChanges.pipe(startWith(null), debounceTime(PAUSE), takeUntilDestroyed()).subscribe(() => this.store.change(this.draft()));
     effect(() => {
       const problems = this.store.problems();
@@ -88,7 +90,7 @@ export class TicketDialog {
   }
 
   /** The Escape key closes only a ticket without entries. */
-  protected leave(): void {
+  private leave(): void {
     if (!this.form.dirty) this.window.close();
   }
 

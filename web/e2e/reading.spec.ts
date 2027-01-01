@@ -50,8 +50,8 @@ for (const look of ['light', 'dark'] as const) {
       expect(all.filter((x) => x.contrast < 4.5)).toEqual([]);
     };
     await check();
-    await page.getByRole('link', { name: 'Performance' }).click();
-    await expect(page.getByRole('heading', { name: 'Performance is not in the new website yet' })).toBeVisible();
+    await page.getByRole('link', { name: 'Knowledge base' }).click();
+    await expect(page.getByRole('heading', { name: 'Knowledge base is not in the new website yet' })).toBeVisible();
     await check(15);
     await page.goBack();
     await page.getByRole('combobox', { name: 'Strategy' }).click();
@@ -92,6 +92,19 @@ for (const look of ['light', 'dark'] as const) {
     await expect(page.getByRole('region', { name: 'Main figures' })).toBeVisible();
     await check(80);
 
+    await page.goto('/performance');
+    for (const name of ['P&L curve', 'Breakdown', 'Findings', 'Trades', 'Data and method']) {
+      await page.getByRole('tab', { name: new RegExp(`^${name}`) }).click();
+      await expect(page.getByRole('tab', { name: new RegExp(`^${name}`) })).toHaveAttribute('aria-selected', 'true');
+      await check(50);
+    }
+    for (const name of ['Prices of each symbol', 'Settings of this analysis']) await page.getByRole('button', { name }).click();
+    await expect(page.getByRole('table', { name: 'Settings of this analysis' })).toBeVisible();
+    await check(80);
+    await page.getByRole('main').getByRole('button', { name: 'New analysis' }).first().click();
+    await expect(ticket(page).getByRole('status')).toContainText('match');
+    await check(15); // Of the window only
+
     await page.goto('/import');
     await expect(page.getByText('Drop a file with your trades here')).toBeVisible();
     await check(20);
@@ -131,7 +144,7 @@ test('the page is no wider than the window', async ({ page }) => {
   await page.goto('/import');
   await page.locator('input[type=file]').setInputFiles(sample('demo_with_errors.csv'));
   await expect(page.getByText('The times in this file have no time zone.')).toBeVisible();
-  for (const path of ['', '/overview']) {
+  for (const path of ['', '/overview', '/performance?tab=breakdown', '/performance?tab=findings', '/performance?tab=trades', '/performance?tab=data']) {
     if (path) await page.goto(path);
     await expect(page.getByRole('main').getByRole('table').first()).toBeVisible();
     for (const width of [1440, 1100, 820, 390]) {

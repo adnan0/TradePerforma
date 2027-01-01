@@ -6,7 +6,7 @@ import { map } from 'rxjs';
 
 import { Address, Download, Memory, type Place } from '../../application/ports/browser';
 
-/** The session, the analysis, and the open trade stand behind the question mark of the address. */
+/** The session, the analysis, the open trade, and the tab stand behind the question mark of the address. */
 @Injectable()
 export class RouterAddress extends Address {
   private readonly router = inject(Router);
@@ -15,9 +15,9 @@ export class RouterAddress extends Address {
   override readonly place = computed<Place>(
     () => {
       const query = this.router.parseUrl(this.url()).queryParamMap;
-      return { session: query.get('session'), run: query.get('run'), trade: query.get('trade') };
+      return { session: query.get('session'), run: query.get('run'), trade: query.get('trade'), tab: query.get('tab'), view: query.get('view') };
     },
-    { equal: (a, b) => a.session === b.session && a.run === b.run && a.trade === b.trade },
+    { equal: (a, b) => a.session === b.session && a.run === b.run && a.trade === b.trade && a.tab === b.tab && a.view === b.view },
   );
 
   override change(place: Partial<Place>, options?: { readonly replace?: boolean }): void {
@@ -33,7 +33,7 @@ export class RouterAddress extends Address {
   }
 
   override open(page: string, place: Partial<Place> = {}, more: Readonly<Record<string, string>> = {}): void {
-    void this.router.navigate([page], { queryParams: { ...place, ...more }, queryParamsHandling: 'merge' });
+    void this.router.navigate([page], { queryParams: { tab: null, view: null, ...place, ...more }, queryParamsHandling: 'merge' });
   }
 }
 

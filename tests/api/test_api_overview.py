@@ -59,7 +59,7 @@ def test_the_overview_shows_the_figures_of_the_analysis(client, app, session):
     assert curve["days"][-1]["trades"] == len(data) and sorted(x["trades"] for x in curve["days"]) == [x["trades"] for x in curve["days"]]
     assert [x["day"] for x in curve["days"]] == sorted({str(x.exit_trade_date) for x in closed})
     top = max(total for _, total, _ in data)
-    assert curve["highest"] is None if top <= 0 else float(top) == curve["totals"][curve["highest"]["trade"] - 1] and curve["highest"]["text"].startswith(usd(top))
+    assert curve["mark"] is None if top <= 0 else float(top) == curve["totals"][curve["mark"]["trade"] - 1] and curve["mark"]["text"].startswith(usd(top))
 
     # ---- findings by type, and strategies
     assert {x["name"]: x["count"] for x in shown["findings"]} == {value_text(k): n for k, n in Counter(f.finding_type for f in view.findings).items()}

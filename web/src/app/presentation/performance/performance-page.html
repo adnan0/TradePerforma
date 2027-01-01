@@ -1,0 +1,131 @@
+<tp-page-head title="Performance" [isDemo]="store.performance()?.isDemo ?? false">
+  @if (blotter.rows().length) {
+    <button tpFirst matButton="outlined" (click)="newAnalysis()"><mat-icon svgIcon="settings" />New analysis</button>
+  }
+</tp-page-head>
+
+@if (store.problem(); as problem) {
+  <tp-problem class="m-7" [problem]="problem" (tryAgain)="store.reload()" />
+} @else if (store.performance(); as p) {
+  @if (store.isLoading()) {
+    <mat-progress-bar class="-mb-1" mode="indeterminate" aria-label="Loading the analysis" />
+  }
+  @if (p.isOutdated) {
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-plum-soft px-7 py-2 max-sm:px-[18px]" role="status">
+      <span class="flex items-center gap-2.5"><mat-icon svgIcon="info" class="size-[17px]! shrink-0 text-plum!" />Trades arrived after this analysis, so these figures do not include them.</span>
+      <button matButton="filled" (click)="newAnalysis()">New analysis</button>
+    </div>
+  }
+
+  @if (p.results.length) {
+    <div class="flex flex-wrap items-center gap-2.5 border-b border-line px-7 py-3.5 max-sm:px-[18px]">
+      @for (fact of p.facts; track fact) {
+        <span class="num inline-flex min-h-6 items-center rounded-[7px] bg-wash-2 px-2 text-small font-medium text-ink-2">{{ fact }}</span>
+      }
+      @if (p.fewTrades) {
+        <span class="flex items-center gap-1.5 text-small text-ink-2"><mat-icon svgIcon="flag" class="size-[15px]! shrink-0 text-review-mark!" />{{ p.fewTrades }}</span>
+      }
+    </div>
+
+    <div class="flex flex-wrap overflow-clip border-b border-line">
+      <section class="band-cell min-w-0 flex-[1_1_330px]" aria-label="Results">
+        <h2 class="mb-1">Results</h2>
+        @for (line of p.results; track line.label) {
+          <tp-line [line]="line" />
+        }
+      </section>
+      <section class="band-cell min-w-0 flex-[1_1_330px]" aria-label="Execution quality">
+        <h2 class="mb-1 flex items-center gap-1.5">Execution quality <tp-meaning [text]="p.qualityNote" /></h2>
+        @for (score of p.quality; track score.label) {
+          <tp-score [score]="score" />
+        }
+      </section>
+      <section class="band-cell min-w-0 flex-[1_1_330px]" aria-label="Slippage">
+        <div class="mb-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <h2>Slippage</h2>
+          @if (p.slippage; as s) {
+            <span class="inline-flex min-h-6 items-center gap-1.5 rounded-[7px] px-2 text-small font-medium" [class]="s.verdict === 'above' ? 'bg-review-soft text-review' : 'bg-plum-soft text-plum-strong'">
+              <mat-icon [svgIcon]="s.verdict === 'above' ? 'flag' : 'check'" class="size-[15px]!" />{{ s.label.slice(0, 1).toUpperCase() + s.label.slice(1) }}
+            </span>
+          }
+        </div>
+        @if (p.slippage; as s) {
+          <p class="text-ink-2"><tp-rich-text [text]="s.text" /></p>
+          <tp-slippage-range class="mt-2 mb-1.5" [slippage]="s" [hasLegend]="false" />
+          <p class="flex items-center gap-1.5 text-small text-ink-3">{{ s.notes[0] }} <tp-meaning [text]="s.notes[1] ?? ''" /></p>
+        } @else {
+          <p class="text-ink-2">{{ p.slippageNote }}</p>
+        }
+        <tp-line class="mt-1" [line]="p.arrival" />
+      </section>
+    </div>
+  } @else {
+    <p class="border-b border-line px-7 py-8 text-ink-2 max-sm:px-[18px]">No closed trade is in this analysis, and open trades have no result yet. It has {{ openTrades() }}.</p>
+  }
+
+  <mat-tab-group
+    class="page-tabs flex-1 [--tab-space:28px] max-sm:[--tab-space:18px]"
+    animationDuration="0ms"
+    mat-stretch-tabs="false"
+    [selectedIndex]="index()"
+    (selectedIndexChange)="store.showTab(store.tabs()[$event]!)"
+  >
+    @for (tab of store.tabs(); track tab) {
+      <mat-tab>
+        <ng-template mat-tab-label>
+          {{ names[tab] }}
+          @if (counts()[tab] !== undefined) {
+            <span class="num ml-1.5 font-normal text-ink-3">{{ counts()[tab]!.toLocaleString('en-US') }}</span>
+          }
+        </ng-template>
+        <ng-template matTabContent>
+          @switch (tab) {
+            @case ('curve') {
+              <div class="px-7 pt-5 pb-7 max-sm:px-[18px]">
+                <div class="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-4">
+                  <h2>{{ cumulative() }}</h2>
+                  <p class="text-small text-ink-3">Each closed trade adds its result. Point at the chart to read a day.</p>
+                </div>
+                <tp-pnl-curve [curve]="p.curve!" [(pointer)]="pointer" />
+                <div class="mt-4 mb-1.5 flex flex-wrap items-baseline justify-between gap-x-4">
+                  <h2>Drawdown</h2>
+                  <p class="text-small text-ink-3">How far the total is below its earlier highest point</p>
+                </div>
+                <tp-pnl-curve [curve]="p.drawdown!" [isDrawdown]="true" [(pointer)]="pointer" />
+              </div>
+            }
+            @case ('breakdown') {
+              <tp-breakdown-tab [breakdowns]="p.breakdowns" [pnlLabel]="p.pnlLabel" [view]="store.view()" (show)="store.show($event)" />
+            }
+            @case ('findings') {
+              <tp-findings-tab [findings]="p.findings" [nothingFound]="p.nothingFound" [notChecked]="p.notChecked" [view]="store.view()" (show)="store.show($event)" (openTrade)="blotter.showTrade($event)" />
+            }
+            @case ('trades') {
+              <tp-trades-tab [trades]="p.trades" [pnlLabel]="p.pnlLabel" (openTrade)="blotter.showTrade($event)" />
+            }
+            @case ('data') {
+              <tp-data-tab [performance]="p" />
+            }
+          }
+        </ng-template>
+      </mat-tab>
+    }
+  </mat-tab-group>
+} @else if (store.isLoading() || blotter.isLoading()) {
+  <mat-progress-bar mode="indeterminate" aria-label="Loading the analysis" />
+} @else {
+  <section class="flex flex-col items-start gap-2 px-7 py-12 max-sm:px-[18px]" aria-label="Next step">
+    @if (blotter.rows().length) {
+      <h2 class="text-title">There is no analysis yet</h2>
+      <p class="max-w-[620px] text-ink-2">Your trades are stored. An analysis shows their P&amp;L, how well they were executed, and how strategies, brokers, and times of day compare.</p>
+      <div class="mt-3"><button matButton="filled" (click)="newAnalysis()"><mat-icon svgIcon="performance" />New analysis</button></div>
+    } @else {
+      <h2 class="text-title">There are no trades yet</h2>
+      <p class="max-w-[620px] text-ink-2">Import a CSV, JSON, or FIX file from your broker, or enter a trade by hand. Then you can analyse them here.</p>
+      <div class="mt-3 flex flex-wrap gap-2.5">
+        <a matButton="filled" routerLink="/import" queryParamsHandling="preserve"><mat-icon svgIcon="import" />Import trades</a>
+        <button matButton="outlined" (click)="ticket.open()"><mat-icon svgIcon="plus" />New trade</button>
+      </div>
+    }
+  </section>
+}

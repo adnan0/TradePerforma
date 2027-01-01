@@ -15,6 +15,7 @@ from .application.use_cases.compare_event import CompareHistoricalEvent, Feature
 from .application.use_cases.import_fix import ImportFix
 from .application.use_cases.import_trades import ImportTrades
 from .application.use_cases.overview import Overview
+from .application.use_cases.performance import Performance
 from .application.use_cases.read_run import ReadRuns
 from .application.use_cases.research import Research, index_settings
 from .application.use_cases.run_analysis import RunAnalysis
@@ -72,6 +73,7 @@ class App:
     sessions: Sessions
     desk: BlotterDesk
     overview: Overview
+    performance: Performance
 
 
 def make_router(s: Settings, db: Database, clock: SessionClock) -> MarketDataRouter:
@@ -115,7 +117,7 @@ def build(s: Settings) -> App:
         tickets=TradeTickets(trades, import_fix, s.app_timezone), blotter=blotter, run_analysis=analysis, runs=read_runs, research=research, flags=flags, events=events,
         toolbox=toolbox, ask=AskAssistant(SqlConversationStore(db), runs, lambda: Assistant(make_chat_models(s, budget), toolbox), budget.check), budget=budget,
         sessions=Sessions(SqlSessionStore(db), s.is_maintainer), desk=BlotterDesk(blotter, analysis),
-        overview=Overview(blotter, read_runs))
+        overview=Overview(blotter, read_runs), performance=Performance(blotter, read_runs, analysis))
 
 
 def start() -> App:

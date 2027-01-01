@@ -1,4 +1,4 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { Component, computed, input, model } from '@angular/core';
 
 import { curveMarks, dayOfTrade, type PnlCurve } from '../../domain/overview';
 import { linear, ticks } from '../../domain/scale';
@@ -7,9 +7,9 @@ import { measuredWidth } from './measured-width';
 const LEFT = 62; // For the amounts
 const RIGHT = 14;
 const TOP = 30; // For the name of the highest point
-const BELOW = 26; // For the months
+const BELOW = 26; // For the months, or for the name of the lowest point
 
-/** The running total of the results, one step for each closed trade. The line starts at zero. */
+/** The running total of the results, one step for each closed trade. The line starts at zero. The drawdown stands below it in the same way, without the months. */
 @Component({
   selector: 'tp-pnl-curve',
   host: { class: 'block' },
@@ -27,28 +27,30 @@ const BELOW = 26; // For the months
         <line [attr.x1]="left" [attr.x2]="right()" [attr.y1]="line.y" [attr.y2]="line.y" [attr.stroke]="line.isZero ? 'var(--line-2)' : 'var(--line)'" />
         <text [attr.x]="left - 10" [attr.y]="line.y + 4.5" text-anchor="end" font-size="13" fill="var(--ink-3)">{{ line.text }}</text>
       }
-      @for (mark of drawing().marks; track mark.x) {
+      @for (month of drawing().months; track month.x) {
         @if (!$first) {
-          <line [attr.x1]="mark.x" [attr.x2]="mark.x" [attr.y1]="bottom()" [attr.y2]="bottom() + 6" stroke="var(--line-2)" />
+          <line [attr.x1]="month.x" [attr.x2]="month.x" [attr.y1]="bottom()" [attr.y2]="bottom() + 6" stroke="var(--line-2)" />
         }
-        <text [attr.x]="mark.x" [attr.y]="height() - 4" font-size="13" fill="var(--ink-3)">{{ mark.text }}</text>
+        <text [attr.x]="month.x" [attr.y]="height() - 4" font-size="13" fill="var(--ink-3)">{{ month.text }}</text>
       }
       <path [attr.d]="drawing().area" fill="var(--series)" fill-opacity="0.1" />
       <path [attr.d]="drawing().line" fill="none" stroke="var(--series)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
-      @if (drawing().highest; as top) {
+      @if (drawing().mark; as top) {
         <circle [attr.cx]="top.x" [attr.cy]="top.y" r="4" fill="var(--ground)" stroke="var(--series)" stroke-width="2" />
         @if (!under()) {
-          <text [attr.x]="top.textX" [attr.y]="top.y - 5" [attr.text-anchor]="top.anchor" font-size="13" font-weight="600" fill="var(--ink)">{{ top.text }}</text>
+          <text [attr.x]="top.textX" [attr.y]="isDrawdown() ? top.y + 20 : top.y - 5" [attr.text-anchor]="top.anchor" font-size="13" font-weight="600" fill="var(--ink)">{{ top.text }}</text>
         }
       }
-      <circle [attr.cx]="drawing().end.x" [attr.cy]="drawing().end.y" r="5.5" fill="var(--series)" stroke="var(--ground)" stroke-width="2" />
+      @if (!isDrawdown()) {
+        <circle [attr.cx]="drawing().end.x" [attr.cy]="drawing().end.y" r="5.5" fill="var(--series)" stroke="var(--ground)" stroke-width="2" />
+      }
       @if (under(); as day) {
         <line [attr.x1]="day.x" [attr.x2]="day.x" [attr.y1]="6" [attr.y2]="bottom()" stroke="var(--ink-3)" />
         <circle [attr.cx]="day.x" [attr.cy]="day.y" r="5" fill="var(--series)" stroke="var(--ground)" stroke-width="2" />
         <text
           class="under"
           [attr.x]="day.textX"
-          y="18"
+          [attr.y]="isDrawdown() ? height() - 6 : 18"
           [attr.text-anchor]="day.anchor"
           font-size="13"
           font-weight="600"
@@ -64,28 +66,30 @@ const BELOW = 26; // For the months
 })
 export class PnlCurveChart {
   readonly curve = input.required<PnlCurve>();
+  readonly isDrawdown = input(false);
+  /** Two charts of the same width can share it, so that both show the same day */
+  readonly pointer = model<number | null>(null);
   protected readonly left = LEFT;
   protected readonly width = measuredWidth(760);
-  protected readonly pointer = signal<number | null>(null);
-  protected readonly height = computed(() => (this.width() < 560 ? 200 : 268));
+  protected readonly height = computed(() => (this.isDrawdown() ? 160 : this.width() < 560 ? 200 : 268));
   protected readonly right = computed(() => this.width() - RIGHT);
   protected readonly bottom = computed(() => this.height() - BELOW);
 
   private readonly amounts = computed(() => [Math.min(0, ...this.curve().totals), Math.max(0, ...this.curve().totals)] as const);
   private readonly x = computed(() => linear([0, this.curve().totals.length], [LEFT, this.right()]));
-  private readonly y = computed(() => linear(this.amounts(), [this.bottom(), TOP]));
+  private readonly y = computed(() => linear(this.amounts(), [this.bottom(), this.isDrawdown() ? 10 : TOP]));
 
   protected readonly drawing = computed(() => {
-    const { totals, days, highest } = this.curve();
+    const { totals, days, mark } = this.curve();
     const [x, y] = [this.x(), this.y()];
     const line = 'M' + [0, ...totals].map((total, i) => `${x(i).toFixed(1)} ${y(total).toFixed(1)}`).join('L');
-    const marks = curveMarks(days, Math.max(2, Math.floor((this.right() - LEFT) / 84)));
+    const months = this.isDrawdown() ? [] : curveMarks(days, Math.max(2, Math.floor((this.right() - LEFT) / 84)));
     return {
       line,
       area: `${line}L${x(totals.length).toFixed(1)} ${y(0).toFixed(1)}L${x(0).toFixed(1)} ${y(0).toFixed(1)}Z`,
-      amounts: ticks(...this.amounts(), 4).map((v) => ({ y: y(v), isZero: v === 0, text: amountText(v) })),
-      marks: apart(marks.map((m) => ({ x: x(m.trade), text: m.text })), this.right()),
-      highest: highest && { ...this.beside(x(highest.trade)), y: y(totals[highest.trade - 1]!), text: highest.text },
+      amounts: ticks(...this.amounts(), this.isDrawdown() ? 3 : 4).map((v) => ({ y: y(v), isZero: v === 0, text: amountText(v) })),
+      months: apart(months.map((m) => ({ x: x(m.trade), text: m.text })), this.right()),
+      mark: mark && { ...this.beside(x(mark.trade)), y: y(totals[mark.trade - 1]!), text: mark.text },
       end: { x: x(totals.length), y: y(totals.at(-1) ?? 0) },
     };
   });

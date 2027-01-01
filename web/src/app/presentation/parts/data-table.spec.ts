@@ -1,7 +1,9 @@
+import { Component } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { fakes, provideFakes } from '../../../testing/examples';
 import type { TableColumn } from '../../domain/table';
+import { Cell, Foot } from './cell';
 import { DataTable } from './data-table';
 import { provideIcons } from './icons';
 
@@ -107,4 +109,31 @@ it('a row has its button only when there is something to open, and a mark is a s
   buttons[0]!.click();
   expect([buttons.length, buttons[0]!.getAttribute('aria-label'), opened.map((r) => r.file)]).toEqual([1, 'Open b', ['b']]);
   expect(page().querySelectorAll('td tp-level')).toHaveLength(2);
+});
+
+@Component({
+  imports: [Cell, DataTable, Foot],
+  template: `
+    <tp-data-table heading="Groups" [showHeading]="false" fileName="groups.csv" [rows]="rows" [columns]="columns">
+      <b tpStart>choices</b>
+      <ng-template tpCell="bar" [tpCellOf]="rows" let-row><i>{{ row.count }} wide</i></ng-template>
+      <ng-template tpFoot="bar"><u>scale</u></ng-template>
+    </tp-data-table>
+  `,
+})
+class Drawn {
+  readonly rows = many(2);
+  readonly columns: readonly TableColumn<Row>[] = [...columns, { name: 'bar', label: 'Count as a bar', value: () => null, isChart: true, isSilent: true }];
+}
+
+it('a column can be drawn, with its scale below it. The drawing is not in the file', async () => {
+  f = fakes();
+  TestBed.configureTestingModule({ providers: [...provideFakes(f), provideIcons()] });
+  made = TestBed.createComponent(Drawn) as never;
+  await made.whenStable();
+  const all = (selector: string) => [...page().querySelectorAll(selector)].map((x) => x.textContent.trim());
+  expect([all('td i'), all('tfoot u'), all('h2.sr-only'), all('th .sr-only'), all('b')]).toEqual([['1 wide', '2 wide'], ['scale'], ['Groups'], ['Count as a bar'], ['choices']]);
+  expect(page().querySelectorAll('th [role=button]')).toHaveLength(2);
+  button('Download Groups').click();
+  expect(f.download.files[0]![1]).toBe('File,Count,Note\r\nf1,1,n\r\nf2,2,n\r\n');
 });

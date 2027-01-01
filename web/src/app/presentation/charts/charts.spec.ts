@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
-import { figure, results, trade } from '../../../testing/examples';
+import { figure, performance, results, trade } from '../../../testing/examples';
 import { provideIcons } from '../parts/icons';
 import { GroupBars } from './group-bars';
 import { PnlCurveChart } from './pnl-curve';
@@ -98,9 +98,20 @@ describe('the cumulative P&L', () => {
   });
 
   it('also works without a trade, and with losses only', () => {
-    expect(svg(show({ totals: [], days: [], highest: null, words: 'No closed trade.' })).innerHTML).not.toMatch(/NaN|Infinity/);
-    expect(svg(show({ totals: [-5], days: [{ day: '2026-08-31', text: '31 Aug, −$5.00', trades: 1 }], highest: null, words: 'x' })).innerHTML).not.toMatch(/NaN|Infinity/);
+    expect(svg(show({ totals: [], days: [], mark: null, words: 'No closed trade.' })).innerHTML).not.toMatch(/NaN|Infinity/);
+    expect(svg(show({ totals: [-5], days: [{ day: '2026-08-31', text: '31 Aug, −$5.00', trades: 1 }], mark: null, words: 'x' })).innerHTML).not.toMatch(/NaN|Infinity/);
   });
+});
+
+it('the drawdown names its lowest point, has no months, and shows the day that another chart shows', () => {
+  const made = TestBed.createComponent(PnlCurveChart);
+  for (const [name, value] of Object.entries({ curve: performance().drawdown, isDrawdown: true, pointer: 300 })) made.componentRef.setInput(name, value);
+  made.detectChanges();
+  const drawing = (made.nativeElement as Element).querySelector('svg')!;
+  expect([drawing.querySelector('.under')?.textContent, drawing.textContent.includes('September')]).toEqual(['1 Sep, $30.00', false]);
+  made.componentRef.setInput('pointer', null);
+  made.detectChanges();
+  expect([drawing.textContent.includes('−$50.00 on 1 Sep'), drawing.querySelectorAll('circle').length]).toEqual([true, 1]);
 });
 
 it('the bars of the strategies have their amounts beside them', () => {

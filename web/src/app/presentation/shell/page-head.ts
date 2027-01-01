@@ -17,6 +17,7 @@ import { SessionStore } from '../../application/session.store';
       <span class="inline-flex h-6 items-center rounded-[7px] bg-wine-soft px-2 text-small font-medium text-wine">Demo data, not real results</span>
     }
     <span class="flex-1"></span>
+    <ng-content select="[tpFirst]" />
     @if (session.run(); as run) {
       <button matButton="outlined" [matMenuTriggerFor]="runs">
         <span class="font-normal text-ink-3">Analysis</span>&nbsp; {{ run.startedAt.text }}

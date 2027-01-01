@@ -1,13 +1,15 @@
 """Read stored runs for display. Nothing is calculated here except the running total and drawdown drawn in the charts."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
 from decimal import Decimal
 from uuid import UUID
 
 from trade_performer.domain.enums import RunType
 
 from ..ports.runs import PriceSource, RunStore, StoredFinding, StoredMetric, StoredRegime, StoredRun, StoredTrade
+from ..ports.trades import ImportInfo
 
 
 @dataclass(slots=True)
@@ -20,6 +22,7 @@ class RunView:
     findings: list[StoredFinding]
     sources: list[PriceSource]
     is_synthetic: bool
+    openings: Mapping[UUID, UUID] = field(default_factory=dict)         # By trade_id: the fill that opened it
 
     @property
     def basis(self) -> str:
@@ -27,6 +30,15 @@ class RunView:
 
     def metric(self, name: str) -> StoredMetric | None:
         return next((m for m in self.metrics if m.metric_name == name and m.group_by is None), None)
+
+    @property
+    def whole(self) -> dict[str, StoredMetric]:
+        """The figures of the whole run by name."""
+        return {m.metric_name: m for m in self.metrics if m.group_by is None}
+
+    @property
+    def closed(self) -> list[StoredTrade]:
+        return [x for x in self.trades if x.status == "CLOSED"]
 
     def groups(self, group_by: str) -> dict[str, dict[str, StoredMetric]]:
         out: dict[str, dict[str, StoredMetric]] = {}
@@ -39,7 +51,7 @@ class RunView:
         """Closed trades in exit order with the running total and the fall below its earlier peak."""
         total = peak = Decimal(0)
         out = []
-        for x in sorted((x for x in self.trades if x.status == "CLOSED"), key=lambda x: (x.exit_at, str(x.trade_id))):
+        for x in sorted(self.closed, key=lambda x: (x.exit_at, str(x.trade_id))):
             total += x.net_pnl if self.basis == "NET" else x.gross_pnl
             peak = max(peak, total)
             out.append((x, total, total - peak))
@@ -53,6 +65,11 @@ class RunView:
             return None
         peak = data[worst][1] - data[worst][2]
         return next((x for x, total, _ in data[:worst] if total == peak), None) if peak else None
+
+
+def is_outdated(run: StoredRun, imports: Iterable[ImportInfo]) -> bool:
+    """Trades were added to the session after this analysis."""
+    return any(i.accepted_count and i.created_at > run.started_at and i.import_id not in run.import_ids for i in imports)
 
 
 class ReadRuns:
@@ -72,4 +89,5 @@ class ReadRuns:
         for m in x.metrics:
             if m.trade_id:
                 by_trade.setdefault(m.trade_id, {})[m.metric_name] = m
-        return RunView(x.run, [m for m in x.metrics if m.trade_id is None], by_trade, x.trades, {r.regime_id: r for r in x.regimes}, x.findings, x.sources, x.is_synthetic)
+        return RunView(x.run, [m for m in x.metrics if m.trade_id is None], by_trade, x.trades, {r.regime_id: r for r in x.regimes}, x.findings, x.sources, x.is_synthetic,
+                       x.openings)

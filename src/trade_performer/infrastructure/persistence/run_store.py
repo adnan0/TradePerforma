@@ -21,6 +21,7 @@ from trade_performer.application.ports.runs import (
     StoredRun,
     StoredTrade,
 )
+from trade_performer.domain.enums import Severity
 
 from . import repository as repo
 from . import tables as t
@@ -44,15 +45,22 @@ class SqlRunStore:
         with self._db.session() as s:
             run = repo.get_run(s, run_id, session_id)
             metrics = repo.read(s, StoredMetric, m, m.run_id == run_id)
-            trades = repo.read(s, StoredTrade, x, x.run_id == run_id, order_by=(x.entry_at,))
+            trades = repo.read(s, StoredTrade, x, x.run_id == run_id, order_by=(x.entry_at, x.symbol, x.trade_id))
             regimes = repo.read(s, StoredRegime, t.MarketRegime, t.MarketRegime.regime_id.in_({x.regime_id for x in trades if x.regime_id}))
-            findings = repo.read(s, StoredFinding, f, f.run_id == run_id, order_by=(f.severity.desc(), f.finding_type, f.created_at))
+            place = {one.trade_id: i for i, one in enumerate(trades)}   # All findings of a run are written at the same moment, so only their trades have an order
+            findings = sorted(repo.read(s, StoredFinding, f, f.run_id == run_id, order_by=(f.message, f.audit_id)),
+                              key=lambda one: (one.severity != Severity.WARNING, one.finding_type, place.get(one.trade_id, len(place))))
             sources = repo.read(s, PriceSource, t.MarketDataReference, t.MarketDataReference.reference_id.in_([UUID(i) for i in run.parameters.get("market_data", [])]))
             synthetic = bool(s.scalar(                          # From the trades in the run: a selection can leave out the demo file of a mixed session
                 select(t.DataImport.import_id).join(t.ExecutionRow, t.ExecutionRow.import_id == t.DataImport.import_id)
                 .join(t.TradeExecution, t.TradeExecution.execution_id == t.ExecutionRow.execution_id).join(x, x.trade_id == t.TradeExecution.trade_id)
                 .where(x.run_id == run_id, t.DataImport.is_synthetic).limit(1)))
-        return RunContents(run, metrics, trades, regimes, findings, sources, synthetic)
+            fill, part = t.ExecutionRow, t.TradeExecution
+            openings = {}
+            for trade_id, fill_id in s.execute(select(part.trade_id, part.execution_id).join(x, x.trade_id == part.trade_id).join(fill, fill.execution_id == part.execution_id)
+                                               .where(x.run_id == run_id, part.role == "ENTRY").order_by(fill.executed_at, fill.execution_id)):
+                openings.setdefault(trade_id, fill_id)
+        return RunContents(run, metrics, trades, regimes, findings, sources, synthetic, openings)
 
     # ---- parts of a run
     def metrics(self, run_id: UUID, names: Collection[str], group_by: str | None = None) -> list[StoredMetric]:
@@ -80,7 +88,7 @@ class SqlRunStore:
     def closed_trades(self, run_id: UUID, symbol: str, start: date, end: date, names: Collection[str]) -> list[tuple[StoredTrade, dict[str, StoredMetric]]]:
         m, x, measures = t.ExecutionMetric, t.TradeRow, defaultdict(dict)
         with self._db.session() as s:
-            trades = repo.read(s, StoredTrade, x, x.run_id == run_id, x.symbol == symbol, x.exit_trade_date.between(start, end), order_by=(x.entry_at,))
+            trades = repo.read(s, StoredTrade, x, x.run_id == run_id, x.symbol == symbol, x.exit_trade_date.between(start, end), order_by=(x.entry_at, x.symbol, x.trade_id))
             for r in repo.read(s, StoredMetric, m, m.trade_id.in_([one.trade_id for one in trades]), m.metric_name.in_(names)):
                 measures[r.trade_id][r.metric_name] = r
         return [(one, measures[one.trade_id]) for one in trades]

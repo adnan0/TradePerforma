@@ -52,7 +52,8 @@ From then on only the last line is needed. It starts the website together with i
 | Overview: result, main figures, findings, strategies, imports, and the last analyses | Ready |
 | Import of CSV, JSON, and FIX, with a check before anything is stored | Ready |
 | Blotter with the analysis of each trade, trade tickets, and the analysis of selected trades | Ready |
-| Performance, Assistant, Knowledge base, Historical events | Not yet. Use the Streamlit app, which stays until the new website can do everything |
+| Performance: a new analysis with its choices, results, slippage against the normal range, P&L curve with drawdown, nine breakdowns, findings, all trades, data and method | Ready |
+| Assistant, Knowledge base, Historical events | Not yet. Use the Streamlit app, which stays until the new website can do everything |
 
 ### Without Docker
 

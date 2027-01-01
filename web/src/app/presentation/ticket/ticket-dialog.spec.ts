@@ -1,5 +1,6 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { Subject } from 'rxjs';
 
 import { fakes, provideFakes } from '../../../testing/examples';
 import { Problem } from '../../application/problem';
@@ -12,6 +13,7 @@ import { TicketDialog } from './ticket-dialog';
 let f: ReturnType<typeof fakes>;
 let made: ComponentFixture<TicketDialog>;
 const close = vi.fn();
+const keys = new Subject<KeyboardEvent>();
 const page = () => made.nativeElement as HTMLElement;
 const pause = async (ms = 0) => {
   await new Promise((done) => setTimeout(done, ms));
@@ -38,7 +40,7 @@ const open = async (closes: ClosingTicket | null = null) => {
   f = fakes();
   close.mockReset();
   TestBed.configureTestingModule({
-    providers: [...provideFakes(f), provideIcons(), { provide: MatDialogRef, useValue: { close } }, { provide: MAT_DIALOG_DATA, useValue: { closes, brokers: ['DemoBroker A', 'Not recorded'], strategies: ['ORB-1'] } }],
+    providers: [...provideFakes(f), provideIcons(), { provide: MatDialogRef, useValue: { close, keydownEvents: () => keys } }, { provide: MAT_DIALOG_DATA, useValue: { closes, brokers: ['DemoBroker A', 'Not recorded'], strategies: ['ORB-1'] } }],
   });
   const session = TestBed.inject(SessionStore);
   await vi.waitFor(() => {
@@ -151,7 +153,7 @@ it('a broker that is written differently is pointed out', async () => {
 
 it('the Escape key closes an untouched ticket only', async () => {
   await open();
-  const escape = () => page().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  const escape = () => keys.next(new KeyboardEvent('keydown', { key: 'Escape' }));
   escape();
   expect(close).toHaveBeenCalledTimes(1);
   await type('Symbol', 'nvda');

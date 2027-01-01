@@ -9,7 +9,7 @@ import { Meaning } from '../parts/trade-parts';
   imports: [Meaning],
   host: { class: 'block' },
   template: `
-    <div class="grid min-h-9 grid-cols-[minmax(0,1fr)_150px_74px] items-center gap-3.5 max-sm:grid-cols-[minmax(0,1fr)_90px_56px]">
+    <div class="grid min-h-9 grid-cols-[minmax(0,1fr)_28%_48px] items-center gap-3.5 max-sm:grid-cols-[minmax(0,1fr)_90px_56px]">
       <span class="flex items-center gap-1.5">{{ score().label }} <tp-meaning [text]="score().meaning" /></span>
       <span class="relative block h-3.5" aria-hidden="true">
         <span class="absolute inset-x-0 top-[5px] h-1 rounded-sm bg-track"></span>

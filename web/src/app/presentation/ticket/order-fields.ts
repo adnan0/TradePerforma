@@ -7,7 +7,7 @@ import { map, startWith, switchMap } from 'rxjs';
 import type { Choice } from '../../domain/figures';
 import type { Algorithm, AlgorithmSetting } from '../../domain/session';
 import { needsLimit, needsStop } from '../../domain/ticket';
-import { ChoiceField, MomentField, TextField } from './fields';
+import { ChoiceField, MomentField, TextField } from '../parts/fields';
 import type { OrderForm } from './ticket-form';
 
 /** How one order was worked, and how it was filled. */

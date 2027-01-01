@@ -33,6 +33,7 @@ export class SessionStore {
     loader: ({ params, abortSignal }) => this.gateway.runs(params, abortSignal),
   });
   readonly runs = computed(() => (this.runData.hasValue() ? this.runData.value() : []));
+  readonly isLoadingRuns = this.runData.isLoading;
   /** The chosen analysis, otherwise the newest. */
   readonly run = computed(() => this.runs().find((x) => x.id === this.address.place().run) ?? this.runs()[0] ?? null);
 

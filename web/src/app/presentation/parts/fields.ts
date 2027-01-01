@@ -6,12 +6,13 @@ import { MatDatepicker, MatDatepickerInput, MatDatepickerToggle, MatDatepickerTo
 import { MatError, MatFormField, MatHint, MatSuffix } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
 import { MatInput } from '@angular/material/input';
-import { MatOption, MatSelect } from '@angular/material/select';
+import { MatOption, MatSelect, MatSelectTrigger } from '@angular/material/select';
 import { map, merge, startWith, switchMap } from 'rxjs';
 
 import type { Choice } from '../../domain/figures';
-import { isoDay, joinMoment, readClock, readDay, splitMoment } from '../../domain/time';
-import { Meaning } from '../parts/trade-parts';
+import { choiceText } from '../../domain/performance';
+import { dayText, isoDay, joinMoment, readClock, readDay, splitMoment } from '../../domain/time';
+import { Meaning } from './trade-parts';
 
 let count = 0;
 
@@ -123,6 +124,69 @@ export class ChoiceField {
   readonly empty = input('');
   readonly help = input('');
   protected readonly id = `choice-${++count}`;
+}
+
+/** Any number of choices. None means all, and the field says so. */
+@Component({
+  selector: 'tp-many-field',
+  imports: [MatFormField, MatOption, MatSelect, MatSelectTrigger, ReactiveFormsModule],
+  host: { class: 'block min-w-0' },
+  template: `
+    <div class="mb-1.5 flex h-[18px] items-center justify-between gap-1.5">
+      <span class="text-small font-medium text-ink-2" [id]="id">{{ label() }}</span>
+      @if (chosen().length) {
+        <button type="button" class="cursor-pointer rounded text-small font-medium text-plum hover:text-plum-strong" (click)="control().setValue([])">All<span class="sr-only"> {{ words() }}</span></button>
+      }
+    </div>
+    <mat-form-field>
+      <mat-select multiple [formControl]="$any(control())" [placeholder]="text()" [aria-labelledby]="id">
+        <mat-select-trigger>{{ text() }}</mat-select-trigger>
+        @for (o of options(); track o) {
+          <mat-option [value]="o">{{ o }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  `,
+})
+export class ManyField {
+  readonly label = input.required<string>();
+  readonly control = input.required<FormControl<string[]>>();
+  readonly options = input.required<readonly string[]>();
+  /** For example `symbols` */
+  readonly words = input.required<string>();
+  protected readonly id = `many-${++count}`;
+  protected readonly chosen = toSignal(toObservable(this.control).pipe(switchMap((c) => c.valueChanges.pipe(startWith(c.value), map(() => c.value)))), { initialValue: [] });
+  protected readonly text = computed(() => choiceText(this.chosen(), this.options(), this.words()));
+}
+
+/** A day from the calendar, between two others. Nothing means no limit. */
+@Component({
+  selector: 'tp-day-field',
+  imports: [MatDatepicker, MatDatepickerInput, MatDatepickerToggle, MatDatepickerToggleIcon, MatError, MatFormField, MatIcon, MatInput, MatSuffix, ReactiveFormsModule],
+  host: { class: 'block min-w-0' },
+  template: `
+    <label class="mb-1.5 flex h-[18px] items-center text-small font-medium text-ink-2" [for]="id">{{ label() }}</label>
+    <mat-form-field>
+      <input matInput class="num" placeholder="No limit" autocomplete="off" [id]="id" [formControl]="control()" [matDatepicker]="calendar" [min]="min()" [max]="max()" />
+      <mat-datepicker-toggle matIconSuffix [for]="calendar"><mat-icon matDatepickerToggleIcon svgIcon="calendar" /></mat-datepicker-toggle>
+      <mat-datepicker #calendar />
+      <!-- Shown by the form field once the day is wrong and the user has left the field -->
+      <mat-error>{{ problem() }}</mat-error>
+    </mat-form-field>
+  `,
+})
+export class DayField {
+  readonly label = input.required<string>();
+  readonly control = input.required<FormControl<Date | null>>();
+  readonly min = input<Date | null>(null);
+  readonly max = input<Date | null>(null);
+  protected readonly id = `day-${++count}`;
+  private readonly errors = toSignal(toObservable(this.control).pipe(switchMap((c) => c.events.pipe(startWith(null), map(() => c.errors)))));
+  protected readonly problem = computed(() => {
+    const [errors, min, max] = [this.errors(), this.min(), this.max()];
+    if (!errors) return '';
+    return errors['matDatepickerParse'] || !min || !max ? 'Write a day, for example 11 Dec 2026' : `Your trades are from ${dayText(min)} to ${dayText(max)}`;
+  });
 }
 
 /** A day from the calendar, and a time of New York with its seconds. Together they are one entry, for example `2026-12-11T09:35:02`. */

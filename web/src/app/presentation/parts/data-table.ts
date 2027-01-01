@@ -1,4 +1,5 @@
-import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, computed, contentChildren, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatFormField, MatPrefix } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
@@ -7,12 +8,13 @@ import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatPaginator, type PageEvent } from '@angular/material/paginator';
 import { MatSort, MatSortHeader, type Sort } from '@angular/material/sort';
 import {
-  MatCell, MatCellDef, MatColumnDef, MatHeaderCell, MatHeaderCellDef, MatHeaderRow, MatHeaderRowDef, MatRow, MatRowDef, MatTable,
+  MatCell, MatCellDef, MatColumnDef, MatFooterCell, MatFooterCellDef, MatFooterRow, MatFooterRowDef, MatHeaderCell, MatHeaderCellDef, MatHeaderRow, MatHeaderRowDef, MatRow, MatRowDef, MatTable,
 } from '@angular/material/table';
 import { MatTooltip } from '@angular/material/tooltip';
 
 import { Download } from '../../application/ports/browser';
 import { cellText, searchRows, sortBy, tableCsv, type TableColumn } from '../../domain/table';
+import { Cell, Foot } from './cell';
 import { Level } from './trade-parts';
 
 const ACTION = 'action';
@@ -21,14 +23,17 @@ const ACTION = 'action';
 @Component({
   selector: 'tp-data-table',
   imports: [
-    Level, MatButton, MatCell, MatCellDef, MatColumnDef, MatFormField, MatHeaderCell, MatHeaderCellDef, MatHeaderRow, MatHeaderRowDef, MatIcon, MatIconButton, MatInput, MatMenu, MatMenuItem,
-    MatMenuTrigger, MatPaginator, MatPrefix, MatRow, MatRowDef, MatSort, MatSortHeader, MatTable, MatTooltip,
+    Level, MatButton, MatCell, MatCellDef, MatColumnDef, MatFooterCell, MatFooterCellDef, MatFooterRow, MatFooterRowDef, MatFormField, MatHeaderCell, MatHeaderCellDef, MatHeaderRow,
+    MatHeaderRowDef, MatIcon, MatIconButton, MatInput, MatMenu, MatMenuItem, MatMenuTrigger, MatPaginator, MatPrefix, MatRow, MatRowDef, MatSort, MatSortHeader, MatTable, MatTooltip,
+    NgTemplateOutlet,
   ],
   host: { class: 'block min-w-0' },
   templateUrl: './data-table.html',
 })
 export class DataTable<T> {
   readonly heading = input.required<string>();
+  /** False: something else stands in its place, and the heading is only for a screen reader */
+  readonly showHeading = input(true);
   readonly rows = input.required<readonly T[]>();
   readonly columns = input.required<readonly TableColumn<T>[]>();
   /** Of the download */
@@ -41,6 +46,11 @@ export class DataTable<T> {
   readonly action = input<string | null>(null);
   readonly actionName = input<(row: T) => string | null>(() => null);
   readonly act = output<T>();
+
+  private readonly cells = contentChildren<Cell<T>>(Cell);
+  private readonly feet = contentChildren(Foot);
+  protected readonly drawn = computed(() => new Map(this.cells().map((c) => [c.column(), c.template])));
+  protected readonly foot = computed(() => new Map(this.feet().map((f) => [f.column(), f.template])));
 
   private readonly download = inject(Download);
   protected readonly sizes = [10, 50, 250];

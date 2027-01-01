@@ -1,8 +1,9 @@
 import { inject, Injectable } from '@angular/core';
 
-import { BlotterGateway, ImportGateway, OverviewGateway, SessionGateway, TicketGateway } from '../../application/ports/gateways';
+import { BlotterGateway, ImportGateway, OverviewGateway, PerformanceGateway, SessionGateway, TicketGateway } from '../../application/ports/gateways';
 import type { FileCheck, FileContent, FileRules, FixCheck, ImportChoices, ImportCounts, NewFindings, RowKind } from '../../domain/import';
 import type { Overview } from '../../domain/overview';
+import type { AnalysisChoices, AnalysisMatch, AnalysisSelection, Performance } from '../../domain/performance';
 import type { AppInfo, Run, Session } from '../../domain/session';
 import type { TicketCheck, TicketEntry } from '../../domain/ticket';
 import type { Blotter, SourceRecord, Trade } from '../../domain/trade';
@@ -53,6 +54,24 @@ export class HttpOverviewGateway extends OverviewGateway {
 
   override overview(sessionId: string, runId: string | null, stop?: AbortSignal): Promise<Overview> {
     return this.api.get(path`/sessions/${sessionId}/overview` + (runId ? path`?run=${runId}` : ''), stop);
+  }
+}
+
+@Injectable()
+export class HttpPerformanceGateway extends PerformanceGateway {
+  private readonly api = inject(Api);
+
+  override performance(sessionId: string, runId: string, stop?: AbortSignal): Promise<Performance> {
+    return this.api.get(path`/sessions/${sessionId}/runs/${runId}`, stop);
+  }
+  override choices(sessionId: string, stop?: AbortSignal): Promise<AnalysisChoices> {
+    return this.api.get(path`/sessions/${sessionId}/runs/choices`, stop);
+  }
+  override check(sessionId: string, selection: AnalysisSelection, stop?: AbortSignal): Promise<AnalysisMatch> {
+    return this.api.post(path`/sessions/${sessionId}/runs/check`, selection, stop);
+  }
+  override async start(sessionId: string, selection: AnalysisSelection): Promise<string> {
+    return (await this.api.post<{ id: string }>(path`/sessions/${sessionId}/runs`, { selection })).id;
   }
 }
 

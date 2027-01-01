@@ -1,9 +1,10 @@
 import { signal } from '@angular/core';
 
 import { Address, Download, Memory, type Place } from '../app/application/ports/browser';
-import { BlotterGateway, ImportGateway, OverviewGateway, SessionGateway, TicketGateway } from '../app/application/ports/gateways';
+import { BlotterGateway, ImportGateway, OverviewGateway, PerformanceGateway, SessionGateway, TicketGateway } from '../app/application/ports/gateways';
 import type { FileCheck, FileContent, FixCheck, NewFindings } from '../app/domain/import';
 import type { Overview, SessionResults } from '../app/domain/overview';
+import type { AnalysedTrade, AnalysisChoices, FindingLine, GroupLine, Performance } from '../app/domain/performance';
 import type { Algorithm, AppInfo, Session } from '../app/domain/session';
 import type { LegDraft, TicketDraft } from '../app/domain/ticket';
 import type { Blotter, Trade, TradeRow } from '../app/domain/trade';
@@ -74,7 +75,7 @@ export const newFindings = (more: Partial<NewFindings> = {}): NewFindings => ({
 export const results = (more: Partial<SessionResults> = {}): SessionResults => ({
   runId: 'r2', pnlLabel: 'Net P&L', total: figure(60, '+$60.00'), facts: [{ code: 'Closed trades', name: '4' }, { code: 'Fees', name: '$2.00' }],
   curve: {
-    totals: [-20, 80, 30, 60], highest: { trade: 2, text: '$80.00 on 1 Sep' }, words: 'Cumulative net P&L of 4 closed trades.',
+    totals: [-20, 80, 30, 60], mark: { trade: 2, text: '$80.00 on 1 Sep' }, words: 'Cumulative net P&L of 4 closed trades.',
     days: [{ day: '2026-08-31', text: '31 Aug, −$20.00', trades: 1 }, { day: '2026-09-01', text: '1 Sep, $30.00', trades: 3 }, { day: '2026-10-02', text: '2 Oct, $60.00', trades: 4 }],
   },
   review: '**2 of 5** trades have findings.',
@@ -90,6 +91,44 @@ export const overview = (more: Partial<Overview> = {}): Overview => ({
     id: String(id), isAnalysis: !!isAnalysis, started: moment('2026-12-30T00:49:00Z', `Run ${id}`), type: isAnalysis ? 'Trade analysis' : 'Event comparison', status: 'Completed', notices: 0,
   })),
   ...more,
+});
+
+export const group = (name: string, pnl: number, more: Partial<GroupLine> = {}): GroupLine => ({
+  name, trades: 2, winRate: figure(50, '50.0%'), average: figure(pnl / 2, `avg ${pnl / 2}`), pnl: figure(pnl, `${pnl < 0 ? '−' : '+'}$${Math.abs(pnl)}.00`), slippage: figure(1.5, '1.50 bps'),
+  excess: figure(0.5, '+0.50 bps'), efficiency: figure(60, '60.0'), cost: null, ...more,
+});
+const cost = (verdict: 'above' | 'normal' | 'below', slippage: number) => ({
+  verdict, label: verdict === 'above' ? 'Above normal' : 'Normal', slippage: figure(slippage, `${slippage} bps`), expected: figure(2, '2 bps'), low: figure(-3, '−3 bps'), high: figure(5, '5 bps'),
+});
+export const finding = (more: Partial<FindingLine> = {}): FindingLine => ({
+  key: 'b', trade: 'MSFT', about: 'Short 35', opened: moment('2026-12-10T10:00:00-05:00', '10 Dec 10:00'), name: 'High slippage', level: 'review', text: 'Slippage of 9 bps is above the normal range.', strategy: 'MR-2', ...more,
+});
+export const analysed = (more: Partial<AnalysedTrade> = {}): AnalysedTrade => ({
+  key: 'a', symbol: 'AAPL', side: 'Long', status: 'Closed', quantity: figure(100), opened: moment('2026-12-10T10:00:00-05:00', '10 Dec 10:00'), closed: moment('2026-12-10T10:30:00-05:00', '10 Dec 10:30'),
+  entry: figure(238.1, '$238.10'), exit: figure(238.3, '$238.30'), pnl: figure(18, '+$18.00'), slippage: figure(1.2, '1.2 bps'), expected: figure(0.8, '0.8 bps'), verdict: 'normal', verdictText: 'Normal',
+  efficiency: figure(70, '70.0'), trend: 'Bullish', strategy: 'ORB-1', broker: 'Broker A', ...more,
+});
+export const performance = (more: Partial<Performance> = {}): Performance => ({
+  runId: 'r2', pnlLabel: 'Net P&L', facts: ['4 closed trades', '31 Aug to 2 Oct 2026', 'Net of fees', 'New York time'], fewTrades: '', isDemo: false, isOutdated: false,
+  results: [{ ...line('Net P&L', 60, '+$60.00'), signed: true }, line('Win rate', 50, '50.0%'), { ...line('Largest drawdown', 50, '$50.00'), note: 'After the peak on 1 Sep' }],
+  quality: [line('Efficiency', 60.9, '60.9'), line('With the market trend', 68.1, '68.1%')], qualityNote: 'Scores run from 0 to 100.', arrival: line('Arrival slippage of all trades', 1.82, '1.82 bps'),
+  slippage: { ...cost('normal', 1.8), label: 'within the normal range', text: 'Your fills were **1.8 bps** worse.', notes: ['Covers 3 of 4 closed trades.', 'Expected cost from ten US brokers.'] }, slippageNote: '',
+  curve: results().curve, drawdown: { ...results().curve, totals: [-20, 0, -50, -20], mark: { trade: 3, text: '−$50.00 on 1 Sep' }, words: 'Drawdown of 4 closed trades.' },
+  breakdowns: [
+    { code: 'strategy', name: 'Strategy', groups: [group('ORB-1', 90, { cost: cost('normal', 1) }), group('MR-2', -30, { cost: cost('above', 9) })], notes: ['Only trades with an expected cost are compared here.'], chance: { title: 'May be only chance.', text: 'In 75 of 100 cases.', mayBeChance: true } },
+    { code: 'execution_type', name: 'Manual and algorithmic', groups: [group('Manual', 60)], notes: [], chance: null },
+    { code: 'direction', name: 'Direction', groups: [group('Long', 60, { slippage: figure(null, 'N/A'), efficiency: figure(null, 'N/A') })], notes: ['Fewer than 10 trades, so not comparable: Long.'], chance: null },
+  ],
+  findings: [finding(), finding({ key: null, trade: '30 trades', about: '', name: 'Possible strategy drift', level: 'info', text: 'Holding time changed.', strategy: null }), finding({ key: 'a', trade: 'AAPL', about: 'Long 100' })],
+  nothingFound: 'Nothing unusual was found.', notChecked: 'loss limit per trade, allowed trading hours',
+  trades: [analysed({ key: 'b', symbol: 'MSFT', side: 'Short', pnl: figure(-40, '−$40.00'), verdict: 'above', verdictText: 'Above normal' }), analysed(), analysed({ key: null, symbol: 'TSLA', status: 'Open', closed: null, exit: null, pnl: null, strategy: null, verdict: null, verdictText: 'Not available' })],
+  prices: [{ prices: 'Daily prices', symbols: '3 symbols', period: '9 Feb to 24 Dec 2026', provider: 'Offline sample', coverage: 'Unofficial prices' }],
+  series: [{ symbol: 'AAPL', prices: 'Daily prices', start: '2026-02-09', end: '2026-12-24', provider: 'Offline sample', adjustment: 'splits', dataset: 'd1', coverage: 'Unofficial prices', notes: '' }],
+  notices: ['8 open trades are listed.'], method: ['The expected cost is calculated in the same way for every US stock.'], version: '1.2', settings: [{ code: 'Sample, min group', name: '10' }], ...more,
+});
+export const analysisChoices = (more: Partial<AnalysisChoices> = {}): AnalysisChoices => ({
+  files: [{ id: 'f1', file: 'orders.fix', accepted: 440 }, { id: 'f2', file: 'fills.csv', accepted: 1104 }], tickets: 2, symbols: ['AAPL', 'AMD', 'MSFT'], strategies: ['MR-2', 'ORB-1'], brokers: ['Broker A'],
+  firstDay: '2026-08-03', lastDay: '2026-12-28', ...more,
 });
 
 const setting = (name: string, label: string, kind: Algorithm['settings'][number]['kind'], more = {}) => ({ name, label, kind, required: false, help: '', choices: [], ...more });
@@ -114,14 +153,14 @@ export const draft = (more: Partial<TicketDraft> = {}): TicketDraft => ({
 
 // ---- stand-ins for the ports
 export class FakeAddress extends Address {
-  override readonly place = signal<Place>({ session: null, run: null, trade: null });
+  override readonly place = signal<Place>({ session: null, run: null, trade: null, tab: null, view: null });
   readonly opened: { page: string; more: unknown }[] = [];
   override change(place: Partial<Place>) {
     this.place.update((now) => ({ ...now, ...place }));
   }
   override open(page: string, place: Partial<Place> = {}, more: Readonly<Record<string, string>> = {}) {
     this.opened.push({ page, more });
-    this.change(place);
+    this.change({ tab: null, view: null, ...place });
   }
 }
 
@@ -162,6 +201,13 @@ export class FakeOverview extends OverviewGateway {
   override overview = vi.fn<OverviewGateway['overview']>(() => Promise.resolve(overview()));
 }
 
+export class FakePerformance extends PerformanceGateway {
+  override performance = vi.fn<PerformanceGateway['performance']>(() => Promise.resolve(performance()));
+  override choices = vi.fn<PerformanceGateway['choices']>(() => Promise.resolve(analysisChoices()));
+  override check = vi.fn<PerformanceGateway['check']>(() => Promise.resolve({ trades: 5, closed: 4, text: '5 trades match, 1 of them is still open' }));
+  override start = vi.fn<PerformanceGateway['start']>(() => Promise.resolve('r3'));
+}
+
 export class FakeImports extends ImportGateway {
   override read = vi.fn<ImportGateway['read']>(() => Promise.resolve(content()));
   override check = vi.fn<ImportGateway['check']>(() => Promise.resolve(fileCheck()));
@@ -179,9 +225,9 @@ export function wordsOf(place: Element | null | undefined): string {
   return found.filter(Boolean).join(' ');
 }
 
-export const fakes = () => ({ address: new FakeAddress(), memory: new FakeMemory(), download: new FakeDownload(), sessions: new FakeSessions(), trades: new FakeBlotter(), tickets: new FakeTickets(), overview: new FakeOverview(), imports: new FakeImports() });
+export const fakes = () => ({ address: new FakeAddress(), memory: new FakeMemory(), download: new FakeDownload(), sessions: new FakeSessions(), trades: new FakeBlotter(), tickets: new FakeTickets(), overview: new FakeOverview(), imports: new FakeImports(), performance: new FakePerformance() });
 export const provideFakes = (f: ReturnType<typeof fakes>) => [
   { provide: Address, useValue: f.address }, { provide: Memory, useValue: f.memory }, { provide: Download, useValue: f.download },
   { provide: SessionGateway, useValue: f.sessions }, { provide: BlotterGateway, useValue: f.trades }, { provide: TicketGateway, useValue: f.tickets },
-  { provide: OverviewGateway, useValue: f.overview }, { provide: ImportGateway, useValue: f.imports },
+  { provide: OverviewGateway, useValue: f.overview }, { provide: ImportGateway, useValue: f.imports }, { provide: PerformanceGateway, useValue: f.performance },
 ];

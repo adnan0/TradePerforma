@@ -10,6 +10,8 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, NaiveDatetime, model_validator
 from pydantic.alias_generators import to_camel
 
+from trade_performer.application.use_cases.performance import Selection
+from trade_performer.application.use_cases.run_analysis import AnalysisFilter
 from trade_performer.application.use_cases.trade_ticket import Leg, Ticket
 from trade_performer.domain.algorithms import ALGORITHMS, Kind
 from trade_performer.domain.enums import ImportProfile, Side
@@ -92,8 +94,33 @@ class SaveTicket(Shape):
     confirm_repeat: bool = False
 
 
-class ChosenTrades(Shape):
-    trades: list[FillKey] | None = Field(default=None, min_length=1, max_length=20_000)     # None: all trades of the session
+class AnalysisSelection(Shape):
+    """What an analysis is limited to. An empty list lets everything through."""
+    files: list[UUID] | None = Field(default=None, max_length=10_000)                       # None: all
+    tickets: bool = True                                                                    # With the trades that were entered by hand
+    start: date | None = None
+    end: date | None = None
+    symbols: list[ShortText] = Field(default_factory=list, max_length=10_000)
+    strategies: list[ShortText] = Field(default_factory=list, max_length=10_000)
+    brokers: list[ShortText] = Field(default_factory=list, max_length=10_000)
+    starting_equity: Amount | None = None
+    loss_limit: Amount | None = None                                                        # For one trade
+
+    def as_selection(self) -> Selection:
+        filters = AnalysisFilter(self.start, self.end, tuple(self.symbols), tuple(self.brokers), tuple(self.strategies))
+        return Selection(None if self.files is None else tuple(self.files), self.tickets, filters, self.starting_equity, self.loss_limit)
+
+
+class NewRun(Shape):
+    """Trades that were ticked in the blotter, or a selection. With neither, all trades of the session."""
+    trades: list[FillKey] | None = Field(default=None, min_length=1, max_length=20_000)
+    selection: AnalysisSelection | None = None
+
+    @model_validator(mode="after")
+    def _only_one(self) -> NewRun:
+        if self.trades is not None and self.selection is not None:
+            raise ValueError("either trades or a selection")
+        return self
 
 
 class FileRules(Shape):
@@ -182,7 +209,7 @@ class CurveDay(Shape):
     trades: int                                                     # Closed by the end of this day
 
 
-class HighestPoint(Shape):
+class MarkedPoint(Shape):
     trade: int                                                      # Its number in the order of the exits. The first one is 1
     text: str
 
@@ -190,7 +217,7 @@ class HighestPoint(Shape):
 class PnlCurve(Shape):
     totals: list[float]                                             # The running total after each closed trade, in the order of the exits
     days: list[CurveDay]
-    highest: HighestPoint | None
+    mark: MarkedPoint | None                                        # The highest point, or the lowest one of a drawdown
     words: str
 
 
@@ -331,14 +358,18 @@ class ChartDay(Shape):
     fills: list[ChartFill]
 
 
-class SlippageAnswer(Shape):
+class CostRange(Shape):
+    """Slippage beside what is normal for the same orders, in bps."""
     verdict: Literal["above", "normal", "below"]
     label: str
-    text: str                                                       # The figures stand between two stars on each side
     slippage: Figure
     expected: Figure
     low: Figure
     high: Figure
+
+
+class SlippageAnswer(CostRange):
+    text: str                                                       # The figures stand between two stars on each side
     notes: list[str]
 
 
@@ -540,3 +571,134 @@ class FixDone(Shape):
     id: UUID
     messages: int
     fills: int
+
+
+# ---- one analysis and its five parts
+class GroupLine(Shape):
+    name: str
+    trades: int
+    win_rate: Figure
+    average: Figure                                                 # Of one trade
+    pnl: Figure
+    slippage: Figure                                                # Of all trades. That in `cost` is only of those with an expected cost
+    excess: Figure
+    efficiency: Figure
+    cost: CostRange | None
+
+
+class ChanceNote(Shape):
+    title: str
+    text: str
+    may_be_chance: bool
+
+
+class Breakdown(Shape):
+    code: str
+    name: str
+    groups: list[GroupLine]
+    notes: list[str]
+    chance: ChanceNote | None
+
+
+class FindingLine(Shape):
+    key: str | None                                                 # Of its trade in the blotter. None: it describes several trades, or its trade was deleted
+    trade: str                                                      # The symbol, or how many trades
+    about: str                                                      # For example `Short 250`
+    opened: Moment                                                  # Of the latest trade, and for several trades with the period as its text
+    name: str
+    level: Literal["review", "info"]
+    text: str
+    strategy: str | None
+
+
+class AnalysedTrade(Shape):
+    key: str | None
+    symbol: str
+    side: str
+    status: Literal["Closed", "Open"]
+    quantity: Figure
+    opened: Moment
+    closed: Moment | None
+    entry: Figure
+    exit: Figure | None
+    pnl: Figure | None
+    slippage: Figure
+    expected: Figure
+    verdict: Literal["above", "normal", "below"] | None
+    verdict_text: str
+    efficiency: Figure
+    trend: str
+    strategy: str | None
+    broker: str | None
+
+
+class PriceGroup(Shape):
+    """Prices of one kind from one place, for all symbols together."""
+    prices: str
+    symbols: str
+    period: str
+    provider: str
+    coverage: str
+
+
+class PriceSeriesLine(Shape):
+    symbol: str
+    prices: str
+    start: str
+    end: str
+    provider: str
+    adjustment: str
+    dataset: str
+    coverage: str
+    notes: str
+
+
+class PerformanceAnswer(Shape):
+    run_id: UUID
+    pnl_label: str
+    facts: list[str]
+    few_trades: str                                                 # Empty: enough of them
+    is_demo: bool
+    is_outdated: bool                                               # Trades were added after this analysis
+    results: list[Line]                                             # Empty: no closed trade
+    quality: list[Line]                                             # Each from 0 to 100
+    quality_note: str
+    arrival: Line                                                   # The slippage of all trades
+    slippage: SlippageAnswer | None
+    slippage_note: str                                              # Why there is no comparison
+    curve: PnlCurve | None
+    drawdown: PnlCurve | None
+    breakdowns: list[Breakdown]
+    findings: list[FindingLine]
+    nothing_found: str
+    not_checked: str
+    trades: list[AnalysedTrade]
+    prices: list[PriceGroup]
+    series: list[PriceSeriesLine]
+    notices: list[str]
+    method: list[str]
+    version: str
+    settings: list[Choice]
+
+
+class SourceItem(Shape):
+    id: UUID
+    file: str
+    accepted: int
+
+
+class AnalysisChoices(Shape):
+    """What a new analysis can be limited to."""
+    files: list[SourceItem]
+    tickets: int
+    symbols: list[str]
+    strategies: list[str]
+    brokers: list[str]
+    first_day: date | None
+    last_day: date | None
+
+
+class AnalysisMatch(Shape):
+    trades: int
+    closed: int
+    text: str

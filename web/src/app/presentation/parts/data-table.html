@@ -1,8 +1,9 @@
 <div class="flex min-h-[62px] flex-wrap items-center gap-x-4 gap-y-1.5 px-7 pt-[18px] pb-2 max-sm:px-[18px]">
-  <h2>{{ heading() }}</h2>
+  <h2 [class.sr-only]="!showHeading()">{{ heading() }}</h2>
   @if (note()) {
     <span class="text-small text-ink-3">{{ note() }}</span>
   }
+  <ng-content select="[tpStart]" />
   <span class="flex-1"></span>
   <ng-content />
   @if (rows().length) {
@@ -37,12 +38,19 @@
     <table mat-table matSort class="table-edge w-full" [dataSource]="shown()" (matSortChange)="sortRows($event)" [attr.aria-label]="heading()">
       @for (c of columns(); track c.name; let isFirst = $first) {
         <ng-container [matColumnDef]="c.name">
-          <th mat-header-cell mat-sort-header *matHeaderCellDef [class.right]="c.isNumber">{{ c.label }}</th>
+          <th mat-header-cell mat-sort-header *matHeaderCellDef [disabled]="!!c.isSilent" [class.right]="c.isNumber"><span [class.sr-only]="c.isSilent">{{ c.label }}</span></th>
           <td mat-cell *matCellDef="let r" [class.right]="c.isNumber" [class.long]="c.isLong" [class.font-semibold]="isFirst">
-            @if (c.mark?.(r); as level) {
+            @if (drawn().get(c.name); as cell) {
+              <ng-container [ngTemplateOutlet]="cell" [ngTemplateOutletContext]="{ $implicit: r }" />
+            } @else if (c.mark?.(r); as level) {
               <span class="inline-flex items-center gap-[7px] align-middle"><tp-level [level]="level" />{{ text(c, r) }}</span>
             } @else {
               {{ text(c, r) }}
+            }
+          </td>
+          <td mat-footer-cell *matFooterCellDef>
+            @if (foot().get(c.name); as cell) {
+              <ng-container [ngTemplateOutlet]="cell" />
             }
           </td>
         </ng-container>
@@ -54,9 +62,13 @@
             <button matButton="outlined" class="small-button" [attr.aria-label]="name" (click)="act.emit(r)">{{ action() }}</button>
           }
         </td>
+        <td mat-footer-cell *matFooterCellDef></td>
       </ng-container>
       <tr mat-header-row *matHeaderRowDef="order()"></tr>
       <tr mat-row *matRowDef="let r; columns: order()"></tr>
+      @if (foot().size) {
+        <tr mat-footer-row *matFooterRowDef="order()"></tr>
+      }
     </table>
   </div>
   @if (!found().length) {

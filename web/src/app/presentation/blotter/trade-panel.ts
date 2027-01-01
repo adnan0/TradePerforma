@@ -25,13 +25,14 @@ import { ConfirmDialog, type Question } from '../shell/dialogs';
     RecordFields, RichText, ScoreStrip, SlippageRange,
   ],
   templateUrl: './trade-panel.html',
-  host: { class: 'block', role: 'region', 'aria-label': 'Analysis of the trade', '(keydown.escape)': 'store.close()' },
+  host: { class: 'block', role: 'region', 'aria-label': 'Analysis of the trade', '(keydown.escape)': 'leave()' },
 })
 export class TradePanel {
   readonly closePosition = output<ClosingTicket>();
   protected readonly store = inject(BlotterStore);
   private readonly dialog = inject(MatDialog);
   private readonly title = viewChild<ElementRef<HTMLElement>>('title');
+  private readonly choice = viewChild(MatSelect);
   protected readonly record = signal(0);
   protected readonly chosenRecord = computed(() => this.store.records()?.[this.record()] ?? null);
 
@@ -42,6 +43,11 @@ export class TradePanel {
       untracked(() => this.record.set(0));
       if (trade) title?.nativeElement.focus({ preventScroll: true });
     });
+  }
+
+  /** An open list takes the Escape key first. */
+  protected leave(): void {
+    if (!this.choice()?.panelOpen) this.store.close();
   }
 
   protected deleteTicket(ticketId: string): void {

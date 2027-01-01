@@ -13,7 +13,8 @@ export interface PnlCurve {
   /** The running total after each closed trade, in the order of the exits */
   readonly totals: readonly number[];
   readonly days: readonly CurveDay[];
-  readonly highest: { readonly trade: number; readonly text: string } | null;
+  /** The highest point, or the lowest one of a drawdown */
+  readonly mark: { readonly trade: number; readonly text: string } | null;
   /** The chart for somebody who cannot see it */
   readonly words: string;
 }

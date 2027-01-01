@@ -121,4 +121,4 @@ def explain(m) -> str:
     if m.value is None:
         return "Not available. " + ("; ".join(notes) if m.trade_id else "The data needed for it is missing.")
     base = counted(m.sample_size) if m.unit != "count" else ""
-    return ". ".join(x for x in (base, "; ".join(notes)) if x).capitalize()
+    return ". ".join(x[:1].upper() + x[1:] for x in (base, "; ".join(notes)) if x)

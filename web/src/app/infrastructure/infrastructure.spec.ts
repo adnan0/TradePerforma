@@ -6,12 +6,12 @@ import { provideRouter, Router } from '@angular/router';
 import { Problem } from '../application/problem';
 import { LocalMemory, RouterAddress } from './browser/browser';
 import { Api, ownHeader } from './http/api';
-import { HttpBlotterGateway, HttpImportGateway, HttpOverviewGateway, HttpTicketGateway } from './http/gateways';
+import { HttpBlotterGateway, HttpImportGateway, HttpOverviewGateway, HttpPerformanceGateway, HttpTicketGateway } from './http/gateways';
 
 let http: HttpTestingController;
 beforeEach(() => {
   TestBed.configureTestingModule({
-    providers: [provideHttpClient(withInterceptors([ownHeader])), provideHttpClientTesting(), provideRouter([{ path: '**', children: [] }]), HttpBlotterGateway, HttpTicketGateway, HttpOverviewGateway, HttpImportGateway, RouterAddress, LocalMemory],
+    providers: [provideHttpClient(withInterceptors([ownHeader])), provideHttpClientTesting(), provideRouter([{ path: '**', children: [] }]), HttpBlotterGateway, HttpTicketGateway, HttpOverviewGateway, HttpImportGateway, HttpPerformanceGateway, RouterAddress, LocalMemory],
   });
   http = TestBed.inject(HttpTestingController);
 });
@@ -97,11 +97,37 @@ it('a ticket is sent with the answer to the question about repeats', () => {
 it('the address keeps what is not changed', async () => {
   const [router, address] = [TestBed.inject(Router), TestBed.inject(RouterAddress)];
   await router.navigateByUrl('/blotter?session=s1&trade=t1');
-  expect(address.place()).toEqual({ session: 's1', run: null, trade: 't1' });
+  expect(address.place()).toEqual({ session: 's1', run: null, trade: 't1', tab: null, view: null });
   address.change({ trade: null });
   await vi.waitFor(() => expect(router.url).toBe('/blotter?session=s1'));
   address.open('/assistant', {}, { question: 'Why?' });
   await vi.waitFor(() => expect(router.url).toBe('/assistant?session=s1&question=Why%3F'));
+});
+
+it('the tab stays after a reload, and another page starts without it', async () => {
+  const [router, address] = [TestBed.inject(Router), TestBed.inject(RouterAddress)];
+  await router.navigateByUrl('/performance?session=s1');
+  address.change({ tab: 'breakdown', view: 'broker' }, { replace: true });
+  await vi.waitFor(() => expect(router.url).toBe('/performance?session=s1&tab=breakdown&view=broker'));
+  expect([address.place().tab, address.place().view]).toEqual(['breakdown', 'broker']);
+  address.open('/blotter', { trade: 't1' });
+  await vi.waitFor(() => expect(router.url).toBe('/blotter?session=s1&trade=t1'));
+});
+
+it('an analysis is read, and a new one is sent with its selection', async () => {
+  const runs = TestBed.inject(HttpPerformanceGateway);
+  const selection = { files: ['f1'], tickets: false, start: null, end: null, symbols: ['AAPL'], strategies: [], brokers: [], startingEquity: '100000', lossLimit: null };
+  void runs.performance('s1', 'r1');
+  http.expectOne('/api/sessions/s1/runs/r1');
+  void runs.choices('s1');
+  http.expectOne('/api/sessions/s1/runs/choices');
+  void runs.check('s1', selection);
+  expect(http.expectOne('/api/sessions/s1/runs/check').request.body).toEqual(selection);
+  const made = runs.start('s1', selection);
+  const request = http.expectOne('/api/sessions/s1/runs');
+  expect(request.request.body).toEqual({ selection });
+  request.flush({ id: 'r9' });
+  expect(await made).toBe('r9');
 });
 
 it('a change while another page is being opened belongs to that page', async () => {

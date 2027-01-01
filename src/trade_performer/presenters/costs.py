@@ -27,6 +27,7 @@ NOTES = {
                    "Algorithmic orders are compared with one market order of the full size"),
 }
 LEGEND = "Dot: your slippage. Short line: expected cost. Band: the normal range, where 9 of 10 ordinary fills lie."
+SOME_COMPARED = "Only trades with an expected cost are compared here, so the slippage can differ from that of all trades."
 NAMES = ("expected_cost_bps", "slippage_range_bps", "excess_slippage_bps", "excess_cost_usd")
 
 
@@ -74,6 +75,19 @@ def compared(c: CostCheck, fills: str) -> str:
     return (f"{fills} were **{bps(abs(c.slippage))} bps** {side} than the market price just before the order. Orders like these usually cost **{bps(c.expected)} bps**, and "
             f"**{bps(c.low)} to {bps(c.high)} bps** is normal, because the price moves until the fill. In total they were **{usd(abs(c.excess_usd))}** "
             f"{'more expensive' if c.excess_usd >= 0 else 'cheaper'} than usual.")
+
+
+def method(basis: str) -> list[str]:
+    """How the expected cost of an analysis was calculated, in two paragraphs."""
+    return [
+        "The expected cost is calculated in the same way for every US stock and fund, because it does not depend on the symbol. The usual spread comes from the price of the "
+        "stock, and from its trading volume in USD and its daily price range on the 20 trading days before the trade. A new listing has fewer such days. Their number counts "
+        "as well, because the spread of a new listing is usually wider than that of an older stock that trades as much. No spread is below the smallest price step. The model "
+        "then calculates which part of the spread such an order usually pays, from its value, its type, the broker, and the time of day. The industry calls this measure "
+        "effective over quoted spread (E/Q). A large order also pays for moving the price itself.",
+        f"The model learned this from {basis}: monthly execution reports that brokers must publish. How the spread and the price movement change over the day comes "
+        "from one-minute prices and quotes of the whole US market. It covers regular trading hours. The expected cost is an average of many orders, not a promise for a "
+        "single one."]
 
 
 def _large(value: float) -> str:

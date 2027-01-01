@@ -1,5 +1,6 @@
 import type { FileCheck, FileContent, FileRules, FixCheck, ImportChoices, ImportCounts, NewFindings, RowKind } from '../../domain/import';
 import type { Overview } from '../../domain/overview';
+import type { AnalysisChoices, AnalysisMatch, AnalysisSelection, Performance } from '../../domain/performance';
 import type { AppInfo, Run, Session } from '../../domain/session';
 import type { TicketCheck, TicketEntry } from '../../domain/ticket';
 import type { Blotter, SourceRecord, Trade } from '../../domain/trade';
@@ -26,6 +27,16 @@ export abstract class BlotterGateway {
 export abstract class OverviewGateway {
   /** With the results of this analysis, or of the newest one */
   abstract overview(sessionId: string, runId: string | null, stop?: AbortSignal): Promise<Overview>;
+}
+
+export abstract class PerformanceGateway {
+  abstract performance(sessionId: string, runId: string, stop?: AbortSignal): Promise<Performance>;
+  /** What a new analysis can be limited to */
+  abstract choices(sessionId: string, stop?: AbortSignal): Promise<AnalysisChoices>;
+  /** How many trades it would have. Stores nothing. */
+  abstract check(sessionId: string, selection: AnalysisSelection, stop?: AbortSignal): Promise<AnalysisMatch>;
+  /** Stores an analysis and returns its ID. */
+  abstract start(sessionId: string, selection: AnalysisSelection): Promise<string>;
 }
 
 /** Nothing is kept between the steps of an import, so each one gets the whole file. */

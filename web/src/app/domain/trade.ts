@@ -93,15 +93,19 @@ export interface PriceDay {
   readonly fills: readonly FillMark[];
 }
 
-export interface Slippage {
+/** Slippage beside what is normal for the same orders, in bps. */
+export interface CostRange {
   readonly verdict: 'above' | 'normal' | 'below';
   readonly label: string;
-  /** The figures stand between two stars on each side */
-  readonly text: string;
   readonly slippage: Figure;
   readonly expected: Figure;
   readonly low: Figure;
   readonly high: Figure;
+}
+
+export interface Slippage extends CostRange {
+  /** The figures stand between two stars on each side */
+  readonly text: string;
   readonly notes: readonly string[];
 }
 

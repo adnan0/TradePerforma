@@ -59,14 +59,14 @@ SLIPPAGE_SCORE = "100 at or below the expected cost, 50 at the edge of the norma
 class Presenter:
     """`now` decides whether a date needs its year."""
     def __init__(self, zone: str, now: datetime):
-        self._zone, self._now = zone, now
+        self.zone, self._now = zone, now
 
     # ---- parts
     def moment(self, value: datetime) -> out.Moment:
-        return out.Moment(at=value, text=short_time(value, self._zone, self._now), full=local_time(value, self._zone, SECONDS))
+        return out.Moment(at=value, text=short_time(value, self.zone, self._now), full=local_time(value, self.zone, SECONDS))
 
     def _second(self, value: datetime | None) -> str:
-        return local_time(value, self._zone, SECONDS)
+        return local_time(value, self.zone, SECONDS)
 
     # ---- overview
     def overview(self, x: SessionOverview) -> out.OverviewAnswer:
@@ -79,11 +79,9 @@ class Presenter:
                                  is_analysis=r.run_type == RunType.TRADE_ANALYSIS.value) for r in x.runs])
 
     def _results(self, view: RunView, is_outdated: bool) -> out.SessionResults:
-        net, closed, flagged = view.basis == PnlBasis.NET.value, [x for x in view.trades if x.status == "CLOSED"], results.flagged_trades(view)
-        whole = {m.metric_name: m for m in view.metrics if m.group_by is None}
-        groups = view.groups("strategy")
-        chance = groups.pop(None, {}).get("group_difference_chance")
-        ranked = sorted(((name, m) for name, m in groups.items() if m["trade_count"].sample_size), key=lambda x: -x[1]["total_pnl"].value)
+        net, closed, flagged = view.basis == PnlBasis.NET.value, view.closed, results.flagged_trades(view)
+        whole = view.whole
+        ranked, chance = results.breakdown(view, "strategy")
         half = results.MOST_GROUPS // 2
         shown, notes = ranked if len(ranked) <= results.MOST_GROUPS else ranked[:half] + ranked[-half:], [results.chance_note(chance)]
         if len(shown) < len(ranked):
@@ -92,7 +90,7 @@ class Presenter:
             notes = ["No closed trade has a strategy."]
         fees = whole["total_fees"].value
         return out.SessionResults(
-            run_id=view.run.run_id, pnl_label=pnl_label(net), total=money(whole["total_pnl"].value), curve=self._curve(view, pnl_label(net), whole["total_pnl"].value),
+            run_id=view.run.run_id, pnl_label=pnl_label(net), total=money(whole["total_pnl"].value), curve=self.curve(view, pnl_label(net), whole["total_pnl"].value),
             facts=[out.Choice(code=label, name=text) for label, text in (
                 ("Closed trades", f"{len(closed):,}"), ("Period", results.period_text(x.exit_trade_date for x in closed)),
                 ("Gross", money(whole["total_gross_pnl"].value).text), ("Fees", "Some are unknown" if fees is None else usd(fees)))],
@@ -117,7 +115,7 @@ class Presenter:
                 line("Efficiency", "efficiency_score", "Timing and slippage, 100 is best")]
 
     @staticmethod
-    def _curve(view: RunView, label: str, end: Decimal) -> out.PnlCurve:
+    def curve(view: RunView, label: str, end: Decimal) -> out.PnlCurve:
         """The result of each trade is stored in full cents, so their sum can miss the exact total by some cents. The curve ends at the exact one."""
         data = [(x, total) for x, total, _ in view.series()]
         data[-1] = data[-1][0], end
@@ -127,7 +125,7 @@ class Presenter:
         return out.PnlCurve(
             totals=[float(total) for _, total in data],
             days=[out.CurveDay(day=day, text=typeset(f"{results.day_text(day)}, {usd(data[i][1])}"), trades=i + 1) for day, i in ends.items()],
-            highest=out.HighestPoint(trade=best + 1, text=top) if top else None, words=results.curve_words(label, len(data), top, end))
+            mark=out.MarkedPoint(trade=best + 1, text=top) if top else None, words=results.curve_words(label, len(data), top, end))
 
     # ---- blotter
     def blotter(self, view: BlotterView) -> out.BlotterAnswer:
@@ -170,7 +168,7 @@ class Presenter:
         start = self.moment(x.entry_at).text
         if not x.exit_at:
             return f"Open since {start}"
-        end, same = self.moment(x.exit_at).text, local_time(x.entry_at, self._zone, "%Y-%m-%d") == local_time(x.exit_at, self._zone, "%Y-%m-%d")
+        end, same = self.moment(x.exit_at).text, local_time(x.entry_at, self.zone, "%Y-%m-%d") == local_time(x.exit_at, self.zone, "%Y-%m-%d")
         return f"{start} to {end.rsplit(' ', 1)[-1] if same else end}, held {duration(x.holding_minutes)}"
 
     def _check(self, c: TradeCheck) -> out.CheckAnswer:
@@ -178,10 +176,10 @@ class Presenter:
             points=[*map(finding, c.findings), *(out.Point(title=one.rule, text=typeset(one.text), level="ok") for one in c.checks if one.done and not one.findings)],
             nothing_found=None if c.findings else trades.nothing_found(c), skipped=[out.Point(title=one.rule, text=typeset(one.text), level="skipped") for one in c.checks if not one.done],
             together=[finding(f) for f in c.patterns],
-            again=f"The prices are looked up again after {local_time(c.again_at, self._zone, '%H:%M')}, New York time." if not c.has_prices and c.again_at else None)
+            again=f"The prices are looked up again after {local_time(c.again_at, self.zone, '%H:%M')}, New York time." if not c.has_prices and c.again_at else None)
 
     def _analysis(self, r: TradeAnalysis) -> out.AnalysisAnswer:
-        x, charts, c, expected = r.trade, trades.day_charts(r, self._zone), costs.cost_check(r.metrics), r.metrics.get("expected_cost_bps")
+        x, charts, c, expected = r.trade, trades.day_charts(r, self.zone), costs.cost_check(r.metrics), r.metrics.get("expected_cost_bps")
         known = expected is not None and expected.value is not None
         result = [out.Line(label="Average entry price", value=price(x.avg_entry))]
         if x.exit_at:
@@ -201,7 +199,7 @@ class Presenter:
             charts=[out.ChartDay(day=d.day, points=[out.ChartPoint(minute=p.minute, time=p.time, close=p.close, high=p.high, low=p.low) for p in d.points],
                                  fills=[out.ChartFill(minute=f.minute, time=f.time, price=f.price, price_text=price_text(Decimal(str(f.price))), quantity=number_text(Decimal(str(f.quantity))),
                                                       side=f.side, label=f.label) for f in d.fills]) for d in charts],
-            chart_note=trades.chart_note(r, bool(charts)), result=result, slippage=slippage(c, from_stock) if c else None,
+            chart_note=trades.chart_note(r, bool(charts)), result=result, slippage=slippage(c, "The fills of this trade", [typeset(costs.basis_text(c)), *from_stock]) if c else None,
             slippage_note="" if c else (expected.warnings[0] if expected and expected.warnings else trades.NO_EXPECTED_COST) if not known else " ".join(from_stock),
             scores=[metric(r.metrics, name) for name in SCORES], measures=measures, timing_note=trades.TIMING_NOTE,
             market=[out.Line(label="Trend on the entry day", value=out.Figure(value=None, text=value_text(r.regime.label.value if r.regime else "UNAVAILABLE")),
@@ -211,7 +209,7 @@ class Presenter:
 
     # ---- original data and tickets
     def record(self, x: Record) -> out.RecordAnswer:
-        return out.RecordAnswer(title=x.title, time=local_time(x.at, self._zone, "%H:%M:%S"), fields=[field(f) for f in x.fields])
+        return out.RecordAnswer(title=x.title, time=local_time(x.at, self.zone, "%H:%M:%S"), fields=[field(f) for f in x.fields])
 
     def messages(self, raw: Iterable[str]) -> list[out.RecordAnswer]:
         """Of a ticket. The title says which order the message belongs to when there are two."""
@@ -316,11 +314,17 @@ def finding(f: Finding) -> out.Point:
     return out.Point(title=value_text(f.finding_type.value), text=typeset(f.message), level=level(f))
 
 
-def slippage(c: costs.CostCheck, more: list[str]) -> out.SlippageAnswer:
-    def bps(value: float) -> out.Figure:
-        return out.Figure(value=round(value, 4), text=typeset(f"{costs.bps(value)} bps"))
-    return out.SlippageAnswer(verdict=VERDICTS[c.verdict], label=costs.VERDICT_TEXT[c.verdict][0], text=typeset(costs.compared(c, "The fills of this trade")).replace("**-", "**\u2212"),
-                              slippage=bps(c.slippage), expected=bps(c.expected), low=bps(c.low), high=bps(c.high), notes=[typeset(costs.basis_text(c)), *more])
+def bps(value: float | Decimal | None) -> out.Figure:
+    return NOT_GIVEN if value is None else out.Figure(value=round(float(value), 4), text=typeset(f"{costs.bps(float(value))} bps"))
+
+
+def cost_range(c: costs.CostCheck) -> dict[str, object]:
+    return {"verdict": VERDICTS[c.verdict], "slippage": bps(c.slippage), "expected": bps(c.expected), "low": bps(c.low), "high": bps(c.high)}
+
+
+def slippage(c: costs.CostCheck, fills: str, notes: list[str], in_sentence: bool = False) -> out.SlippageAnswer:
+    """`fills` names them at the start of the sentence."""
+    return out.SlippageAnswer(**cost_range(c), label=costs.VERDICT_TEXT[c.verdict][in_sentence], text=typeset(costs.compared(c, fills)).replace("**-", "**\u2212"), notes=notes)
 
 
 def closing(r: BlotterRow) -> out.ClosingTicket | None:
