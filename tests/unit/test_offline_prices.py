@@ -1,4 +1,5 @@
-"""The offline prices in one file: how the app reads it, and how scripts/prepare_sample_market_data.py makes it."""
+"""The offline prices in one file: how the app reads it, and how scripts/prepare_sample_market_data.py makes it. And the invented prices of the tests."""
+import gzip
 import importlib.util
 import json
 import os
@@ -144,3 +145,21 @@ def test_downloads_in_an_own_folder_stay(script, tmp_path, monkeypatch):
     assert len(list((tmp_path / "mine").rglob("*.csv"))) == 8
     script.main()
     assert len(script.asked) == 8
+
+
+def test_the_prices_of_the_tests_are_the_invented_ones(tmp_path):
+    """They are in Git, so real prices must never take their place."""
+    spec = importlib.util.spec_from_file_location("make_test_prices", ROOT / "scripts" / "make_test_prices.py")
+    script = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = script                                                                     # Its data classes look themselves up there
+    try:
+        spec.loader.exec_module(script)
+        script.make(tmp_path)
+    finally:
+        del sys.modules[spec.name]
+    stored = script.SAMPLES / "market"
+
+    def text(file):
+        return (gzip.decompress(file.read_bytes()).decode() if file.suffix == ".gz" else file.read_text(encoding="utf-8")).splitlines()
+    assert {f.name for f in stored.iterdir()} == {f.name for f in tmp_path.iterdir()} and len(list(tmp_path.iterdir())) == 7
+    assert all(text(stored / f.name) == text(f) for f in tmp_path.iterdir())
