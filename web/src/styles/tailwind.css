@@ -1,0 +1,178 @@
+/* The look of TRADE PERFORMER: the colours and sizes of design/tokens.css, as variables and as Tailwind classes.
+   Burgundy is the frame around the page. Purple is what you act on. Green and red are only for gains and losses, amber only for something to review. */
+@import 'tailwindcss';
+@import '@fontsource-variable/hanken-grotesk/index.css';
+
+:root {
+  color-scheme: light dark; /* As the computer is set, until a person chooses */
+
+  --frame: light-dark(#4b1230, #30091e);
+  --frame-raised: light-dark(#61203f, #47172f);
+  --frame-line: light-dark(#713250, #57263f);
+  --frame-ink: light-dark(#fdf4f8, #fbeff5);
+  --frame-ink-2: light-dark(#e2bfcf, #d5afc0);
+
+  --ground: light-dark(#ffffff, #171019);
+  --wash: light-dark(#faf7fb, #1e1521);
+  --wash-2: light-dark(#f3eef6, #291d2d);
+  --ink: light-dark(#20151f, #f4edf5);
+  --ink-2: light-dark(#5a4c5b, #beb0c1);
+  --ink-3: light-dark(#716373, #9d8ea1);
+  --line: light-dark(#ece5ed, #302435);
+  --line-2: light-dark(#d6cbd9, #4a3a50);
+
+  --plum: light-dark(#7a3aa8, #c39ae6);
+  --plum-strong: light-dark(#632b8c, #d5b6f0);
+  --plum-soft: light-dark(#f4ebfa, #2f1f3c);
+  --plum-line: light-dark(#d9c1ec, #5a3f72);
+  --on-plum: light-dark(#ffffff, #200f2d);
+
+  --deep: light-dark(#371a4d, #2d1740);
+  --deep-raised: light-dark(#4a2965, #3d2355);
+  --deep-line: light-dark(#5e3d7a, #523570);
+  --deep-ink: light-dark(#f7effc, #f7effc);
+  --deep-ink-2: light-dark(#d3bce6, #cdb4e2);
+
+  --wine: light-dark(#8a1c4c, #ef9fc0);
+  --wine-soft: light-dark(#fbebf2, #3d1529);
+
+  --series: light-dark(#7a3aa8, #a873d6);
+  --track: light-dark(#e6dbee, #3a2a45);
+  --gain: light-dark(#0a7657, #4cc79f);
+  --gain-mark: light-dark(#0b8f6b, #1fa27c);
+  --loss: light-dark(#b92c15, #f58c74);
+  --loss-mark: light-dark(#d9432a, #e8674c);
+  --loss-soft: light-dark(#fdece7, #3b1a14);
+  --review: light-dark(#8a4f00, #efb457);
+  --review-mark: light-dark(#c4780a, #d8922a);
+  --review-soft: light-dark(#fdf2de, #35250f);
+
+  --shadow-1: light-dark(rgb(43 10 28 / 0.35), rgb(0 0 0 / 0.6));
+  --veil: rgb(43 10 28 / 0.5);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+/* Only these colours and sizes exist as classes, so nothing can be smaller than 13 pixels or have a colour that is not in the design. */
+@theme inline {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-frame: var(--frame);
+  --color-frame-raised: var(--frame-raised);
+  --color-frame-line: var(--frame-line);
+  --color-frame-ink: var(--frame-ink);
+  --color-frame-ink-2: var(--frame-ink-2);
+  --color-ground: var(--ground);
+  --color-wash: var(--wash);
+  --color-wash-2: var(--wash-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-line-2: var(--line-2);
+  --color-plum: var(--plum);
+  --color-plum-strong: var(--plum-strong);
+  --color-plum-soft: var(--plum-soft);
+  --color-plum-line: var(--plum-line);
+  --color-on-plum: var(--on-plum);
+  --color-deep: var(--deep);
+  --color-deep-raised: var(--deep-raised);
+  --color-deep-line: var(--deep-line);
+  --color-deep-ink: var(--deep-ink);
+  --color-deep-ink-2: var(--deep-ink-2);
+  --color-wine: var(--wine);
+  --color-wine-soft: var(--wine-soft);
+  --color-series: var(--series);
+  --color-track: var(--track);
+  --color-gain: var(--gain);
+  --color-gain-mark: var(--gain-mark);
+  --color-loss: var(--loss);
+  --color-loss-mark: var(--loss-mark);
+  --color-loss-soft: var(--loss-soft);
+  --color-review: var(--review);
+  --color-review-mark: var(--review-mark);
+  --color-review-soft: var(--review-soft);
+
+  --font-sans: 'Hanken Grotesk Variable', system-ui, 'Segoe UI', sans-serif;
+
+  --text-*: initial;
+  --text-small: 13px;
+  --text-small--line-height: 18px;
+  --text-base: 14px;
+  --text-base--line-height: 20px;
+  --text-section: 16px;
+  --text-section--line-height: 24px;
+  --text-panel: 20px;
+  --text-panel--line-height: 26px;
+  --text-title: 22px;
+  --text-title--line-height: 28px;
+  --text-figure: 24px;
+  --text-figure--line-height: 28px;
+  --text-main: 26px;
+  --text-main--line-height: 34px;
+  --text-hero: 54px;
+  --text-hero--line-height: 60px;
+
+  --breakpoint-*: initial;
+  --breakpoint-sm: 720px;
+  --breakpoint-lg: 1100px;
+}
+
+@layer base {
+  body {
+    background: var(--frame);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 20px;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1 {
+    font-size: 22px;
+    line-height: 28px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  h2 {
+    font-size: 16px;
+    line-height: 24px;
+    font-weight: 600;
+  }
+  h3 {
+    font-weight: 600;
+  }
+  :focus-visible {
+    outline: 2px solid var(--plum);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* A part of a row that wraps. The lines of parts that start a new row lie outside of the page, so they are only seen between two parts. */
+@utility band-cell {
+  margin-left: -1px;
+  padding: 22px 28px;
+  border-left: 1px solid var(--line);
+  box-shadow: 0 -1px 0 var(--line);
+  @media (width < 720px) {
+    padding-inline: 18px;
+  }
+}
+
+/* Digits of the same width, so that figures stand exactly below each other */
+@utility num {
+  font-variant-numeric: tabular-nums;
+}

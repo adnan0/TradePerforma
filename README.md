@@ -32,6 +32,28 @@ Only programs on your computer can reach the database, on port 5435. If that por
 
 The app and the tests use separate database logins. Neither is an administrator, and each can open only its own database.
 
+### The new website
+
+A new website is being built in `web` (Angular with Angular Material and Tailwind CSS). It uses the same database and the same calculations, so both show the same sessions, trades, and figures. `tests/api/test_both_websites.py` compares them with the demo files. You need [Node.js](https://nodejs.org/) 24.15 or newer.
+
+```powershell
+cd web
+npm ci                                                # installs the exact versions of package-lock.json
+npm run build
+cd ..
+.venv\Scripts\python -m trade_performer.api           # opens http://localhost:8600
+```
+
+From then on only the last line is needed. It starts the website together with its API. Only programs on your computer can reach it. `WEB_PORT` in `.env` or `--port` changes the port, and `--no-browser` does not open the browser.
+
+| Page | In the new website |
+|---|---|
+| Sessions, light and dark look, choice of the analysis | Ready |
+| Overview: result, main figures, findings, strategies, imports, and the last analyses | Ready |
+| Import of CSV, JSON, and FIX, with a check before anything is stored | Ready |
+| Blotter with the analysis of each trade, trade tickets, and the analysis of selected trades | Ready |
+| Performance, Assistant, Knowledge base, Historical events | Not yet. Use the Streamlit app, which stays until the new website can do everything |
+
 ### Without Docker
 
 Install PostgreSQL 18; only its programs are needed. Then run this in place of the two lines with `Copy-Item` and `docker compose`:
@@ -204,13 +226,23 @@ The token limits are in `src/trade_performer/infrastructure/llm/chat.py`, the ch
 
 ```powershell
 .venv\Scripts\python -m pytest tests\unit                       # no database needed
-.venv\Scripts\python -m pytest tests\integration tests\e2e      # uses the separate test database
+.venv\Scripts\python -m pytest tests\integration tests\e2e tests\api   # uses the separate test database
 .venv\Scripts\python scripts\benchmark.py                       # speed on 10,000 fills
 .venv\Scripts\python scripts\evaluate_retrieval.py              # does search find the right paper?
 .venv\Scripts\python scripts\evaluate_assistant.py              # scores the language model on 46 questions; makes paid calls
 ```
 
-GitHub also runs the code-style check and all tests, on Linux with a temporary PostgreSQL 18 database, after every push to `main` and for every pull request (`.github/workflows/tests.yml`). It needs no keys and makes no paid calls. The tests that need the demo prices or the trained order cost model are skipped there, because Git does not have these files. The results are under **Actions** in the repository. To see them before a change reaches `main`, push the change to a branch and open a pull request.
+For the new website, in the folder `web`:
+
+```powershell
+npm run lint                                          # code style, and which layer may use which
+npm test                                              # the parts of the website, without a server
+npm run build; npm run e2e                            # the whole website in Chrome, with its API
+```
+
+`npm run e2e` empties the test database first, so do not run it together with the Python tests. It never reads your keys. GitHub does not run the tests of the website yet.
+
+GitHub runs the code-style check and all Python tests, on Linux with a temporary PostgreSQL 18 database, after every push to `main` and for every pull request (`.github/workflows/tests.yml`). It needs no keys and makes no paid calls. The few tests of the demo prices and of the trained order cost model are skipped there, because Git does not have these files. All other tests use the prices in `tests/fixtures/samples/market`. These are invented (`scripts/make_test_prices.py`), so they may be in Git. The results are under **Actions** in the repository. To see them before a change reaches `main`, push the change to a branch and open a pull request.
 
 ## Model tracking (MLOps, optional)
 
@@ -335,18 +367,26 @@ The files (500 MB) are in `data/external/training_material`, which Git ignores. 
 
 | Folder | Contents |
 |---|---|
-| `src/trade_performer/domain` | Trading rules and calculations, without any input or output |
-| `src/trade_performer/application` | Use cases: import, enter trades, blotter, analyse, research, compare, ask |
-| `src/trade_performer/infrastructure` | Database, file and FIX readers, market data, search index, models |
+| `src/trade_performer/domain` | Trading rules, calculations, and the FIX format, without any input or output |
+| `src/trade_performer/application` | Use cases: import, enter trades, blotter, analyse, research, compare, ask. `ports` describes what they need from outside |
+| `src/trade_performer/infrastructure` | The adapters for the ports: database, file readers, market data, search index, models |
 | `data/samples` | The demo files, and in `market` the [demo prices](#demo-prices), which are not in Git |
 | `data/models/order_cost` | The trained order cost model: `model.json` (spread and cost) and `day_pattern.json` (time of day and normal range). Not in Git |
 | `src/trade_performer/agent` | The assistant: LangGraph flow, tools, prompts, and the check of its answers |
-| `app.py`, `views` | Streamlit pages |
-| `design` | The design of the new website: every screen as an HTML page, colours, and styles. The website itself (Angular) is not built yet |
+| `src/trade_performer/presenters` | Texts and number formats that both websites share |
+| `src/trade_performer/api` | The API of the new website, and the command that starts both |
+| `app.py`, `views`, `src/trade_performer/ui` | Streamlit pages |
+| `web/src/app/domain` | Website: rules of the screens in plain TypeScript, for example filters, tickets, and scales |
+| `web/src/app/application` | Website: what each page knows and can do, and what it needs from outside (`ports`) |
+| `web/src/app/infrastructure` | Website: requests to the API, the address of the page, and what the browser stores |
+| `web/src/app/presentation` | Website: the screens, with controls of Angular Material and styles of Tailwind CSS |
+| `design` | The design of the new website: every screen as an HTML page, colours, and styles |
 | `notebooks` | Fine-tuning of the search model in Google Colab, and storing it on Hugging Face |
 | `scripts` | Set-up, demo data, papers, training of the order cost model, evaluation, and the register of search models |
 | `.github/workflows` | The tests that GitHub runs |
 | `docs` | Requirements (SRS) and Technical Implementation Plan |
+
+The project follows the Clean Architecture: the domain knows nothing of the other layers, the use cases know only the domain and their own ports, and the database, the API, and the screens stand outside. `src/trade_performer/bootstrap.py` and `web/src/app/app.config.ts` are the only places that connect them. `tests/unit/test_architecture.py` checks this for all Python code of the app, without exceptions. `npm run lint` checks the website.
 
 ## Known limits
 

@@ -1,0 +1,143 @@
+<tp-page-head title="Overview" [isDemo]="isDemo()">
+  <button matButton="filled" (click)="ticket.open()"><mat-icon svgIcon="plus" />New trade</button>
+</tp-page-head>
+
+@if (store.problem(); as problem) {
+  <tp-problem class="m-7" [problem]="problem" (tryAgain)="store.reload()" />
+} @else if (store.overview(); as overview) {
+  @if (store.isLoading()) {
+    <mat-progress-bar class="-mb-1" mode="indeterminate" aria-label="Loading the analysis" />
+  }
+  @if (store.results(); as results) {
+    @if (results.isOutdated) {
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-plum-soft px-7 py-2 max-sm:px-[18px]" role="status">
+        <span class="flex items-center gap-2.5"><mat-icon svgIcon="info" class="size-[17px]! shrink-0 text-plum!" />Trades arrived after this analysis, so these figures do not include them.</span>
+        <tp-task-button label="Analyse all trades" busy="Analysing…" [task]="analyseAll" />
+      </div>
+    }
+
+    <section class="flex flex-wrap overflow-clip border-b border-line" aria-label="Result">
+      <div class="band-cell min-w-0 flex-[999_1_560px]">
+        <div class="mb-3.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+          <div>
+            <p class="font-medium text-ink-2">{{ results.pnlLabel }}</p>
+            <p class="num text-hero font-semibold tracking-[-0.025em] max-sm:text-[38px] max-sm:leading-[44px]">{{ results.total.text }}</p>
+          </div>
+          <dl class="flex flex-wrap gap-x-8 gap-y-1.5">
+            @for (fact of results.facts; track fact.code) {
+              <div><dt class="text-small text-ink-3">{{ fact.code }}</dt><dd class="num font-medium">{{ fact.name }}</dd></div>
+            }
+          </dl>
+        </div>
+        <tp-pnl-curve [curve]="results.curve" />
+      </div>
+      <div class="band-cell min-w-0 flex-[1_1_372px]">
+        <div class="mb-3.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+          <h2>Trades to review</h2>
+          @if (results.findings.length) {
+            <button matButton class="link-button" (click)="review(null)">Open in the blotter</button>
+          }
+        </div>
+        <p class="mb-2 text-ink-2"><tp-rich-text [text]="results.review" /></p>
+        <ul class="flex flex-col">
+          @for (finding of results.findings; track finding.name) {
+            <li>
+              @if (finding.inBlotter) {
+                <button type="button" class="block w-full cursor-pointer rounded-md text-left hover:text-plum-strong" (click)="review(finding.name)">
+                  <ng-container [ngTemplateOutlet]="rank" [ngTemplateOutletContext]="{ $implicit: finding }" />
+                </button>
+              } @else {
+                <div title="This finding describes several trades together, so no single trade has it in the blotter."><ng-container [ngTemplateOutlet]="rank" [ngTemplateOutletContext]="{ $implicit: finding }" /></div>
+              }
+            </li>
+          }
+        </ul>
+        <ng-template #rank let-finding>
+          <span class="grid grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-x-[9px] gap-y-0.5 py-2">
+            <tp-level [level]="finding.level" />
+            <span class="font-semibold">{{ finding.name }}</span>
+            <span class="num">{{ finding.count.toLocaleString('en-US') }}</span>
+            <span class="col-span-2 col-start-2 h-1 overflow-hidden rounded-sm bg-track" aria-hidden="true">
+              <span class="block h-1 rounded-sm bg-series" [style.width.%]="(finding.count / most()) * 100"></span>
+            </span>
+          </span>
+        </ng-template>
+      </div>
+    </section>
+
+    <section class="flex flex-wrap overflow-clip border-b border-line" aria-label="Main figures">
+      @for (line of results.figures; track line.label) {
+        <div class="band-cell min-w-0 flex-[1_1_200px] max-sm:flex-[1_1_150px]">
+          <p class="flex items-center gap-1.5 font-medium text-ink-2">{{ line.label }} <tp-meaning [text]="line.meaning" /></p>
+          <p class="mt-1 text-main font-semibold tracking-[-0.015em]">
+            @if (line.signed) {
+              <tp-money [figure]="line.value" />
+            } @else {
+              <span class="num">{{ line.value.text }}</span>
+            }
+          </p>
+          <p class="text-small text-ink-3">{{ line.note }}</p>
+        </div>
+      }
+    </section>
+
+    <section class="flex flex-wrap overflow-clip border-b border-line" aria-label="Strategies and questions">
+      <div class="band-cell min-w-0 flex-[999_1_560px]">
+        <div class="mb-3.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+          <h2>{{ results.pnlLabel }} by strategy</h2>
+          <a matButton class="link-button" routerLink="/performance" queryParamsHandling="preserve">All breakdowns</a>
+        </div>
+        <tp-group-bars [groups]="results.strategies" />
+        @if (results.strategiesNote) {
+          <p class="mt-3.5 text-small text-ink-3">{{ results.strategiesNote }}</p>
+        }
+      </div>
+      <tp-ask-panel class="band-cell min-w-0 flex-[1_1_372px]" />
+    </section>
+  } @else {
+    <section class="flex flex-col items-start gap-2 border-b border-line px-7 py-12 max-sm:px-[18px]" aria-label="Next step">
+      @if (overview.nextStep === 'analysis') {
+        <h2 class="text-title">Next step: analyse your trades</h2>
+        <p class="max-w-[620px] text-ink-2">Your trades are stored. The analysis shows their P&amp;L, how well they were executed, and which ones to look at.</p>
+        <div class="mt-3 flex flex-wrap gap-2.5">
+          <tp-task-button label="Analyse all trades" busy="Analysing…" icon="performance" [task]="analyseAll" />
+          <a matButton="outlined" routerLink="/blotter" queryParamsHandling="preserve"><mat-icon svgIcon="blotter" />Open the blotter</a>
+        </div>
+      } @else {
+        <h2 class="text-title">Next step: add your trades</h2>
+        <p class="max-w-[620px] text-ink-2">Import a CSV, JSON, or FIX file from your broker, or enter a trade by hand. You see every row before it is stored.</p>
+        <div class="mt-3 flex flex-wrap gap-2.5">
+          <a matButton="filled" routerLink="/import" queryParamsHandling="preserve"><mat-icon svgIcon="import" />Import trades</a>
+          <button matButton="outlined" (click)="ticket.open()"><mat-icon svgIcon="plus" />New trade</button>
+        </div>
+      }
+    </section>
+  }
+
+  <section class="flex flex-wrap overflow-clip" aria-label="Imports and analyses">
+    <tp-data-table
+      class="-ml-px min-w-0 flex-[999_1_560px] border-l border-line shadow-[0_-1px_0_var(--line)]"
+      heading="Imports"
+      fileName="imports.csv"
+      empty="Nothing has been imported yet."
+      [note]="byHand()"
+      [rows]="overview.imports"
+      [columns]="imports"
+    >
+      <a matButton class="link-button mr-1!" routerLink="/import" queryParamsHandling="preserve">Import trades</a>
+    </tp-data-table>
+    <tp-data-table
+      class="-ml-px min-w-0 flex-[1_1_372px] border-l border-line shadow-[0_-1px_0_var(--line)]"
+      heading="Recent analyses"
+      fileName="analyses.csv"
+      empty="Nothing has been analysed yet."
+      action="Open"
+      [actionName]="runName"
+      [rows]="overview.runs"
+      [columns]="runs"
+      (act)="store.open($event.id)"
+    />
+  </section>
+} @else {
+  <mat-progress-bar mode="indeterminate" aria-label="Loading the overview" />
+}

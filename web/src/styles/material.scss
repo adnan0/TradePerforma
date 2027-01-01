@@ -1,0 +1,520 @@
+// Angular Material in the look of the design. Its own colours and shapes are replaced with the variables of tailwind.css, so both always fit together in light and dark.
+@use '@angular/material' as mat;
+
+html {
+  @include mat.theme(
+    (
+      color: mat.$violet-palette,
+      typography: 'Hanken Grotesk Variable',
+      density: 0,
+    )
+  );
+
+  @include mat.theme-overrides(
+    (
+      primary: var(--plum),
+      on-primary: var(--on-plum),
+      primary-container: var(--plum-soft),
+      on-primary-container: var(--plum-strong),
+      secondary: var(--plum),
+      on-secondary: var(--on-plum),
+      secondary-container: var(--plum-soft),
+      on-secondary-container: var(--ink),
+      surface: var(--ground),
+      surface-bright: var(--ground),
+      surface-container: var(--ground),
+      surface-container-low: var(--ground),
+      surface-container-high: var(--ground),
+      surface-container-highest: var(--wash-2),
+      surface-variant: var(--wash-2),
+      on-surface: var(--ink),
+      on-surface-variant: var(--ink-2),
+      outline: var(--line-2),
+      outline-variant: var(--line),
+      error: var(--loss),
+      on-error: var(--ground),
+      error-container: var(--loss-soft),
+      on-error-container: var(--loss),
+      inverse-surface: var(--ink),
+      inverse-on-surface: var(--ground),
+      inverse-primary: var(--plum-line),
+      // Nothing below 13 pixels
+      body-small-size: 13px,
+      body-small-line-height: 18px,
+      label-medium-size: 13px,
+      label-small-size: 13px,
+      body-small-tracking: 0,
+      body-medium-tracking: 0,
+      body-large-size: 14px,
+      body-large-line-height: 20px,
+      body-large-tracking: 0,
+      label-large-tracking: 0,
+      label-medium-tracking: 0,
+      label-small-tracking: 0
+    )
+  );
+
+  @include mat.button-overrides(
+    (
+      filled-container-height: 36px,
+      outlined-container-height: 36px,
+      text-container-height: 36px,
+      filled-container-shape: 9px,
+      outlined-container-shape: 9px,
+      text-container-shape: 9px,
+      filled-horizontal-padding: 14px,
+      outlined-horizontal-padding: 14px,
+      text-horizontal-padding: 12px,
+      filled-label-text-weight: 600,
+      outlined-label-text-color: var(--ink),
+      text-label-text-color: var(--ink-2),
+      filled-disabled-container-color: var(--wash-2),
+      filled-disabled-label-text-color: var(--ink-3),
+      outlined-disabled-label-text-color: var(--ink-3),
+      text-disabled-label-text-color: var(--ink-3),
+      outlined-disabled-outline-color: var(--line)
+    )
+  );
+  @include mat.icon-button-overrides(
+    (
+      state-layer-size: 36px,
+      container-shape: 9px,
+      icon-size: 18px,
+      icon-color: var(--ink-2),
+    )
+  );
+  @include mat.button-toggle-overrides(
+    (
+      height: 32px,
+      shape: 8px,
+      divider-color: transparent,
+      background-color: transparent,
+      text-color: var(--ink-2),
+      selected-state-background-color: var(--ground),
+      selected-state-text-color: var(--ink),
+      label-text-size: 14px,
+    )
+  );
+  @include mat.form-field-overrides(
+    (
+      container-height: 38px,
+      container-vertical-padding: 9px,
+      outlined-container-shape: 9px,
+      container-text-size: 14px,
+      container-text-line-height: 20px,
+      container-text-tracking: 0,
+      outlined-outline-color: var(--line-2),
+      outlined-hover-outline-color: var(--ink-3),
+      outlined-focus-outline-color: var(--plum),
+      outlined-focus-outline-width: 1px,
+      outlined-input-text-placeholder-color: var(--ink-3),
+    )
+  );
+  @include mat.select-overrides(
+    (
+      panel-background-color: var(--ground),
+      trigger-text-size: 14px,
+      trigger-text-line-height: 20px,
+      trigger-text-tracking: 0,
+      placeholder-text-color: var(--ink),
+    )
+  );
+  @include mat.option-overrides(
+    (
+      selected-state-layer-color: var(--plum-soft),
+      selected-state-label-text-color: var(--ink),
+      label-text-size: 14px,
+    )
+  );
+  @include mat.checkbox-overrides(
+    (
+      state-layer-size: 34px,
+      unselected-icon-color: var(--line-2),
+      unselected-hover-icon-color: var(--ink-3),
+    )
+  );
+  @include mat.table-overrides(
+    (
+      background-color: transparent,
+      header-container-height: 38px,
+      row-item-container-height: 42px,
+      row-item-outline-color: var(--line),
+      header-headline-size: 13px,
+      header-headline-weight: 500,
+      header-headline-color: var(--ink-3),
+      row-item-label-text-size: 14px,
+      row-item-label-text-tracking: 0,
+      header-headline-tracking: 0,
+    )
+  );
+  @include mat.paginator-overrides(
+    (
+      container-size: 52px,
+      container-background-color: transparent,
+      container-text-size: 14px,
+      container-text-color: var(--ink-2),
+    )
+  );
+  @include mat.tabs-overrides(
+    (
+      container-height: 44px,
+      active-indicator-color: var(--plum),
+      active-label-text-color: var(--ink),
+      active-focus-label-text-color: var(--ink),
+      active-hover-label-text-color: var(--ink),
+      inactive-label-text-color: var(--ink-2),
+      divider-color: var(--line),
+      divider-height: 1px,
+      label-text-size: 14px,
+    )
+  );
+  @include mat.dialog-overrides(
+    (
+      container-shape: 16px,
+      container-color: var(--ground),
+      container-max-width: min(1160px, calc(100vw - 32px)),
+      content-padding: 0,
+      supporting-text-color: var(--ink),
+    )
+  );
+  @include mat.menu-overrides(
+    (
+      container-shape: 12px,
+      container-color: var(--ground),
+      item-label-text-size: 14px,
+      item-icon-size: 17px,
+      item-icon-color: var(--ink-2),
+    )
+  );
+  @include mat.tooltip-overrides(
+    (
+      container-color: var(--ink),
+      supporting-text-color: var(--ground),
+      supporting-text-size: 13px,
+      supporting-text-line-height: 18px,
+      container-shape: 8px,
+    )
+  );
+  @include mat.snack-bar-overrides(
+    (
+      container-shape: 12px,
+    )
+  );
+  @include mat.slide-toggle-overrides(
+    (
+      label-text-size: 14px,
+    )
+  );
+}
+
+// ---- What Material has no variable for
+
+// Buttons: the icon of the design has 16 to 18 pixels and stands 8 pixels beside the text
+.mat-mdc-button-base > .mat-icon {
+  width: 17px;
+  height: 17px;
+  font-size: 17px;
+}
+.mat-mdc-button-base.small-button {
+  --mat-button-outlined-container-height: 30px;
+  --mat-button-filled-container-height: 30px;
+  --mat-button-outlined-container-shape: 8px;
+  --mat-button-filled-container-shape: 8px;
+  --mat-button-outlined-horizontal-padding: 11px;
+  --mat-button-filled-horizontal-padding: 11px;
+  font-size: 13px;
+}
+.mat-mdc-icon-button.deep-button {
+  --mat-icon-button-state-layer-size: 34px;
+  --mat-icon-button-icon-color: var(--deep);
+  padding: 8px;
+  background: var(--deep-ink);
+}
+// A short way to another place, beside a heading
+.mat-mdc-button-base.link-button {
+  --mat-button-text-container-height: 30px;
+  --mat-button-text-horizontal-padding: 8px;
+  --mat-button-text-label-text-color: var(--plum);
+  margin: -5px -8px;
+}
+.mat-mdc-button-base.danger-button {
+  --mat-button-filled-container-color: var(--loss);
+  --mat-button-filled-label-text-color: var(--ground);
+}
+
+// A group of two to four choices in one grey field
+.mat-button-toggle-group.mat-button-toggle-group-appearance-standard {
+  gap: 2px;
+  padding: 3px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--wash-2);
+}
+.mat-button-toggle-appearance-standard.mat-button-toggle-appearance-standard.mat-button-toggle {
+  border: 0;
+  border-radius: 8px;
+  font-weight: 500;
+  &.mat-button-toggle-checked {
+    font-weight: 600;
+    box-shadow: 0 1px 2px var(--shadow-1);
+  }
+  .mat-button-toggle-label-content {
+    padding: 0 13px;
+  }
+  .mat-button-toggle-label-content > span {
+    vertical-align: baseline;
+  }
+}
+
+.mat-mdc-form-field {
+  width: 100%;
+  .mat-mdc-form-field-infix {
+    min-height: 38px;
+    width: auto;
+  }
+  .mat-mdc-form-field-icon-prefix > .mat-icon {
+    width: 17px;
+    height: 17px;
+    padding: 0 8px 0 12px;
+    color: var(--ink-3);
+    box-sizing: content-box;
+  }
+  .mat-mdc-form-field-hint-wrapper,
+  .mat-mdc-form-field-error-wrapper {
+    padding: 0;
+  }
+  .mat-mdc-form-field-hint {
+    color: var(--ink-2);
+  }
+  .mat-mdc-form-field-hint,
+  .mat-mdc-form-field-error {
+    padding-top: 4px;
+  }
+  .mat-mdc-select-trigger,
+  .mat-mdc-select-arrow-wrapper {
+    height: 20px;
+  }
+  .mat-mdc-form-field-icon-suffix {
+    padding: 0;
+    margin-right: -8px;
+  }
+}
+.mat-mdc-form-field .mdc-text-field--outlined {
+  background: var(--ground);
+  border-radius: 9px;
+  padding: 0 12px;
+}
+.mat-mdc-form-field:has(.mat-mdc-form-field-icon-prefix) .mdc-text-field--outlined {
+  padding-left: 0;
+}
+.mat-mdc-form-field.mat-focused .mdc-text-field--outlined {
+  box-shadow: 0 0 0 3px var(--plum-soft);
+}
+
+// The arrow of the design is a line and not a filled triangle
+.mat-mdc-select-arrow.mat-mdc-select-arrow {
+  width: 7px;
+  height: 7px;
+  margin: 0 4px 3px 8px;
+  border: solid var(--ink-2);
+  border-width: 0 1.7px 1.7px 0;
+  transform: rotate(45deg);
+  svg {
+    display: none;
+  }
+}
+.mat-mdc-select[aria-expanded='true'] .mat-mdc-select-arrow.mat-mdc-select-arrow.mat-mdc-select-arrow {
+  margin-bottom: -5px;
+  transform: rotate(-135deg);
+}
+
+// Panels that open above the page
+.mat-mdc-menu-panel.mat-mdc-menu-panel,
+.mat-mdc-select-panel.mat-mdc-select-panel,
+.mat-mdc-autocomplete-panel.mat-mdc-autocomplete-panel {
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+  box-shadow: 0 16px 40px -12px var(--shadow-1);
+}
+.mat-datepicker-content.mat-datepicker-content {
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+  box-shadow: 0 16px 40px -12px var(--shadow-1);
+}
+.mat-mdc-menu-panel.mat-mdc-menu-panel {
+  max-width: 320px;
+  .mat-mdc-menu-item {
+    min-height: 40px;
+  }
+}
+.mat-mdc-option {
+  min-height: 40px;
+}
+.cdk-overlay-dark-backdrop {
+  background: var(--veil);
+}
+.mat-mdc-dialog-container .mat-mdc-dialog-surface {
+  box-shadow:
+    0 24px 64px -16px var(--shadow-1),
+    0 4px 16px rgb(43 10 28 / 0.12);
+}
+
+.mat-mdc-table {
+  font-variant-numeric: tabular-nums;
+}
+.mat-mdc-table .mat-mdc-cell,
+.mat-mdc-table .mat-mdc-header-cell {
+  padding: 0 7px;
+  white-space: nowrap;
+}
+// A table from edge to edge: its first and last column stand in line with the text of the page
+.mat-mdc-table.table-edge {
+  .mat-mdc-cell:first-child,
+  .mat-mdc-header-cell:first-child {
+    padding-left: 28px;
+  }
+  .mat-mdc-cell:last-child,
+  .mat-mdc-header-cell:last-child {
+    padding-right: 28px;
+  }
+  .mat-mdc-cell.long {
+    min-width: 260px;
+    padding-top: 9px;
+    padding-bottom: 9px;
+    white-space: normal;
+  }
+}
+// The column with the buttons stays in sight when the table is wider than its place
+.mat-mdc-table.mat-mdc-table .mat-mdc-table-sticky {
+  background: var(--row, var(--ground));
+}
+// The arrow for the order is shown in the space between two columns, so that it needs no room of its own
+.mat-mdc-table .mat-sort-header-arrow {
+  margin: 0 -14px 0 2px;
+  transform-origin: center;
+}
+.mat-mdc-table .mat-mdc-row:hover {
+  --row: var(--wash);
+  background: var(--row);
+}
+.mat-mdc-table .mat-mdc-row.is-open {
+  --row: var(--plum-soft);
+  background: var(--row);
+}
+.mat-mdc-table .right {
+  text-align: right;
+  .mat-sort-header-container {
+    flex-direction: row-reverse;
+  }
+  .mat-sort-header-arrow {
+    margin: 0 2px 0 -14px;
+  }
+}
+
+.mat-mdc-tab-group .mat-mdc-tab.mdc-tab {
+  min-width: 0;
+  padding: 0;
+  margin-right: 24px;
+  flex-grow: 0;
+}
+.mat-mdc-tab-group .mdc-tab--active {
+  font-weight: 600;
+}
+
+// The menu in the burgundy frame. Its colours stand here, because on `html` they would also change the lists of a select
+.rail {
+  @include mat.list-overrides(
+    (
+      list-item-one-line-container-height: 38px,
+      active-indicator-shape: 10px,
+      list-item-label-text-color: var(--frame-ink-2),
+      list-item-hover-label-text-color: var(--frame-ink),
+      list-item-focus-label-text-color: var(--frame-ink),
+      list-item-leading-icon-color: var(--frame-ink-2),
+      list-item-trailing-supporting-text-color: var(--frame-ink-2),
+      list-item-leading-icon-size: 18px,
+      list-item-hover-state-layer-color: var(--frame-raised),
+      list-item-hover-state-layer-opacity: 1,
+      list-item-focus-state-layer-color: var(--frame-raised),
+      list-item-focus-state-layer-opacity: 1,
+    )
+  );
+}
+.rail :focus-visible {
+  outline-color: var(--frame-ink);
+}
+.rail .mat-mdc-list-item {
+  .mdc-list-item__start {
+    margin: 0 12px;
+  }
+  .mdc-list-item__end {
+    margin: 0 12px 0 8px;
+  }
+}
+.rail .mat-mdc-list-item.is-current {
+  --mat-list-list-item-label-text-color: var(--frame);
+  --mat-list-list-item-hover-label-text-color: var(--frame);
+  --mat-list-list-item-focus-label-text-color: var(--frame);
+  --mat-list-list-item-leading-icon-color: var(--frame);
+  --mat-list-list-item-trailing-supporting-text-color: var(--frame);
+  --mat-list-list-item-hover-state-layer-opacity: 0;
+  --mat-list-list-item-focus-state-layer-opacity: 0;
+  background: var(--frame-ink);
+  font-weight: 600;
+}
+.rail .mat-mdc-icon-button {
+  --mat-icon-button-icon-color: var(--frame-ink-2);
+}
+
+// Tabs that are a whole page: as high as the page, so that the part at the side reaches its end
+.mat-mdc-tab-group.page-tabs {
+  .mat-mdc-tab-body-wrapper {
+    flex: 1;
+  }
+  .mat-mdc-tab-body-content {
+    overflow: visible;
+  }
+}
+// A field in the row of a table
+.mat-mdc-form-field.slim-field {
+  --mat-form-field-container-height: 32px;
+  --mat-form-field-container-vertical-padding: 6px;
+  .mat-mdc-form-field-infix {
+    min-height: 32px;
+  }
+}
+// The box stands beside the first line of its text
+.mat-mdc-checkbox.option-box {
+  margin-left: -8px;
+}
+.mat-mdc-checkbox.option-box .mat-internal-form-field {
+  align-items: flex-start;
+  > .mdc-label {
+    padding-top: 7px;
+  }
+}
+// Tabs stand in line with the text of their panel
+.mat-mdc-tab-group .mat-mdc-tab-labels {
+  padding: 0 var(--tab-space, 0);
+}
+
+@media (width < 720px) {
+  .mat-mdc-table.table-edge {
+    .mat-mdc-cell:first-child,
+    .mat-mdc-header-cell:first-child {
+      padding-left: 18px;
+    }
+    .mat-mdc-cell:last-child,
+    .mat-mdc-header-cell:last-child {
+      padding-right: 18px;
+    }
+  }
+  // The menu lies across the top and can be moved sideways
+  .rail .mat-mdc-list-item {
+    width: auto;
+    flex-shrink: 0;
+  }
+  .rail .mdc-list-item__content {
+    overflow: visible;
+  }
+}

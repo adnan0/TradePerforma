@@ -1,0 +1,81 @@
+<a href="#page" class="absolute -top-20 left-3 z-10 rounded-lg bg-ground px-3 py-2 text-plum focus:top-3" (click)="$event.preventDefault(); page.focus()">Skip to the page</a>
+<div class="flex min-h-screen bg-frame max-sm:flex-col">
+  <div class="rail sticky top-0 flex h-screen w-[232px] shrink-0 flex-col gap-[18px] overflow-y-auto px-3 pt-[18px] pb-3.5 text-frame-ink max-sm:static max-sm:h-auto max-sm:w-full max-sm:gap-3">
+    <a routerLink="/overview" [queryParams]="place()" class="flex items-center gap-2.5 px-2 text-[15px] leading-5 font-bold tracking-[0.035em] text-frame-ink no-underline">
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+        <rect width="28" height="28" rx="7" fill="var(--frame-ink)" />
+        <path d="M6.5 19l4.6-5 3.9 3.3 5-6.3" fill="none" stroke="var(--frame)" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
+        <circle cx="20.6" cy="10" r="2.7" fill="#7a3aa8" />
+      </svg>
+      TRADE PERFORMER
+    </a>
+
+    @if (session.current(); as current) {
+      <button
+        type="button"
+        class="flex min-h-[52px] w-full cursor-pointer items-center gap-2 rounded-[10px] border border-frame-line bg-frame-raised py-[7px] pr-2.5 pl-3 text-left"
+        [matMenuTriggerFor]="sessions"
+      >
+        <span class="flex min-w-0 flex-1 flex-col">
+          <span class="truncate font-semibold">{{ current.name }}</span>
+          <span class="num text-small leading-[17px] text-frame-ink-2">{{ note() }}</span>
+        </span>
+        <mat-icon svgIcon="updown" class="size-4! shrink-0 text-frame-ink-2" />
+      </button>
+      <mat-menu #sessions="matMenu">
+        @for (s of session.sessions(); track s.id) {
+          <button mat-menu-item role="menuitemradio" [attr.aria-checked]="s.id === current.id" (click)="session.choose(s.id)">
+            <mat-icon [svgIcon]="s.id === current.id ? 'check' : 'file'" />{{ s.name }}{{ s.isPractice ? ' (simulated)' : '' }}
+          </button>
+        }
+        <div class="mx-1 my-1.5 h-px bg-line"></div>
+        <button mat-menu-item (click)="newSession()"><mat-icon svgIcon="plus" />New session</button>
+        <button mat-menu-item (click)="deleteSession()"><mat-icon svgIcon="trash" /><span class="text-loss">Delete this session</span></button>
+      </mat-menu>
+    }
+
+    <nav aria-label="Pages" class="flex flex-col max-sm:flex-row max-sm:overflow-x-auto">
+      @for (group of groups(); track group.name) {
+        @if (group.name) {
+          <p class="px-3 pt-3.5 pb-1 text-small text-frame-ink-2 max-sm:hidden">{{ group.name }}</p>
+        }
+        <mat-nav-list class="flex! flex-col gap-0.5 p-0! max-sm:flex-row!">
+          @for (item of group.items; track item.path) {
+            <a mat-list-item [routerLink]="item.path" [queryParams]="place()" routerLinkActive="is-current" [routerLinkActiveOptions]="samePage" ariaCurrentWhenActive="page">
+              <mat-icon matListItemIcon [svgIcon]="item.icon" />{{ item.name }}
+              @if (item.path === '/blotter' && count() !== null) {
+                <span matListItemMeta class="num text-small">{{ count()!.toLocaleString('en-US') }}</span>
+              }
+            </a>
+          }
+        </mat-nav-list>
+      }
+    </nav>
+
+    <div class="mt-auto flex items-center gap-2.5 pr-1 pl-2 max-sm:hidden">
+      <span class="flex size-8 items-center justify-center rounded-full bg-frame-ink-2 text-frame"><mat-icon svgIcon="user" class="size-[17px]!" /></span>
+      <span class="flex min-w-0 flex-1 flex-col">
+        <span class="font-semibold">Local user</span>
+        <span class="text-small leading-[17px] text-frame-ink-2">{{ session.info()?.role === 'administrator' ? 'Administrator' : 'On this computer' }}</span>
+      </span>
+      <button matIconButton (click)="changeLook()" aria-label="Change between light and dark"><mat-icon svgIcon="theme" /></button>
+    </div>
+  </div>
+
+  <div class="my-2 mr-2 flex min-w-0 flex-1 flex-col overflow-clip rounded-[14px] bg-ground max-sm:m-0 max-sm:rounded-b-none">
+    <main #page id="page" tabindex="-1" class="flex min-w-0 flex-1 flex-col outline-none">
+      @if (session.problem(); as problem) {
+        <tp-problem class="m-auto max-w-[560px] p-7" [problem]="problem" (tryAgain)="session.tryAgain()" />
+      } @else if (session.isLoading()) {
+        <mat-progress-bar mode="indeterminate" aria-label="Loading" />
+      } @else if (!session.current()) {
+        <tp-welcome />
+      } @else {
+        <router-outlet />
+      }
+    </main>
+    @if (session.info(); as info) {
+      <footer class="border-t border-line px-7 py-3 text-small text-ink-3 max-sm:px-[18px]">{{ info.disclaimer }}</footer>
+    }
+  </div>
+</div>

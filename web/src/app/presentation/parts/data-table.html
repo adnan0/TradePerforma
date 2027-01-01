@@ -1,0 +1,75 @@
+<div class="flex min-h-[62px] flex-wrap items-center gap-x-4 gap-y-1.5 px-7 pt-[18px] pb-2 max-sm:px-[18px]">
+  <h2>{{ heading() }}</h2>
+  @if (note()) {
+    <span class="text-small text-ink-3">{{ note() }}</span>
+  }
+  <span class="flex-1"></span>
+  <ng-content />
+  @if (rows().length) {
+    <span class="-mr-2 flex items-center">
+      <button matIconButton [attr.aria-expanded]="isSearching()" (click)="toggleSearch()" matTooltip="Search" [attr.aria-label]="'Search in ' + heading()"><mat-icon svgIcon="search" /></button>
+      <button matIconButton [matMenuTriggerFor]="menu" matTooltip="Columns" [attr.aria-label]="'Columns of ' + heading()"><mat-icon svgIcon="columns" /></button>
+      <button matIconButton (click)="save()" matTooltip="Download as a CSV file" [attr.aria-label]="'Download ' + heading() + ' as a CSV file'"><mat-icon svgIcon="download" /></button>
+    </span>
+    <mat-menu #menu="matMenu" xPosition="before">
+      @for (c of columns().slice(1); track c.name) {
+        <!-- The menu stays open, so that several columns can be chosen -->
+        <button mat-menu-item role="menuitemcheckbox" [attr.aria-checked]="chosen().includes(c.name)" (click)="$event.stopPropagation(); toggleColumn(c.name)">
+          <mat-icon svgIcon="check" [class.invisible]="!chosen().includes(c.name)" />{{ c.label }}
+        </button>
+      }
+    </mat-menu>
+  }
+</div>
+@if (isSearching() && rows().length) {
+  <div class="px-7 pb-2.5 max-sm:px-[18px]" role="search">
+    <mat-form-field class="max-w-[320px]">
+      <mat-icon matPrefix svgIcon="search" />
+      <input #field matInput type="text" placeholder="Search" [attr.aria-label]="'Search text in ' + heading()" autocomplete="off" spellcheck="false" maxlength="100" [value]="search()" (input)="search.set(field.value)" />
+    </mat-form-field>
+  </div>
+}
+@if (!rows().length) {
+  <p class="px-7 pb-6 text-ink-2 max-sm:px-[18px]">{{ empty() }}</p>
+} @else {
+  <!-- `relative` keeps the hidden texts for screen readers inside the part that scrolls -->
+  <div class="relative overflow-x-auto">
+    <table mat-table matSort class="table-edge w-full" [dataSource]="shown()" (matSortChange)="sortRows($event)" [attr.aria-label]="heading()">
+      @for (c of columns(); track c.name; let isFirst = $first) {
+        <ng-container [matColumnDef]="c.name">
+          <th mat-header-cell mat-sort-header *matHeaderCellDef [class.right]="c.isNumber">{{ c.label }}</th>
+          <td mat-cell *matCellDef="let r" [class.right]="c.isNumber" [class.long]="c.isLong" [class.font-semibold]="isFirst">
+            @if (c.mark?.(r); as level) {
+              <span class="inline-flex items-center gap-[7px] align-middle"><tp-level [level]="level" />{{ text(c, r) }}</span>
+            } @else {
+              {{ text(c, r) }}
+            }
+          </td>
+        </ng-container>
+      }
+      <ng-container matColumnDef="action" stickyEnd>
+        <th mat-header-cell *matHeaderCellDef><span class="sr-only">{{ action() }}</span></th>
+        <td mat-cell *matCellDef="let r" class="right">
+          @if (actionName()(r); as name) {
+            <button matButton="outlined" class="small-button" [attr.aria-label]="name" (click)="act.emit(r)">{{ action() }}</button>
+          }
+        </td>
+      </ng-container>
+      <tr mat-header-row *matHeaderRowDef="order()"></tr>
+      <tr mat-row *matRowDef="let r; columns: order()"></tr>
+    </table>
+  </div>
+  @if (!found().length) {
+    <p class="px-7 py-8 text-center text-ink-2" role="status">No row has this text.</p>
+  } @else if (found().length > sizes[0]!) {
+    <mat-paginator
+      class="px-5"
+      [length]="found().length"
+      [pageIndex]="page()"
+      [pageSize]="size()"
+      [pageSizeOptions]="sizes"
+      (page)="turn($event)"
+      [attr.aria-label]="'Pages of ' + heading()"
+    />
+  }
+}

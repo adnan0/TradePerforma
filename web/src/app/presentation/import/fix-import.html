@@ -1,0 +1,93 @@
+<div class="min-w-0 flex-[999_1_520px]">
+  <div class="px-7 py-[22px] max-sm:px-[18px]">
+    @if (!isPasting()) {
+      <tp-file-field
+        label="FIX log"
+        title="Drop a FIX log here"
+        hint="A log of FIX 4.2, 4.4, or 5.0 messages. The fields can be separated by the SOH character or by |."
+        accept=".fix,.log,.txt"
+        [name]="name()"
+        [summary]="store.check()?.summary ?? 'Reading the messages…'"
+        [refused]="store.refused()"
+        (chosen)="choose($event)"
+      >
+        <button matButton="outlined" type="button" (click)="pasteOther()">Paste messages</button>
+      </tp-file-field>
+      @if (!store.file()) {
+        <div class="mt-3.5 flex items-center justify-center gap-2 text-ink-2">Or<button matButton="outlined" type="button" (click)="isPasting.set(true)">Paste messages</button></div>
+      }
+    } @else {
+      <label for="pasted" class="mb-1.5 block text-small font-medium text-ink-2">FIX messages</label>
+      <mat-form-field>
+        <textarea #messages matInput id="pasted" rows="9" class="num" placeholder="8=FIX.4.4|9=119|35=D|…" spellcheck="false" autocomplete="off"></textarea>
+      </mat-form-field>
+      @if (store.refused(); as reason) {
+        <p class="mt-3 text-loss" role="alert">{{ reason }}</p>
+      }
+      <div class="mt-3.5 flex flex-wrap gap-2.5">
+        <button matButton="filled" type="button" (click)="paste(messages.value)">Check the messages</button>
+        <button matButton="outlined" type="button" (click)="isPasting.set(false)">Choose a file instead</button>
+      </div>
+    }
+  </div>
+
+  @if (store.check(); as check) {
+    @if (check.orders.length) {
+      <tp-data-table class="border-t border-line" heading="Orders" fileName="fix_orders.csv" [note]="check.isRepeat ? 'Without the fills that are in this session already' : ''" [rows]="check.orders" [columns]="orders" />
+    }
+    <tp-data-table class="border-t border-line" heading="Messages" fileName="fix_messages.csv" empty="There is no FIX message in it." [rows]="check.lines" [columns]="lines" />
+  }
+</div>
+
+@if (store.file()) {
+  <aside class="band-cell min-w-0 flex-[1_1_440px] p-0!" aria-label="Result of the check">
+    @if (store.isBusy() || store.isSaving()) {
+      <mat-progress-bar class="-mb-1" mode="indeterminate" aria-label="Reading the messages" />
+    }
+    <section class="px-6 py-[18px]">
+      <h2 class="mb-1">Result of the check</h2>
+      @if (store.problem(); as problem) {
+        <tp-problem class="mt-2" [problem]="problem" (tryAgain)="store.tryAgain()" />
+      } @else if (store.check()) {
+        <tp-counts role="status" [counts]="counts()" />
+      } @else {
+        <p class="text-ink-2" role="status">Reading the messages…</p>
+      }
+    </section>
+    @if (!store.problem() && store.check(); as check) {
+      @if (check.notUsed.length || notes().length) {
+        <section class="border-t border-line px-6 py-[18px]">
+          <h3>{{ check.notUsed.length ? 'Not used' : 'Notes' }}</h3>
+          <ul>
+            @for (point of check.notUsed; track point.title) {
+              <li class="grid grid-cols-[20px_minmax(0,1fr)] gap-x-2.5 py-[9px]"><tp-level [level]="point.level" /><p><span class="font-semibold">{{ point.title }}</span>&ngsp;<span class="text-ink-2">{{ point.text }}</span></p></li>
+            }
+            @for (note of shortNotes(); track $index) {
+              <li class="grid grid-cols-[20px_minmax(0,1fr)] gap-x-2.5 py-[9px]"><tp-level level="info" /><p class="text-ink-2">{{ note }}</p></li>
+            }
+          </ul>
+          @if (notes().length > shortNotes().length) {
+            <p class="mt-1 text-small text-ink-3">{{ (notes().length - shortNotes().length).toLocaleString('en-US') }} more notes stand beside their messages in the table.</p>
+          }
+        </section>
+      }
+      <section class="flex flex-col gap-3 border-t border-line px-6 py-[18px]" aria-label="Options">
+        <tp-option label="Mark as demo data" hint="Results are then labelled as demo data everywhere." [(checked)]="store.isDemo" />
+        @if (check.isRepeat) {
+          <tp-note>
+            <p class="font-semibold">This log was imported before.</p>
+            <p class="text-ink-2">Its fills are in this session already and are not counted again.</p>
+            <tp-option class="mt-1" label="Import it again" [(checked)]="store.confirmRepeat" />
+          </tp-note>
+        }
+      </section>
+      <div class="border-t border-line px-6 pt-3.5 pb-[18px]">
+        <button matButton="filled" class="h-[42px]! w-full" [disabled]="!store.canImport()" (click)="store.save()">{{ store.isSaving() ? 'Importing…' : 'Import the log' }}</button>
+        @if (store.saveProblem(); as problem) {
+          <tp-problem class="mt-2.5" [problem]="problem" [canTryAgain]="false" />
+        }
+        <p class="mt-2.5 text-small text-ink-3">The original messages are kept. You can open them later beside each trade.</p>
+      </div>
+    }
+  </aside>
+}

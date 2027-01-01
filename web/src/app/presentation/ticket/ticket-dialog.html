@@ -1,0 +1,110 @@
+<form class="flex min-h-0 flex-1 flex-col" (submit)="save($event)">
+  <div class="flex items-start gap-3 border-b border-line pt-5 pr-5 pb-4 pl-7">
+    <div class="min-w-0 flex-1">
+      <h2 mat-dialog-title class="m-0! p-0! text-title! leading-7! font-semibold! before:hidden!">{{ data.closes ? 'Close this position' : 'New trade' }}</h2>
+      <p class="text-ink-2">Record a trade that was already filled. It is analysed as soon as you save it. No order is sent to a broker.</p>
+    </div>
+    <button matIconButton type="button" (click)="window.close()" aria-label="Close without saving"><mat-icon svgIcon="x" /></button>
+  </div>
+
+  <div class="flex min-h-0 flex-1 max-lg:flex-col max-lg:overflow-y-auto">
+    <div class="flex min-w-0 flex-[1_1_720px] flex-col gap-[18px] overflow-y-auto px-7 pt-5 pb-6 max-lg:flex-none max-lg:overflow-visible max-sm:px-[18px]">
+      <div class="grid grid-cols-[repeat(auto-fit,minmax(min(140px,100%),1fr))] gap-x-3.5 gap-y-4">
+        <tp-text-field label="Symbol" placeholder="AAPL" [control]="form.controls.symbol" />
+        <div class="col-span-1 min-w-[226px]">
+          <p class="mb-1.5 text-small font-medium text-ink-2" id="ticket-side">Side</p>
+          <mat-button-toggle-group [formControl]="form.controls.side" aria-labelledby="ticket-side" hideSingleSelectionIndicator>
+            @for (s of sides(); track s.code) {
+              <mat-button-toggle [value]="s.code">{{ s.name }}</mat-button-toggle>
+            }
+          </mat-button-toggle-group>
+        </div>
+        <tp-text-field label="Quantity" [isAmount]="true" [control]="form.controls.quantity" />
+      </div>
+      <div class="grid grid-cols-[repeat(auto-fit,minmax(min(220px,100%),1fr))] gap-x-3.5 gap-y-4">
+        <tp-text-field
+          label="Broker"
+          placeholder="Optional"
+          [control]="form.controls.broker"
+          [options]="brokers"
+          [hint]="brokerHint()"
+          help="Fills belong to the same position only when symbol, broker, and strategy are the same."
+        />
+        <tp-text-field
+          label="Strategy"
+          placeholder="Optional"
+          [control]="form.controls.strategy"
+          [options]="strategies"
+          [hint]="strategyHint()"
+          help="Fills belong to the same position only when symbol, broker, and strategy are the same."
+        />
+      </div>
+
+      <tp-order-fields [form]="form.controls.entry" [algorithms]="algorithms()" [orderTypes]="orderTypes()" [prefix]="hasExit() ? 'Opening order' : ''" />
+
+      @if (opens()) {
+        <div class="border-t border-line pt-4">
+          <mat-slide-toggle [formControl]="form.controls.isClosed" hideIcon>The position is already closed</mat-slide-toggle>
+        </div>
+      }
+      @if (hasExit()) {
+        <tp-order-fields [form]="form.controls.exit" [algorithms]="algorithms()" [orderTypes]="orderTypes()" prefix="Closing order" />
+      }
+      @if (opens()) {
+        <fieldset class="flex flex-col gap-3.5 border-t border-line pt-4">
+          <legend class="float-left w-full font-semibold">Plan, optional</legend>
+          <div class="grid max-w-[436px] grid-cols-2 gap-x-3.5">
+            <tp-text-field label="Planned stop" [isAmount]="true" [control]="form.controls.plannedStop" help="Needed only for the planned risk/reward" />
+            <tp-text-field label="Planned target" [isAmount]="true" [control]="form.controls.plannedTarget" />
+          </div>
+        </fieldset>
+      }
+    </div>
+
+    <section class="flex min-w-0 flex-[1_1_440px] flex-col overflow-y-auto border-l border-line bg-wash max-lg:flex-none max-lg:overflow-visible max-lg:border-t max-lg:border-l-0" aria-label="FIX messages">
+      @if (messages().length) {
+        <mat-tab-group animationDuration="0ms" mat-stretch-tabs="false" class="[--tab-space:24px]">
+          @for (m of messages(); track m.title) {
+            <mat-tab [label]="m.title">
+              <p class="px-6 py-3 text-small text-ink-3">The trade is stored as these FIX 4.4 messages. They follow what you type.</p>
+              <tp-record-fields [record]="m" />
+            </mat-tab>
+          }
+        </mat-tab-group>
+      } @else {
+        <p class="px-6 py-5 text-small text-ink-3">The FIX messages that the trade is stored as are shown here as soon as the entries can be read.</p>
+      }
+    </section>
+  </div>
+
+  @if (store.isRepeat()) {
+    <div class="border-t border-line bg-review-soft px-7 py-3.5" role="alert">
+      <p class="font-medium">The blotter already has a fill with the same symbol, side, quantity, price, time, and broker.</p>
+      <mat-checkbox [checked]="store.isSeparate()" (change)="store.isSeparate.set($event.checked)">This is a separate fill. Save it as well.</mat-checkbox>
+    </div>
+  }
+  @if (store.saveProblem() ?? store.checkProblem(); as problem) {
+    <p class="border-t border-line bg-loss-soft px-7 py-3.5 text-loss" role="alert">{{ problem.message }}</p>
+  }
+  @if (wasTried() && store.problems().length) {
+    <div class="max-h-36 overflow-y-auto border-t border-line bg-loss-soft px-7 py-3.5" role="alert">
+      <p class="font-medium text-loss">The ticket is not complete:</p>
+      <ul class="ml-4 list-disc">
+        @for (p of store.problems(); track p) {
+          <li>{{ p }}</li>
+        }
+      </ul>
+    </div>
+  }
+  <div class="flex flex-wrap items-center gap-x-3 gap-y-2.5 border-t border-line bg-wash px-7 py-3.5 max-sm:px-[18px]">
+    <span class="flex flex-1 items-center gap-2" role="status">
+      @if (store.check() && !store.problems().length) {
+        <mat-icon svgIcon="check" class="size-[17px]! text-gain-mark!" />Ready to save
+      } @else if (store.check()) {
+        <span class="text-ink-2">{{ open() }} missing or to correct</span>
+      }
+    </span>
+    <button matButton="outlined" type="button" (click)="window.close()">Cancel</button>
+    <button matButton="filled" type="submit" [disabled]="store.isSaving() || (store.isRepeat() && !store.isSeparate())">Save and analyse</button>
+  </div>
+</form>

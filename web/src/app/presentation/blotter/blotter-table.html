@@ -1,0 +1,133 @@
+<!-- `relative` keeps the hidden texts for screen readers inside the part that scrolls -->
+<div class="relative overflow-x-auto">
+  <table mat-table matSort class="w-full" [dataSource]="store.shown()" [trackBy]="key" (matSortChange)="sort($event)" aria-label="Trades">
+    <ng-container matColumnDef="tick">
+      <th mat-header-cell *matHeaderCellDef class="w-10 pr-0! pl-5! max-sm:pl-2.5!">
+        <mat-checkbox [checked]="store.allTicked()" [indeterminate]="store.someTicked()" (change)="store.tickAll()" aria-label="Select all trades that are shown" />
+      </th>
+      <td mat-cell *matCellDef="let r" class="pr-0! pl-5! max-sm:pl-2.5!">
+        <mat-checkbox [checked]="store.isTicked(r.key)" [disabled]="r.status === 'Unmatched'" (change)="store.tick(r.key)" [aria-label]="'Select ' + r.symbol + ', ' + (r.opened ?? r.closed)?.text" />
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="symbol">
+      <th mat-header-cell mat-sort-header *matHeaderCellDef [class.pl-7!]="isNarrow()">{{ isNarrow() ? 'Trade' : 'Symbol' }}</th>
+      <td mat-cell *matCellDef="let r" [class.pl-7!]="isNarrow()">
+        <span class="font-semibold">{{ r.symbol }}</span>
+        <span class="ml-[7px] text-ink-3">{{ r.side }}{{ isNarrow() ? ' ' + r.quantity.text : '' }}</span>
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="quantity">
+      <th mat-header-cell mat-sort-header *matHeaderCellDef class="right">Quantity</th>
+      <td mat-cell *matCellDef="let r" class="right">{{ r.quantity.text }}</td>
+    </ng-container>
+
+    <ng-container matColumnDef="opened">
+      <th mat-header-cell mat-sort-header *matHeaderCellDef>Opened</th>
+      <td mat-cell *matCellDef="let r" [title]="r.opened?.full ?? ''">{{ r.opened?.text ?? 'Not recorded' }}</td>
+    </ng-container>
+
+    <ng-container matColumnDef="closed">
+      <th mat-header-cell mat-sort-header *matHeaderCellDef>Closed</th>
+      <td mat-cell *matCellDef="let r" [title]="r.closed?.full ?? ''" [class.text-ink-3!]="!r.closed">{{ r.closed?.text ?? 'Not closed' }}</td>
+    </ng-container>
+
+    <ng-container matColumnDef="entry">
+      <th mat-header-cell mat-sort-header *matHeaderCellDef class="right">Entry</th>
+      <td mat-cell *matCellDef="let r" class="right">{{ r.entry?.text }}</td>
+    </ng-container>
+
+    <ng-container matColumnDef="exit">
+      <th mat-header-cell mat-sort-header *matHeaderCellDef class="right">Exit</th>
+      <td mat-cell *matCellDef="let r" class="right">{{ r.exit?.text }}</td>
+    </ng-container>
+
+    <ng-container matColumnDef="pnl">
+      <th mat-header-cell mat-sort-header *matHeaderCellDef class="right">{{ store.pnlLabel() }}</th>
+      <td mat-cell *matCellDef="let r" class="right">
+        @if (r.status === 'Closed' && r.pnl) {
+          <tp-money [figure]="r.pnl" />
+        } @else {
+          <span class="inline-flex h-6 items-center rounded-[7px] bg-wash-2 px-2 text-small font-medium text-ink-2">{{ r.status }}</span>
+        }
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="findings">
+      <th mat-header-cell mat-sort-header *matHeaderCellDef>Findings</th>
+      <td mat-cell *matCellDef="let r">
+        @if (r.findings[0]; as first) {
+          <span class="inline-flex items-center gap-[7px] align-middle" [title]="texts(r).join(', ')">
+            <tp-level [level]="first.level" />{{ first.name }}
+            @if (r.findings.length > 1) {
+              <span class="text-small text-ink-3">+{{ r.findings.length - 1 }}</span>
+            }
+          </span>
+        } @else {
+          <span class="text-ink-3">{{ texts(r)[0] }}</span>
+        }
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="strategy">
+      <th mat-header-cell mat-sort-header *matHeaderCellDef>Strategy</th>
+      <td mat-cell *matCellDef="let r" [class.text-ink-3!]="!r.strategy">{{ r.strategy ?? 'Not recorded' }}</td>
+    </ng-container>
+
+    <ng-container matColumnDef="broker">
+      <th mat-header-cell mat-sort-header *matHeaderCellDef>Broker</th>
+      <td mat-cell *matCellDef="let r" [class.text-ink-3!]="!r.broker">{{ r.broker ?? 'Not recorded' }}</td>
+    </ng-container>
+
+    <ng-container matColumnDef="execution">
+      <th mat-header-cell mat-sort-header *matHeaderCellDef>Execution</th>
+      <td mat-cell *matCellDef="let r">{{ r.execution.join(', ') }}</td>
+    </ng-container>
+
+    <ng-container matColumnDef="source">
+      <th mat-header-cell mat-sort-header *matHeaderCellDef>Source</th>
+      <td mat-cell *matCellDef="let r">{{ r.sources.join(', ') }}</td>
+    </ng-container>
+
+    <ng-container matColumnDef="status">
+      <th mat-header-cell mat-sort-header *matHeaderCellDef>Status</th>
+      <td mat-cell *matCellDef="let r">{{ r.status }}</td>
+    </ng-container>
+
+    <ng-container matColumnDef="analysis" stickyEnd>
+      <th mat-header-cell *matHeaderCellDef class="w-[100px] pr-7! max-sm:pr-[18px]!"><span class="sr-only">Analysis</span></th>
+      <td mat-cell *matCellDef="let r" class="right pr-7! max-sm:pr-[18px]!">
+        <button
+          class="small-button"
+          [matButton]="r.key === store.openRow() ? 'filled' : 'outlined'"
+          [attr.aria-expanded]="r.key === store.openRow()"
+          [attr.aria-label]="'Analysis of ' + r.symbol + ', ' + (r.opened ?? r.closed)?.text"
+          (click)="r.key === store.openRow() ? store.close() : store.open(r.key)"
+        >
+          Analysis
+        </button>
+      </td>
+    </ng-container>
+
+    <tr mat-header-row *matHeaderRowDef="columns()"></tr>
+    <tr mat-row *matRowDef="let r; columns: columns()" [class.is-open]="r.key === store.openRow() || store.isTicked(r.key)"></tr>
+  </table>
+</div>
+@if (!store.found().length) {
+  <div class="flex flex-col items-center gap-3 px-7 py-16 text-center">
+    <p class="text-ink-2">No trades match these filters.</p>
+    <button matButton="outlined" (click)="store.clearFilters()">Clear filters</button>
+  </div>
+} @else {
+  <mat-paginator
+    class="px-5"
+    [length]="store.found().length"
+    [pageIndex]="store.page()"
+    [pageSize]="store.pageSize()"
+    [pageSizeOptions]="pageSizes"
+    [showFirstLastButtons]="!isNarrow()"
+    (page)="turn($event)"
+    aria-label="Pages of the table"
+  />
+}
